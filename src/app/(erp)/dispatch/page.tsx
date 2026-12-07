@@ -1,6 +1,9 @@
 import { DispatchManager } from "@/components/dispatch/DispatchManager";
 import { requireErpSession } from "@/lib/auth/session";
+import { getTenantCatalogData } from "@/lib/auth/tenant";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { BarcodeRegistryRow, OrganizationRow } from "@/types/database";
 
 export const dynamic = "force-dynamic";
 
@@ -16,76 +19,140 @@ export default async function DispatchPage() {
     createSupabaseServerClient(),
   ]);
 
+  const admin = createSupabaseAdminClient();
+  const { products, priceTiers, scope } = await getTenantCatalogData(session, {
+    admin,
+  });
+
+  const ownJoined = scope.ownAndChildOrgIds.join(",");
+
   const [
-    { data: organizations },
     { data: provinces },
-    { data: products },
-    { data: priceTiers },
     { data: manifests },
-    { data: allManifestItems },
-    { data: dispatchableBarcodes },
     { data: transitBarcodes },
     { data: financialSnapshots },
+    { data: dispatchableBarcodes },
   ] = await Promise.all([
-    supabase
-      .from("organizations")
-      .select("*")
-      .is("deleted_at", null)
-      .order("province_id", { ascending: true })
-      .order("name", { ascending: true }),
     supabase.from("provinces").select("*").order("id", { ascending: true }),
-    supabase
-      .from("products")
-      .select("*")
-      .is("deleted_at", null)
-      .order("name", { ascending: true }),
-    supabase.from("product_price_tiers").select("*").eq("is_active", true),
-    supabase
-      .from("dispatch_manifests")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(50),
-    supabase
-      .from("dispatch_manifest_items")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(300),
-    supabase
-      .from("barcode_registry")
-      .select("*")
-      .in("status", ["IN_SHOWROOM", "GENERATED", "RETURNED"])
-      .order("created_at", { ascending: false })
-      .limit(250),
-    supabase
-      .from("barcode_registry")
-      .select("*")
-      .in("status", ["IN_TRANSIT", "AT_SHOPKEEPER", "AT_SUB_DEALER", "DAMAGED", "DISPUTED_IN_TRANSIT"])
-      .order("updated_at", { ascending: false })
-      .limit(400),
-    supabase.from("shop_financial_snapshots").select("*"),
+    scope.isShopScoped
+      ? admin
+          .from("dispatch_manifests")
+          .select("*")
+          .or(`to_org_id.in.(${ownJoined}),from_org_id.in.(${ownJoined})`)
+          .order("created_at", { ascending: false })
+          .limit(100)
+      : supabase
+          .from("dispatch_manifests")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(100),
+    scope.isShopScoped
+      ? admin
+          .from("barcode_registry")
+          .select("*")
+          .in("current_holder_org_id", scope.ownAndChildOrgIds)
+          .in("status", [
+            "IN_TRANSIT",
+            "AT_SHOPKEEPER",
+            "AT_SUB_DEALER",
+            "DAMAGED",
+            "DISPUTED_IN_TRANSIT",
+          ])
+          .order("updated_at", { ascending: false })
+          .limit(500)
+      : supabase
+          .from("barcode_registry")
+          .select("*")
+          .in("status", [
+            "IN_TRANSIT",
+            "AT_SHOPKEEPER",
+            "AT_SUB_DEALER",
+            "DAMAGED",
+            "DISPUTED_IN_TRANSIT",
+          ])
+          .order("updated_at", { ascending: false })
+          .limit(500),
+    scope.isShopScoped
+      ? admin
+          .from("shop_financial_snapshots")
+          .select("*")
+          .in("shop_org_id", scope.ownAndChildOrgIds)
+      : supabase.from("shop_financial_snapshots").select("*"),
+    scope.isHqStaff
+      ? supabase
+          .from("barcode_registry")
+          .select("*")
+          .in("status", ["IN_SHOWROOM", "GENERATED", "RETURNED"])
+          .order("created_at", { ascending: false })
+          .limit(500)
+      : Promise.resolve({ data: [] as BarcodeRegistryRow[] }),
   ]);
 
-  const manifestIdSet = new Set((manifests ?? []).map((m) => m.id));
-  const manifestItems = (allManifestItems ?? []).filter((item) =>
-    manifestIdSet.has(item.manifest_id)
-  );
+  const manifestList = manifests ?? [];
+  const manifestIds = manifestList.map((m) => m.id);
+
+  // Scope organizations strictly: for shops include only own/child orgs + upstream sender orgs on their manifests (never Shop B!)
+  let visibleOrgIds: string[] = [];
+  if (scope.isShopScoped) {
+    const set = new Set(scope.ownAndChildOrgIds);
+    for (const m of manifestList) {
+      set.add(m.from_org_id);
+    }
+    visibleOrgIds = Array.from(set);
+  }
+
+  const [{ data: organizations }, { data: manifestItemsData }] =
+    await Promise.all([
+      scope.isShopScoped
+        ? admin
+            .from("organizations")
+            .select("*")
+            .in("id", visibleOrgIds)
+            .is("deleted_at", null)
+            .order("name", { ascending: true })
+        : supabase
+            .from("organizations")
+            .select("*")
+            .is("deleted_at", null)
+            .order("province_id", { ascending: true })
+            .order("name", { ascending: true }),
+      manifestIds.length > 0
+        ? admin
+            .from("dispatch_manifest_items")
+            .select("*")
+            .in("manifest_id", manifestIds)
+            .order("created_at", { ascending: false })
+        : Promise.resolve({ data: [] }),
+    ]);
+
+  const orgList = (organizations ?? []) as OrganizationRow[];
+  const activeOrgIds = new Set(orgList.map((o) => o.id));
+  const activeProductIds = new Set(products.map((p) => p.id));
 
   const hqOrg =
-    (organizations ?? []).find((o) => o.org_type === "SHOWROOM_HQ") ?? null;
+    orgList.find((o) => o.org_type === "SHOWROOM_HQ" && o.is_active) ?? null;
+
+  const filteredDispatchable = (dispatchableBarcodes ?? []).filter(
+    (b) =>
+      (!b.product_id || activeProductIds.has(b.product_id)) &&
+      activeOrgIds.has(b.current_holder_org_id) &&
+      (!hqOrg || b.current_holder_org_id === hqOrg.id) &&
+      b.remaining_quantity > 0
+  );
 
   return (
     <DispatchManager
       currentRole={session.role}
       currentOrgId={session.orgId}
       hqOrg={hqOrg}
-      organizations={organizations ?? []}
+      organizations={orgList}
       provinces={provinces ?? []}
-      products={products ?? []}
-      priceTiers={priceTiers ?? []}
-      dispatchableBarcodes={dispatchableBarcodes ?? []}
+      products={products}
+      priceTiers={priceTiers}
+      dispatchableBarcodes={filteredDispatchable}
       manifestBarcodes={transitBarcodes ?? []}
-      manifests={manifests ?? []}
-      manifestItems={manifestItems ?? []}
+      manifests={manifestList}
+      manifestItems={manifestItemsData ?? []}
       financialSnapshots={financialSnapshots ?? []}
     />
   );

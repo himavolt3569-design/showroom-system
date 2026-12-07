@@ -1,5 +1,8 @@
 import type {
+  ExpenseCategory,
   OrgType,
+  PaymentGatewayProvider,
+  PaymentMethod,
   PriceTier,
   SettlementMode,
   UserRole,
@@ -184,7 +187,7 @@ export const NEPAL_PROVINCES = [
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   SUPER_ADMIN: "Super Admin",
-  SHOWROOM_ADMIN: "Showroom Admin",
+  SHOWROOM_ADMIN: "Store Admin",
   DISPATCH_OFFICER: "Dispatch Officer",
   PROVINCE_MANAGER: "Province Manager",
   SHOPKEEPER: "Shopkeeper",
@@ -201,9 +204,9 @@ export const ROLE_BADGE_CLASSES: Record<UserRole, string> = {
 };
 
 export const ORG_TYPE_LABELS: Record<OrgType, string> = {
-  SHOWROOM_HQ: "Showroom HQ",
-  REGIONAL_WAREHOUSE: "Regional Warehouse",
-  SHOPKEEPER: "Shopkeeper",
+  SHOWROOM_HQ: "Central Store HQ",
+  REGIONAL_WAREHOUSE: "Regional Hub",
+  SHOPKEEPER: "Retail Shop",
   SUB_DEALER: "Sub-Dealer",
 };
 
@@ -217,4 +220,41 @@ export const PRICE_TIER_LABELS: Record<PriceTier, string> = {
   RETAIL: "Retail",
   WHOLESALE: "Wholesale",
   SUB_DEALER: "Sub-Dealer",
+};
+
+export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
+  RENT: "Shop & Warehouse Rent",
+  SALARY: "Staff Salary & Wages",
+  UTILITIES: "Electricity, Water & Internet",
+  TRANSPORT_FREIGHT: "Transport & Freight",
+  PACKAGING_SUPPLIES: "Packaging & Store Supplies",
+  MARKETING: "Marketing & Promotions",
+  MAINTENANCE: "Repairs & Maintenance",
+  OTHER: "Other Operating Expense",
+};
+
+export const EXPENSE_CATEGORY_BADGE_CLASSES: Record<ExpenseCategory, string> = {
+  RENT: "bg-indigo-50 text-indigo-700 border-indigo-200",
+  SALARY: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  UTILITIES: "bg-sky-50 text-sky-700 border-sky-200",
+  TRANSPORT_FREIGHT: "bg-amber-50 text-amber-800 border-amber-200",
+  PACKAGING_SUPPLIES: "bg-teal-50 text-teal-700 border-teal-200",
+  MARKETING: "bg-purple-50 text-purple-700 border-purple-200",
+  MAINTENANCE: "bg-orange-50 text-orange-700 border-orange-200",
+  OTHER: "bg-slate-100 text-slate-700 border-slate-200",
+};
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  CASH: "Cash",
+  BANK_TRANSFER: "Bank Transfer",
+  CHEQUE: "Cheque",
+  CONNECT_IPS: "connectIPS",
+  FONEPAY: "Fonepay QR",
+  ESEWA_KHALTI: "eSewa / Khalti",
+};
+
+export const GATEWAY_PROVIDER_LABELS: Record<PaymentGatewayProvider, string> = {
+  ESEWA: "eSewa ePay",
+  KHALTI: "Khalti ePayment",
+  DYNAMIC_QR: "Dynamic Merchant QR",
 };

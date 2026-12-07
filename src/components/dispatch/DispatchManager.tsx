@@ -22,6 +22,10 @@ import {
 } from "@/app/actions/dispatch";
 import { CameraBarcodeScanner } from "@/components/scanner/CameraBarcodeScanner";
 import {
+  OrgCombobox,
+  type OrgComboboxOption,
+} from "@/components/ui/OrgCombobox";
+import {
   SETTLEMENT_MODE_LABELS,
   formatNPR,
   getCurrentNepalFiscalYear,
@@ -131,6 +135,10 @@ export function DispatchManager({
   const [dispatchError, setDispatchError] = useState<string | null>(null);
   const [dispatchSuccess, setDispatchSuccess] = useState<string | null>(null);
   const [isDispatching, setIsDispatching] = useState(false);
+  const [dispatchIdemEntry, setDispatchIdemEntry] = useState<{
+    sig: string;
+    key: string;
+  } | null>(null);
   const [availableStockSearch, setAvailableStockSearch] = useState("");
 
   // Manifests filter & receive modal state
@@ -142,6 +150,10 @@ export function DispatchManager({
   const [receiveNotes, setReceiveNotes] = useState("");
   const [receiveError, setReceiveError] = useState<string | null>(null);
   const [isReceiving, setIsReceiving] = useState(false);
+  const [receiveIdemEntry, setReceiveIdemEntry] = useState<{
+    sig: string;
+    key: string;
+  } | null>(null);
   const [challanManifest, setChallanManifest] =
     useState<DispatchManifestRow | null>(null);
 
@@ -157,6 +169,22 @@ export function DispatchManager({
     () => new Map(products.map((p) => [p.id, p])),
     [products]
   );
+
+  const destinationOrgOptions = useMemo<OrgComboboxOption[]>(
+    () =>
+      destinationOrgs.map((org) => {
+        const prov = provById.get(org.province_id);
+        return {
+          id: org.id,
+          code: org.code,
+          name: org.name,
+          subtitle: `${prov?.code ?? `P${org.province_id}`} • ${org.contact_person} • ${org.phone}`,
+          badge: org.org_type === "SUB_DEALER" ? "Sub-Dealer" : "Shop",
+        };
+      }),
+    [destinationOrgs, provById]
+  );
+
   const allBarcodesByString = useMemo(() => {
     const map = new Map<string, BarcodeRegistryRow>();
     for (const b of dispatchableBarcodes) map.set(b.barcode_string, b);
@@ -211,7 +239,7 @@ export function DispatchManager({
     const found = dispatchableBarcodes.find((b) => b.barcode_string === code);
     if (!found) {
       setDispatchError(
-        `Barcode ${code} is not available in Central Showroom stock.`
+        `Barcode ${code} is not available in Central Store HQ stock.`
       );
       return;
     }
@@ -221,7 +249,6 @@ export function DispatchManager({
       return;
     }
 
-    // If adding a Master Carton, compute sum of child quantities & value
     let effectiveQty = found.remaining_quantity;
     let estimatedUnit = getEstimatedUnitPrice(found.product_id);
 
@@ -294,7 +321,7 @@ export function DispatchManager({
     setDispatchSuccess(null);
 
     if (!hqOrg) {
-      setDispatchError("Central Showroom HQ organization not found.");
+      setDispatchError("Central Store HQ organization not found.");
       return;
     }
     if (!toOrgId) {
@@ -306,22 +333,46 @@ export function DispatchManager({
       return;
     }
 
+    if (isDispatching) return;
+
+    const dispatchBarcodes = stagedLines.map((l) => ({
+      barcode: l.barcode,
+      quantity: l.barcodeType === "BATCH_LOT" ? l.quantity : undefined,
+    }));
+    const payloadSig = JSON.stringify({
+      fromOrgId: hqOrg.id,
+      toOrgId,
+      barcodes: dispatchBarcodes,
+      transporterName,
+      vehicleNumber,
+      driverName,
+      driverPhone,
+      waybillNumber,
+      notes,
+    });
+    const idemKey =
+      dispatchIdemEntry?.sig === payloadSig
+        ? dispatchIdemEntry.key
+        : typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `disp-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    if (dispatchIdemEntry?.sig !== payloadSig) {
+      setDispatchIdemEntry({ sig: payloadSig, key: idemKey });
+    }
+
     setIsDispatching(true);
     try {
       const res = await createDispatchShipmentAction({
         fromOrgId: hqOrg.id,
         toOrgId,
-        barcodes: stagedLines.map((l) => ({
-          barcode: l.barcode,
-          quantity:
-            l.barcodeType === "BATCH_LOT" ? l.quantity : undefined,
-        })),
+        barcodes: dispatchBarcodes,
         transporterName,
         vehicleNumber,
         driverName,
         driverPhone,
         waybillNumber,
         notes,
+        idempotencyKey: idemKey,
       });
 
       if (!res.ok) {
@@ -329,6 +380,7 @@ export function DispatchManager({
         return;
       }
 
+      setDispatchIdemEntry(null);
       setDispatchSuccess(res.message ?? "Dispatched successfully.");
       setStagedLines([]);
       setWaybillNumber("");
@@ -399,6 +451,7 @@ export function DispatchManager({
     setReceiveRows(rows);
     setReceiveNotes("");
     setReceiveError(null);
+    setReceiveIdemEntry(null);
   }
 
   function handleReceiveScan(code: string) {
@@ -406,7 +459,6 @@ export function DispatchManager({
     const scannedBarcode = allBarcodesByString.get(code);
 
     if (scannedBarcode?.barcode_type === "MASTER_CARTON") {
-      // Mark all items inside that carton as scanned & full good received
       const manifestItemsForMnf = receivingManifest
         ? (itemsByManifestId.get(receivingManifest.id) ?? [])
         : [];
@@ -515,10 +567,26 @@ export function DispatchManager({
         discrepancy_notes: r.discrepancyNotes || undefined,
       }));
 
+      const receiveSig = JSON.stringify({
+        manifestId: receivingManifest.id,
+        items: payloadItems,
+        notes: receiveNotes || null,
+      });
+      const idemKey =
+        receiveIdemEntry?.sig === receiveSig
+          ? receiveIdemEntry.key
+          : typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+            ? crypto.randomUUID()
+            : `recv-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      if (receiveIdemEntry?.sig !== receiveSig) {
+        setReceiveIdemEntry({ sig: receiveSig, key: idemKey });
+      }
+
       const res = await receiveDispatchShipmentAction({
         manifestId: receivingManifest.id,
         items: payloadItems,
         notes: receiveNotes || null,
+        idempotencyKey: idemKey,
       });
 
       if (!res.ok) {
@@ -526,6 +594,7 @@ export function DispatchManager({
         return;
       }
 
+      setReceiveIdemEntry(null);
       setDispatchSuccess(res.message ?? "Shipment received.");
       setReceivingManifest(null);
       router.refresh();
@@ -608,7 +677,7 @@ export function DispatchManager({
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-bold uppercase tracking-wide text-slate-700">
-                  Available in Central Showroom (
+                  Available in Central Store HQ (
                   {filteredDispatchableBarcodes.length}
                   {filteredDispatchableBarcodes.length !==
                   dispatchableBarcodes.length
@@ -635,7 +704,7 @@ export function DispatchManager({
                   <p className="py-6 text-center text-xs text-slate-500">
                     {dispatchableBarcodes.length === 0
                       ? "No IN_SHOWROOM barcodes available. Mint stock in /barcodes first."
-                      : "No showroom barcodes match your filter."}
+                      : "No Store HQ barcodes match your filter."}
                   </p>
                 ) : (
                   filteredDispatchableBarcodes.map((b) => {
@@ -702,114 +771,120 @@ export function DispatchManager({
               <label className="mb-1 block text-xs font-semibold uppercase text-slate-600">
                 Destination Shopkeeper / Sub-Dealer
               </label>
-              <select
+              <OrgCombobox
+                options={destinationOrgOptions}
                 value={toOrgId}
-                onChange={(e) => setToOrgId(e.target.value)}
-                required
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-slate-900"
-              >
-                {destinationOrgs.map((org) => {
-                  const prov = provById.get(org.province_id);
-                  return (
-                    <option key={org.id} value={org.id}>
-                      [{prov?.code ?? org.province_id}] {org.code} — {org.name}
-                    </option>
+                onChange={setToOrgId}
+                placeholder="Search destination shop by name, code, or province..."
+              />
+              {targetOrg &&
+                (() => {
+                  const shopFin = financialSnapshots.filter(
+                    (f) => f.shop_org_id === targetOrg.id
                   );
-                })}
-              </select>
-              {targetOrg && (() => {
-                const shopFin = financialSnapshots.filter(
-                  (f) => f.shop_org_id === targetOrg.id
-                );
-                const pendingDue = shopFin.reduce(
-                  (s, f) => s + Number(f.pending_receivables ?? 0),
-                  0
-                );
-                const unsoldVal = shopFin.reduce(
-                  (s, f) => s + Number(f.unsold_inventory_value ?? 0),
-                  0
-                );
-                const creditLimit = Number(targetOrg.credit_limit ?? 0);
-                const projectedExposure =
-                  pendingDue + unsoldVal + stagedTotals.value;
-                const pct =
-                  creditLimit > 0
-                    ? Math.min(100, Math.round((projectedExposure / creditLimit) * 100))
-                    : 0;
-                const overLimit =
-                  creditLimit > 0 && projectedExposure > creditLimit;
+                  const pendingDue = shopFin.reduce(
+                    (s, f) => s + Number(f.pending_receivables ?? 0),
+                    0
+                  );
+                  const unsoldVal = shopFin.reduce(
+                    (s, f) => s + Number(f.unsold_inventory_value ?? 0),
+                    0
+                  );
+                  const creditLimit = Number(targetOrg.credit_limit ?? 0);
+                  const projectedExposure =
+                    pendingDue + unsoldVal + stagedTotals.value;
+                  const pct =
+                    creditLimit > 0
+                      ? Math.min(
+                          100,
+                          Math.round((projectedExposure / creditLimit) * 100)
+                        )
+                      : 0;
+                  const overLimit =
+                    creditLimit > 0 && projectedExposure > creditLimit;
 
-                return (
-                  <div
-                    className={cn(
-                      "mt-2 rounded-xl border p-3 text-xs",
-                      overLimit
-                        ? "border-red-300 bg-red-50 text-red-900"
-                        : "border-slate-200 bg-slate-50 text-slate-700"
-                    )}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span>
-                        Mode:{" "}
-                        <strong>
-                          {SETTLEMENT_MODE_LABELS[targetOrg.settlement_mode]}
-                        </strong>{" "}
-                        • Tier: <strong>{targetOrg.default_price_tier}</strong>
-                      </span>
-                      <span className="font-semibold tabular-nums">
-                        Credit Limit:{" "}
-                        {formatNPR(creditLimit, { showDecimals: false })}
-                      </span>
-                    </div>
+                  return (
+                    <div
+                      className={cn(
+                        "mt-2 rounded-xl border p-3 text-xs",
+                        overLimit
+                          ? "border-red-300 bg-red-50 text-red-900"
+                          : "border-slate-200 bg-slate-50 text-slate-700"
+                      )}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span>
+                          Mode:{" "}
+                          <strong>
+                            {SETTLEMENT_MODE_LABELS[targetOrg.settlement_mode]}
+                          </strong>{" "}
+                          • Tier:{" "}
+                          <strong>{targetOrg.default_price_tier}</strong>
+                        </span>
+                        <span className="font-semibold tabular-nums">
+                          Credit Limit:{" "}
+                          {formatNPR(creditLimit, { showDecimals: false })}
+                        </span>
+                      </div>
 
-                    <div className="mt-2 grid grid-cols-3 gap-2 text-[11px] tabular-nums">
-                      <div>
-                        <span className="text-slate-500">Pending Due:</span>{" "}
-                        <strong>{formatNPR(pendingDue, { showDecimals: false })}</strong>
-                      </div>
-                      <div>
-                        <span className="text-slate-500">Unsold Exposure:</span>{" "}
-                        <strong>{formatNPR(unsoldVal, { showDecimals: false })}</strong>
-                      </div>
-                      <div>
-                        <span className="text-slate-500">Projected Total:</span>{" "}
-                        <strong>
-                          {formatNPR(projectedExposure, { showDecimals: false })}
-                        </strong>
-                      </div>
-                    </div>
-
-                    {creditLimit > 0 && (
-                      <div className="mt-2">
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
-                          <div
-                            className={cn(
-                              "h-full rounded-full transition-all",
-                              overLimit
-                                ? "bg-red-600"
-                                : pct > 80
-                                  ? "bg-amber-500"
-                                  : "bg-emerald-600"
-                            )}
-                            style={{ width: `${pct}%` }}
-                          />
+                      <div className="mt-2 grid grid-cols-3 gap-2 text-[11px] tabular-nums">
+                        <div>
+                          <span className="text-slate-500">Pending Due:</span>{" "}
+                          <strong>
+                            {formatNPR(pendingDue, { showDecimals: false })}
+                          </strong>
                         </div>
-                        {overLimit && (
-                          <p className="mt-1.5 flex items-center gap-1 text-[11px] font-bold text-red-700">
-                            <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
-                            Credit Limit Exceeded by{" "}
-                            {formatNPR(projectedExposure - creditLimit, {
+                        <div>
+                          <span className="text-slate-500">
+                            Unsold Exposure:
+                          </span>{" "}
+                          <strong>
+                            {formatNPR(unsoldVal, { showDecimals: false })}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">
+                            Projected Total:
+                          </span>{" "}
+                          <strong>
+                            {formatNPR(projectedExposure, {
                               showDecimals: false,
                             })}
-                            . Collect settlement or raise credit limit before
-                            dispatching.
-                          </p>
-                        )}
+                          </strong>
+                        </div>
                       </div>
-                    )}
-                  </div>
-                );
-              })()}
+
+                      {creditLimit > 0 && (
+                        <div className="mt-2">
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                            <div
+                              className={cn(
+                                "h-full rounded-full transition-all",
+                                overLimit
+                                  ? "bg-red-600"
+                                  : pct > 80
+                                    ? "bg-amber-500"
+                                    : "bg-emerald-600"
+                              )}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          {overLimit && (
+                            <p className="mt-1.5 flex items-center gap-1 text-[11px] font-bold text-red-700">
+                              <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                              Credit Limit Exceeded by{" "}
+                              {formatNPR(projectedExposure - creditLimit, {
+                                showDecimals: false,
+                              })}
+                              . Collect settlement or raise credit limit before
+                              dispatching.
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -936,7 +1011,7 @@ export function DispatchManager({
 
             <button
               type="submit"
-              disabled={isDispatching || stagedLines.length === 0}
+              disabled={isDispatching || stagedLines.length === 0 || !toOrgId}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
             >
               <Send className="h-4 w-4 text-emerald-400" />
@@ -1103,7 +1178,7 @@ export function DispatchManager({
                                   <td className="py-1.5 text-right tabular-nums">
                                     {item.dispatched_qty}
                                   </td>
-                                  <td className="py-1.5 text-right tabular-nums font-semibold text-emerald-700">
+                                  <td className="py-1.5 text-right font-semibold tabular-nums text-emerald-700">
                                     {item.received_qty}
                                   </td>
                                   <td className="py-1.5 text-right tabular-nums text-red-600">
@@ -1314,231 +1389,244 @@ export function DispatchManager({
       )}
 
       {/* PRINTABLE NEPAL DISPATCH CHALLAN / GATE PASS MODAL */}
-      {challanManifest && (() => {
-        const destOrg = orgById.get(challanManifest.to_org_id);
-        const origOrg = orgById.get(challanManifest.from_org_id) ?? hqOrg;
-        const prov = provById.get(challanManifest.target_province_id);
-        const cItems = itemsByManifestId.get(challanManifest.id) ?? [];
+      {challanManifest &&
+        (() => {
+          const destOrg = orgById.get(challanManifest.to_org_id);
+          const origOrg = orgById.get(challanManifest.from_org_id) ?? hqOrg;
+          const prov = provById.get(challanManifest.target_province_id);
+          const cItems = itemsByManifestId.get(challanManifest.id) ?? [];
 
-        return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 print:static print:bg-white print:p-0">
-            <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-8 shadow-2xl print:max-h-none print:max-w-none print:border-none print:p-2 print:shadow-none">
-              <div className="no-print mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
-                <span className="text-xs font-bold uppercase tracking-wide text-slate-600">
-                  Official Dispatch Challan / Gate Pass Preview
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => window.print()}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
-                  >
-                    <Printer className="h-3.5 w-3.5" />
-                    Print Challan / Gate Pass
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setChallanManifest(null)}
-                    className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
-                  >
-                    <X className="h-5 w-5" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Official Nepal Challan Document */}
-              <div className="space-y-5 text-xs text-slate-900">
-                <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-slate-900 pb-4">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-widest text-slate-600">
-                      DISPATCH CHALLAN &amp; GATE PASS (ढुवानी चलान)
-                    </p>
-                    <h2 className="mt-1 text-xl font-bold text-slate-900">
-                      {origOrg?.name ?? "Central Showroom HQ (Bagmati)"}
-                    </h2>
-                    <p className="text-slate-600">
-                      {origOrg?.address_detail ?? "Kathmandu, Bagmati Province"} •{" "}
-                      Phone: {origOrg?.phone ?? "—"} • PAN/VAT:{" "}
-                      {origOrg?.pan_vat_number ?? "—"}
-                    </p>
+          return (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 print:static print:bg-white print:p-0">
+              <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-8 shadow-2xl print:max-h-none print:max-w-none print:border-none print:p-2 print:shadow-none">
+                <div className="no-print mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
+                  <span className="text-xs font-bold uppercase tracking-wide text-slate-600">
+                    Official Dispatch Challan / Gate Pass Preview
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => window.print()}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                      Print Challan / Gate Pass
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setChallanManifest(null)}
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
+                    >
+                      <X className="h-5 w-5" />
+                    </button>
                   </div>
+                </div>
 
-                  <div className="text-right">
-                    <p className="font-mono text-base font-bold text-slate-900">
-                      {challanManifest.manifest_number}
-                    </p>
-                    <p className="text-slate-600">
-                      Date:{" "}
-                      <strong>
-                        {toBikramSambat(
-                          challanManifest.dispatched_at ?? challanManifest.created_at
+                <div className="space-y-5 text-xs text-slate-900">
+                  <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-slate-900 pb-4">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-widest text-slate-600">
+                        DISPATCH CHALLAN &amp; GATE PASS (ढुवानी चलान)
+                      </p>
+                      <h2 className="mt-1 text-xl font-bold text-slate-900">
+                        {origOrg?.name ?? "Central Store HQ (Bagmati)"}
+                      </h2>
+                      <p className="text-slate-600">
+                        {origOrg?.address_detail ??
+                          "Kathmandu, Bagmati Province"}{" "}
+                        • Phone: {origOrg?.phone ?? "—"} • PAN/VAT:{" "}
+                        {origOrg?.pan_vat_number ?? "—"}
+                      </p>
+                    </div>
+
+                    <div className="text-right">
+                      <p className="font-mono text-base font-bold text-slate-900">
+                        {challanManifest.manifest_number}
+                      </p>
+                      <p className="text-slate-600">
+                        Date:{" "}
+                        <strong>
+                          {toBikramSambat(
+                            challanManifest.dispatched_at ??
+                              challanManifest.created_at
+                          )}{" "}
+                          BS
+                        </strong>
+                      </p>
+                      <p className="text-slate-600">
+                        {getCurrentNepalFiscalYear(
+                          challanManifest.dispatched_at ??
+                            challanManifest.created_at
                         )}{" "}
-                        BS
-                      </strong>
-                    </p>
-                    <p className="text-slate-600">
-                      {getCurrentNepalFiscalYear(
-                        challanManifest.dispatched_at ?? challanManifest.created_at
-                      )}{" "}
-                      • Status: <strong>{challanManifest.status}</strong>
-                    </p>
-                  </div>
-                </div>
-
-                <div className="grid gap-4 rounded-xl border border-slate-300 p-4 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                      Consignee / Destination Shop
-                    </p>
-                    <p className="text-sm font-bold text-slate-900">
-                      {destOrg?.name ?? challanManifest.to_org_id} (
-                      {destOrg?.code})
-                    </p>
-                    <p className="text-slate-700">
-                      {prov?.name_en ?? `Province ${challanManifest.target_province_id}`}{" "}
-                      • {destOrg?.address_detail ?? "—"}
-                    </p>
-                    <p className="text-slate-700">
-                      Contact: {destOrg?.contact_person} ({destOrg?.phone}) •
-                      PAN/VAT: {destOrg?.pan_vat_number ?? "N/A"}
-                    </p>
-                    <p className="text-slate-700">
-                      Settlement Model:{" "}
-                      <strong>
-                        {SETTLEMENT_MODE_LABELS[challanManifest.settlement_mode]}
-                      </strong>
-                    </p>
+                        • Status: <strong>{challanManifest.status}</strong>
+                      </p>
+                    </div>
                   </div>
 
-                  <div className="space-y-1 sm:border-l sm:border-slate-200 sm:pl-4">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                      Transport &amp; Logistics Details
-                    </p>
-                    <p>
-                      Transporter:{" "}
-                      <strong>{challanManifest.transporter_name || "Self / Direct"}</strong>
-                    </p>
-                    <p>
-                      Vehicle No.:{" "}
-                      <strong className="font-mono">
-                        {challanManifest.vehicle_number || "—"}
-                      </strong>
-                    </p>
-                    <p>
-                      Driver: <strong>{challanManifest.driver_name || "—"}</strong>{" "}
-                      {challanManifest.driver_phone
-                        ? `(${challanManifest.driver_phone})`
-                        : ""}
-                    </p>
-                    <p>
-                      Bilty / Waybill No.:{" "}
-                      <strong className="font-mono">
-                        {challanManifest.waybill_number || "—"}
-                      </strong>
-                    </p>
-                  </div>
-                </div>
+                  <div className="grid gap-4 rounded-xl border border-slate-300 p-4 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        Consignee / Destination Shop
+                      </p>
+                      <p className="text-sm font-bold text-slate-900">
+                        {destOrg?.name ?? challanManifest.to_org_id} (
+                        {destOrg?.code})
+                      </p>
+                      <p className="text-slate-700">
+                        {prov?.name_en ??
+                          `Province ${challanManifest.target_province_id}`}{" "}
+                        • {destOrg?.address_detail ?? "—"}
+                      </p>
+                      <p className="text-slate-700">
+                        Contact: {destOrg?.contact_person} ({destOrg?.phone}) •
+                        PAN/VAT: {destOrg?.pan_vat_number ?? "N/A"}
+                      </p>
+                      <p className="text-slate-700">
+                        Settlement Model:{" "}
+                        <strong>
+                          {
+                            SETTLEMENT_MODE_LABELS[
+                              challanManifest.settlement_mode
+                            ]
+                          }
+                        </strong>
+                      </p>
+                    </div>
 
-                <table className="w-full border-collapse border border-slate-300 text-left text-xs">
-                  <thead className="bg-slate-100 text-[11px] font-bold uppercase">
-                    <tr>
-                      <th className="border border-slate-300 px-2.5 py-2">#</th>
-                      <th className="border border-slate-300 px-2.5 py-2">
-                        Barcode / Serial
-                      </th>
-                      <th className="border border-slate-300 px-2.5 py-2">
-                        Product &amp; SKU
-                      </th>
-                      <th className="border border-slate-300 px-2.5 py-2 text-right">
-                        Disp Qty
-                      </th>
-                      <th className="border border-slate-300 px-2.5 py-2 text-right">
-                        Rate (NPR)
-                      </th>
-                      <th className="border border-slate-300 px-2.5 py-2 text-right">
-                        Line Total (NPR)
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {cItems.map((item, idx) => {
-                      const b = allBarcodesById.get(item.barcode_id);
-                      const prod = productById.get(item.product_id);
-                      return (
-                        <tr key={item.id}>
-                          <td className="border border-slate-300 px-2.5 py-1.5 tabular-nums">
-                            {idx + 1}
-                          </td>
-                          <td className="border border-slate-300 px-2.5 py-1.5 font-mono text-[11px] font-semibold">
-                            {b?.barcode_string ?? item.barcode_id}
-                          </td>
-                          <td className="border border-slate-300 px-2.5 py-1.5">
-                            {prod?.name ?? item.product_id}{" "}
-                            <span className="font-mono text-[10px] text-slate-500">
-                              ({prod?.sku_code ?? ""})
-                            </span>
-                          </td>
-                          <td className="border border-slate-300 px-2.5 py-1.5 text-right tabular-nums font-semibold">
-                            {item.dispatched_qty}
-                          </td>
-                          <td className="border border-slate-300 px-2.5 py-1.5 text-right tabular-nums">
-                            {formatNPR(item.unit_price)}
-                          </td>
-                          <td className="border border-slate-300 px-2.5 py-1.5 text-right tabular-nums font-semibold">
-                            {formatNPR(item.line_total_value)}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                  <tfoot>
-                    <tr className="bg-slate-50 font-bold">
-                      <td
-                        colSpan={3}
-                        className="border border-slate-300 px-2.5 py-2 text-right"
-                      >
-                        TOTAL DISPATCH CONSIGNMENT
-                      </td>
-                      <td className="border border-slate-300 px-2.5 py-2 text-right tabular-nums">
-                        {challanManifest.total_items_count}
-                      </td>
-                      <td className="border border-slate-300 px-2.5 py-2" />
-                      <td className="border border-slate-300 px-2.5 py-2 text-right tabular-nums">
-                        {formatNPR(challanManifest.total_dispatched_value)}
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
-
-                {challanManifest.notes && (
-                  <p className="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
-                    <strong>Remarks:</strong> {challanManifest.notes}
-                  </p>
-                )}
-
-                <div className="grid grid-cols-3 gap-6 pt-10 text-center text-[11px]">
-                  <div className="border-t border-slate-400 pt-2">
-                    <p className="font-bold">Dispatched By</p>
-                    <p className="text-slate-500">Central Showroom HQ Stamp</p>
+                    <div className="space-y-1 sm:border-l sm:border-slate-200 sm:pl-4">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        Transport &amp; Logistics Details
+                      </p>
+                      <p>
+                        Transporter:{" "}
+                        <strong>
+                          {challanManifest.transporter_name || "Self / Direct"}
+                        </strong>
+                      </p>
+                      <p>
+                        Vehicle No.:{" "}
+                        <strong className="font-mono">
+                          {challanManifest.vehicle_number || "—"}
+                        </strong>
+                      </p>
+                      <p>
+                        Driver:{" "}
+                        <strong>{challanManifest.driver_name || "—"}</strong>{" "}
+                        {challanManifest.driver_phone
+                          ? `(${challanManifest.driver_phone})`
+                          : ""}
+                      </p>
+                      <p>
+                        Bilty / Waybill No.:{" "}
+                        <strong className="font-mono">
+                          {challanManifest.waybill_number || "—"}
+                        </strong>
+                      </p>
+                    </div>
                   </div>
-                  <div className="border-t border-slate-400 pt-2">
-                    <p className="font-bold">Carrier / Driver</p>
-                    <p className="text-slate-500">
-                      {challanManifest.driver_name || "Driver Signature"}
+
+                  <table className="w-full border-collapse border border-slate-300 text-left text-xs">
+                    <thead className="bg-slate-100 text-[11px] font-bold uppercase">
+                      <tr>
+                        <th className="border border-slate-300 px-2.5 py-2">
+                          #
+                        </th>
+                        <th className="border border-slate-300 px-2.5 py-2">
+                          Barcode / Serial
+                        </th>
+                        <th className="border border-slate-300 px-2.5 py-2">
+                          Product &amp; SKU
+                        </th>
+                        <th className="border border-slate-300 px-2.5 py-2 text-right">
+                          Disp Qty
+                        </th>
+                        <th className="border border-slate-300 px-2.5 py-2 text-right">
+                          Rate (NPR)
+                        </th>
+                        <th className="border border-slate-300 px-2.5 py-2 text-right">
+                          Line Total (NPR)
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {cItems.map((item, idx) => {
+                        const b = allBarcodesById.get(item.barcode_id);
+                        const prod = productById.get(item.product_id);
+                        return (
+                          <tr key={item.id}>
+                            <td className="border border-slate-300 px-2.5 py-1.5 tabular-nums">
+                              {idx + 1}
+                            </td>
+                            <td className="border border-slate-300 px-2.5 py-1.5 font-mono text-[11px] font-semibold">
+                              {b?.barcode_string ?? item.barcode_id}
+                            </td>
+                            <td className="border border-slate-300 px-2.5 py-1.5">
+                              {prod?.name ?? item.product_id}{" "}
+                              <span className="font-mono text-[10px] text-slate-500">
+                                ({prod?.sku_code ?? ""})
+                              </span>
+                            </td>
+                            <td className="border border-slate-300 px-2.5 py-1.5 text-right font-semibold tabular-nums">
+                              {item.dispatched_qty}
+                            </td>
+                            <td className="border border-slate-300 px-2.5 py-1.5 text-right tabular-nums">
+                              {formatNPR(item.unit_price)}
+                            </td>
+                            <td className="border border-slate-300 px-2.5 py-1.5 text-right font-semibold tabular-nums">
+                              {formatNPR(item.line_total_value)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr className="bg-slate-50 font-bold">
+                        <td
+                          colSpan={3}
+                          className="border border-slate-300 px-2.5 py-2 text-right"
+                        >
+                          TOTAL DISPATCH CONSIGNMENT
+                        </td>
+                        <td className="border border-slate-300 px-2.5 py-2 text-right tabular-nums">
+                          {challanManifest.total_items_count}
+                        </td>
+                        <td className="border border-slate-300 px-2.5 py-2" />
+                        <td className="border border-slate-300 px-2.5 py-2 text-right tabular-nums">
+                          {formatNPR(challanManifest.total_dispatched_value)}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+
+                  {challanManifest.notes && (
+                    <p className="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+                      <strong>Remarks:</strong> {challanManifest.notes}
                     </p>
-                  </div>
-                  <div className="border-t border-slate-400 pt-2">
-                    <p className="font-bold">Received By</p>
-                    <p className="text-slate-500">
-                      {destOrg?.name ?? "Shopkeeper Stamp & Sign"}
-                    </p>
+                  )}
+
+                  <div className="grid grid-cols-3 gap-6 pt-10 text-center text-[11px]">
+                    <div className="border-t border-slate-400 pt-2">
+                      <p className="font-bold">Dispatched By</p>
+                      <p className="text-slate-500">Central Store HQ Stamp</p>
+                    </div>
+                    <div className="border-t border-slate-400 pt-2">
+                      <p className="font-bold">Carrier / Driver</p>
+                      <p className="text-slate-500">
+                        {challanManifest.driver_name || "Driver Signature"}
+                      </p>
+                    </div>
+                    <div className="border-t border-slate-400 pt-2">
+                      <p className="font-bold">Received By</p>
+                      <p className="text-slate-500">
+                        {destOrg?.name ?? "Shopkeeper Stamp & Sign"}
+                      </p>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
-        );
-      })()}
+          );
+        })()}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import {
   AlertCircle,
   ArrowRight,
   Box,
+  Building2,
   CheckCircle2,
   CheckSquare,
   Layers,
@@ -18,14 +19,32 @@ import {
 } from "lucide-react";
 import { generateBulkBarcodeBatchesAction } from "@/app/actions/barcodes";
 import { ThermalLabelSheet } from "@/components/barcodes/ThermalLabelSheet";
+import {
+  OrgCombobox,
+  type OrgComboboxOption,
+} from "@/components/ui/OrgCombobox";
 import { NEPAL_PROVINCES, formatNPR } from "@/lib/nepal";
 import { cn } from "@/lib/utils";
 import type {
   BarcodeRegistryRow,
+  OrganizationRow,
   ProductPriceTierRow,
   ProductRow,
   ProvinceRow,
+  UserRole,
 } from "@/types/database";
+
+type ProvinceCode = "KOS" | "MAD" | "BAG" | "GAN" | "LUM" | "KAR" | "SUD";
+
+const PROVINCE_CODE_BY_ID: Record<number, ProvinceCode> = {
+  1: "KOS",
+  2: "MAD",
+  3: "BAG",
+  4: "GAN",
+  5: "LUM",
+  6: "KAR",
+  7: "SUD",
+};
 
 interface BulkRowDraft {
   selected: boolean;
@@ -35,7 +54,11 @@ interface BulkRowDraft {
 }
 
 interface BarcodeStudioProps {
+  currentRole: UserRole;
+  currentOrgId: string;
+  currentProvinceId: number | null;
   initialProductId?: string;
+  organizations: OrganizationRow[];
   products: ProductRow[];
   priceTiers: ProductPriceTierRow[];
   provinces: ProvinceRow[];
@@ -43,21 +66,47 @@ interface BarcodeStudioProps {
 }
 
 export function BarcodeStudio({
+  currentRole,
+  currentOrgId,
+  currentProvinceId,
   initialProductId,
+  organizations,
   products,
   priceTiers,
   provinces,
   barcodes,
 }: BarcodeStudioProps) {
   const router = useRouter();
+  const isShopkeeper = currentRole === "SHOPKEEPER";
+
   const activeProducts = useMemo(
     () => products.filter((p) => p.is_active),
     [products]
   );
 
-  const [provinceCode, setProvinceCode] = useState<
-    "KOS" | "MAD" | "BAG" | "GAN" | "LUM" | "KAR" | "SUD"
-  >("BAG");
+  const orgById = useMemo(
+    () => new Map(organizations.map((o) => [o.id, o])),
+    [organizations]
+  );
+  const provById = useMemo(
+    () => new Map(provinces.map((p) => [p.id, p])),
+    [provinces]
+  );
+
+  const defaultTargetOrgId = useMemo(() => {
+    if (isShopkeeper) return currentOrgId;
+    const hq = organizations.find((o) => o.org_type === "SHOWROOM_HQ");
+    return hq?.id ?? organizations[0]?.id ?? currentOrgId;
+  }, [isShopkeeper, currentOrgId, organizations]);
+
+  const [targetOrgId, setTargetOrgId] = useState<string>(defaultTargetOrgId);
+
+  const [provinceCode, setProvinceCode] = useState<ProvinceCode>(() => {
+    const initialOrg = organizations.find((o) => o.id === defaultTargetOrgId);
+    const pId = initialOrg?.province_id ?? currentProvinceId ?? 3;
+    return PROVINCE_CODE_BY_ID[pId] ?? "BAG";
+  });
+
   const [batchId, setBatchId] = useState(() => {
     const now = new Date();
     const mm = String(now.getMonth() + 1).padStart(2, "0");
@@ -67,13 +116,10 @@ export function BarcodeStudio({
   const [manufacturedAt, setManufacturedAt] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
 
-  // Multi-product bulk draft matrix
   const [drafts, setDrafts] = useState<Record<string, BulkRowDraft>>(() => {
     const init: Record<string, BulkRowDraft> = {};
     for (const p of activeProducts) {
-      const preselect = initialProductId
-        ? p.id === initialProductId
-        : true;
+      const preselect = initialProductId ? p.id === initialProductId : true;
       init[p.id] = {
         selected: preselect,
         quantity: p.tracking_mode === "SERIALIZED" ? 10 : 100,
@@ -87,12 +133,17 @@ export function BarcodeStudio({
   const [isMinting, setIsMinting] = useState(false);
   const [mintError, setMintError] = useState<string | null>(null);
   const [mintMessage, setMintMessage] = useState<string | null>(null);
+  const [bulkMintIdemEntry, setBulkMintIdemEntry] = useState<{
+    sig: string;
+    key: string;
+  } | null>(null);
   const [studioTab, setStudioTab] = useState<"MINT" | "LABELS" | "REGISTRY">(
     "MINT"
   );
 
   // Registry filters
   const [search, setSearch] = useState("");
+  const [filterOrgId, setFilterOrgId] = useState<string>("ALL");
   const [filterProductId, setFilterProductId] = useState("ALL");
   const [filterType, setFilterType] = useState("ALL");
   const [filterStatus, setFilterStatus] = useState("ALL");
@@ -115,6 +166,28 @@ export function BarcodeStudio({
       }
     }
   }, [barcodes, pendingSelectIds]);
+
+  const orgOptions = useMemo<OrgComboboxOption[]>(
+    () =>
+      organizations.map((org) => {
+        const prov = provById.get(org.province_id);
+        return {
+          id: org.id,
+          code: org.code,
+          name: org.name,
+          subtitle: `${prov?.code ?? `P${org.province_id}`} • ${org.contact_person}`,
+          badge:
+            org.org_type === "SHOWROOM_HQ"
+              ? "Store HQ"
+              : org.org_type === "SHOPKEEPER"
+                ? "Shop"
+                : org.org_type === "SUB_DEALER"
+                  ? "Sub-Dealer"
+                  : "Warehouse",
+        };
+      }),
+    [organizations, provById]
+  );
 
   const productById = useMemo(
     () => new Map(products.map((p) => [p.id, p])),
@@ -140,6 +213,14 @@ export function BarcodeStudio({
     }
     return map;
   }, [priceTiers]);
+
+  function handleTargetOrgChange(nextOrgId: string) {
+    setTargetOrgId(nextOrgId);
+    const chosen = orgById.get(nextOrgId);
+    if (chosen) {
+      setProvinceCode(PROVINCE_CODE_BY_ID[chosen.province_id] ?? "BAG");
+    }
+  }
 
   function getRowDraft(p: ProductRow): BulkRowDraft {
     return (
@@ -221,6 +302,7 @@ export function BarcodeStudio({
 
   async function handleBulkMint(e: React.FormEvent) {
     e.preventDefault();
+    if (isMinting) return;
     setMintError(null);
     setMintMessage(null);
 
@@ -244,14 +326,35 @@ export function BarcodeStudio({
       return;
     }
 
+    const effectiveOrgId = isShopkeeper ? currentOrgId : targetOrgId;
+    const payloadSig = JSON.stringify({
+      effectiveOrgId,
+      provinceCode,
+      batchId,
+      manufacturedAt: manufacturedAt || null,
+      expiresAt: expiresAt || null,
+      items,
+    });
+    const idemKey =
+      bulkMintIdemEntry?.sig === payloadSig
+        ? bulkMintIdemEntry.key
+        : typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `mint-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    if (bulkMintIdemEntry?.sig !== payloadSig) {
+      setBulkMintIdemEntry({ sig: payloadSig, key: idemKey });
+    }
+
     setIsMinting(true);
     try {
       const res = await generateBulkBarcodeBatchesAction({
+        targetOrgId: effectiveOrgId,
         provinceCode,
         batchId,
         manufacturedAt: manufacturedAt || undefined,
         expiresAt: expiresAt || undefined,
         items,
+        idempotencyKey: idemKey,
       });
 
       if (!res.ok) {
@@ -259,6 +362,7 @@ export function BarcodeStudio({
         return;
       }
 
+      setBulkMintIdemEntry(null);
       setMintMessage(res.message ?? "Barcodes minted successfully.");
       if (res.mintedIds && res.mintedIds.length > 0) {
         setPendingSelectIds(res.mintedIds);
@@ -282,6 +386,13 @@ export function BarcodeStudio({
   const filteredBarcodes = useMemo(() => {
     const q = search.trim().toLowerCase();
     return barcodes.filter((b) => {
+      if (
+        !isShopkeeper &&
+        filterOrgId !== "ALL" &&
+        b.current_holder_org_id !== filterOrgId
+      ) {
+        return false;
+      }
       if (filterProductId !== "ALL" && b.product_id !== filterProductId)
         return false;
       if (filterType !== "ALL" && b.barcode_type !== filterType) return false;
@@ -293,7 +404,15 @@ export function BarcodeStudio({
         b.sku_code.toLowerCase().includes(q)
       );
     });
-  }, [barcodes, search, filterProductId, filterType, filterStatus]);
+  }, [
+    barcodes,
+    isShopkeeper,
+    filterOrgId,
+    search,
+    filterProductId,
+    filterType,
+    filterStatus,
+  ]);
 
   const selectedBarcodes = useMemo(() => {
     const idSet = new Set(selectedIds);
@@ -310,6 +429,8 @@ export function BarcodeStudio({
     setSelectedIds(filteredBarcodes.slice(0, 60).map((b) => b.id));
   }
 
+  const selectedTargetOrg = orgById.get(targetOrgId);
+
   return (
     <div className="space-y-4">
       {/* Compact Studio Header + 3-Tab Switcher (hidden on print) */}
@@ -317,9 +438,14 @@ export function BarcodeStudio({
         <div>
           <h1 className="flex items-center gap-2 text-lg font-bold tracking-tight text-slate-900">
             <QrCode className="h-5 w-5 text-emerald-600" />
-            Barcode &amp; Master Carton Studio
+            {isShopkeeper
+              ? "Shop Stock-In & QR Studio"
+              : "Central Store HQ — QR & Barcode Studio"}
           </h1>
           <p className="mt-0.5 text-xs text-slate-500">
+            {isShopkeeper
+              ? "Mint HMAC-signed QR & Code-128 stickers directly into your shop stock (AT_SHOPKEEPER) for instant POS scanning."
+              : "Mint cryptographic unit, lot, and Master Carton barcodes into Central Store HQ or directly into any partner shop."}{" "}
             Schema:{" "}
             <span className="font-mono font-semibold text-slate-800">
               {previewFormat}
@@ -339,7 +465,7 @@ export function BarcodeStudio({
             )}
           >
             <Sparkles className="h-3.5 w-3.5" />
-            Bulk Mint Generator ({activeProducts.length} SKUs)
+            Stock-In &amp; Mint ({activeProducts.length} SKUs)
           </button>
           <button
             type="button"
@@ -352,7 +478,7 @@ export function BarcodeStudio({
             )}
           >
             <Printer className="h-3.5 w-3.5" />
-            Thermal Label Sheet ({selectedBarcodes.length})
+            Thermal Labels &amp; QR PNG ({selectedBarcodes.length})
           </button>
           <button
             type="button"
@@ -365,7 +491,7 @@ export function BarcodeStudio({
             )}
           >
             <Tag className="h-3.5 w-3.5" />
-            Barcode Registry ({filteredBarcodes.length})
+            QR Registry ({filteredBarcodes.length})
           </button>
         </div>
       </div>
@@ -389,7 +515,7 @@ export function BarcodeStudio({
               onClick={() => setStudioTab("LABELS")}
               className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800"
             >
-              Open Thermal Label Sheet ({selectedBarcodes.length} Labels)
+              Open Thermal Labels &amp; Download QR ({selectedBarcodes.length})
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           )}
@@ -406,10 +532,16 @@ export function BarcodeStudio({
             <div>
               <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
                 <Sparkles className="h-4 w-4 text-emerald-600" />
-                Bulk Multi-Product Batch Generator
+                {isShopkeeper
+                  ? "Shop Self Stock-In & QR Batch Generator"
+                  : "Bulk Multi-Product Stock-In & QR Generator"}
               </h2>
               <p className="text-xs text-slate-500">
-                Select one or more SKUs and post INITIAL_STOCK to the immutable ledger.
+                Select one or more SKUs and post INITIAL_STOCK directly into{" "}
+                <strong className="text-slate-700">
+                  {selectedTargetOrg?.name ?? "Target Organization"}
+                </strong>
+                .
               </p>
             </div>
 
@@ -452,33 +584,49 @@ export function BarcodeStudio({
             </div>
           </div>
 
-          {/* Shared Batch Controls */}
-          <div className="grid gap-3 md:grid-cols-4">
+          {/* Shared Batch Controls + Target Org */}
+          <div className="grid gap-3 md:grid-cols-5">
+            <div className="md:col-span-2">
+              <label className="mb-1 block text-[11px] font-semibold uppercase text-slate-500">
+                Target Organization (Stock Holder)
+              </label>
+              {isShopkeeper ? (
+                <div className="flex min-h-10 items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900">
+                  <Building2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  <span className="truncate">
+                    {selectedTargetOrg
+                      ? `${selectedTargetOrg.code} — ${selectedTargetOrg.name}`
+                      : "Your Shop (AT_SHOPKEEPER)"}
+                  </span>
+                </div>
+              ) : (
+                <OrgCombobox
+                  options={orgOptions}
+                  value={targetOrgId}
+                  onChange={handleTargetOrgChange}
+                  placeholder="Select Central Store HQ or any Shop..."
+                />
+              )}
+            </div>
+
             <div>
               <label className="mb-1 block text-[11px] font-semibold uppercase text-slate-500">
-                Target Province Tag
+                Province Tag
               </label>
               <select
                 value={provinceCode}
                 onChange={(e) =>
-                  setProvinceCode(
-                    e.target.value as
-                      | "KOS"
-                      | "MAD"
-                      | "BAG"
-                      | "GAN"
-                      | "LUM"
-                      | "KAR"
-                      | "SUD"
-                  )
+                  setProvinceCode(e.target.value as ProvinceCode)
                 }
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs outline-none focus:border-slate-900"
               >
-                {(provinces.length > 0 ? provinces : NEPAL_PROVINCES).map((p) => (
-                  <option key={p.code} value={p.code}>
-                    {p.code} — {p.name_en}
-                  </option>
-                ))}
+                {(provinces.length > 0 ? provinces : NEPAL_PROVINCES).map(
+                  (p) => (
+                    <option key={p.code} value={p.code}>
+                      {p.code} — {p.name_en}
+                    </option>
+                  )
+                )}
               </select>
             </div>
 
@@ -495,28 +643,29 @@ export function BarcodeStudio({
               />
             </div>
 
-            <div>
-              <label className="mb-1 block text-[11px] font-semibold uppercase text-slate-500">
-                Manufactured Date
-              </label>
-              <input
-                type="date"
-                value={manufacturedAt}
-                onChange={(e) => setManufacturedAt(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:border-slate-900"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-[11px] font-semibold uppercase text-slate-500">
-                Expiry Date (Optional)
-              </label>
-              <input
-                type="date"
-                value={expiresAt}
-                onChange={(e) => setExpiresAt(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:border-slate-900"
-              />
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold uppercase text-slate-500">
+                  Mfg Date
+                </label>
+                <input
+                  type="date"
+                  value={manufacturedAt}
+                  onChange={(e) => setManufacturedAt(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-2 py-2 text-xs outline-none focus:border-slate-900"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold uppercase text-slate-500">
+                  Expiry
+                </label>
+                <input
+                  type="date"
+                  value={expiresAt}
+                  onChange={(e) => setExpiresAt(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-2 py-2 text-xs outline-none focus:border-slate-900"
+                />
+              </div>
             </div>
           </div>
 
@@ -530,7 +679,9 @@ export function BarcodeStudio({
                   <th className="px-3 py-2.5">Tracking Mode</th>
                   <th className="w-32 px-3 py-2.5">Units / Lot Qty</th>
                   <th className="w-36 px-3 py-2.5">Valuation (NPR)</th>
-                  <th className="w-36 px-3 py-2.5 text-center">Master Carton</th>
+                  <th className="w-36 px-3 py-2.5 text-center">
+                    Master Carton
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -567,7 +718,9 @@ export function BarcodeStudio({
                           />
                         </td>
                         <td className="px-3 py-2.5">
-                          <p className="font-semibold text-slate-900">{p.name}</p>
+                          <p className="font-semibold text-slate-900">
+                            {p.name}
+                          </p>
                           <p className="font-mono text-[11px] text-slate-500">
                             {p.sku_code} • {p.category}
                           </p>
@@ -593,7 +746,10 @@ export function BarcodeStudio({
                             value={row.quantity}
                             onChange={(e) =>
                               updateDraft(p.id, {
-                                quantity: Math.max(1, Number(e.target.value) || 1),
+                                quantity: Math.max(
+                                  1,
+                                  Number(e.target.value) || 1
+                                ),
                               })
                             }
                             className="w-24 rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono text-xs tabular-nums disabled:opacity-50"
@@ -607,7 +763,9 @@ export function BarcodeStudio({
                             disabled={!row.selected}
                             value={row.unitValuation}
                             onChange={(e) =>
-                              updateDraft(p.id, { unitValuation: e.target.value })
+                              updateDraft(p.id, {
+                                unitValuation: e.target.value,
+                              })
                             }
                             placeholder={
                               defaultVal !== undefined
@@ -664,7 +822,7 @@ export function BarcodeStudio({
             >
               <Layers className="h-4 w-4 text-emerald-400" />
               {isMinting
-                ? "Minting Bulk Batches..."
+                ? "Minting QR Batches..."
                 : `Mint ${bulkSummary.selectedProducts} Selected Product(s)`}
             </button>
           </div>
@@ -680,7 +838,8 @@ export function BarcodeStudio({
                 Thermal Label Sheet ({selectedBarcodes.length} selected)
               </h2>
               <p className="text-xs text-slate-500">
-                Ready for 50×25mm thermal rolls, 100×60mm Master Carton labels, or A4 sheets.
+                Print 50×25mm thermal rolls, 100×60mm Master Cartons, A4 sheets,
+                or download individual QR PNG stickers.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -717,10 +876,11 @@ export function BarcodeStudio({
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-sm font-bold text-slate-900">
-                Barcode Registry ({filteredBarcodes.length})
+                QR &amp; Barcode Registry ({filteredBarcodes.length})
               </h2>
               <p className="text-xs text-slate-500">
-                Click rows to add or remove labels from the Thermal Label Sheet queue.
+                Click rows to add or remove labels from the Thermal Label &amp;
+                QR PNG queue.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -749,13 +909,13 @@ export function BarcodeStudio({
                 onClick={() => setStudioTab("LABELS")}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
               >
-                View Selected in Label Sheet ({selectedIds.length})
+                View Selected Labels ({selectedIds.length})
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>
 
-          <div className="grid gap-3 md:grid-cols-4">
+          <div className="grid gap-3 md:grid-cols-5">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
               <input
@@ -763,14 +923,25 @@ export function BarcodeStudio({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search barcode or batch..."
-                className="w-full rounded-lg border border-slate-300 py-1.5 pl-9 pr-3 text-xs outline-none focus:border-slate-900"
+                className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-xs outline-none focus:border-slate-900"
               />
             </div>
+
+            {!isShopkeeper && (
+              <OrgCombobox
+                options={orgOptions}
+                value={filterOrgId}
+                onChange={setFilterOrgId}
+                allOptionLabel="All Organizations"
+                allOptionValue="ALL"
+                placeholder="Filter holder org..."
+              />
+            )}
 
             <select
               value={filterProductId}
               onChange={(e) => setFilterProductId(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-slate-900"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs outline-none focus:border-slate-900"
             >
               <option value="ALL">All SKUs</option>
               {products.map((p) => (
@@ -783,7 +954,7 @@ export function BarcodeStudio({
             <select
               value={filterType}
               onChange={(e) => setFilterType(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-slate-900"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs outline-none focus:border-slate-900"
             >
               <option value="ALL">All Types</option>
               <option value="UNIT_SERIAL">UNIT_SERIAL</option>
@@ -794,7 +965,7 @@ export function BarcodeStudio({
             <select
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-slate-900"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs outline-none focus:border-slate-900"
             >
               <option value="ALL">All Lifecycle Statuses</option>
               <option value="IN_SHOWROOM">IN_SHOWROOM</option>
@@ -814,6 +985,7 @@ export function BarcodeStudio({
                   <th className="px-3 py-2.5">Barcode String</th>
                   <th className="px-3 py-2.5">Type</th>
                   <th className="px-3 py-2.5">Product / Batch</th>
+                  {!isShopkeeper && <th className="px-3 py-2.5">Holder Org</th>}
                   <th className="px-3 py-2.5 text-right">Qty (Rem/Init)</th>
                   <th className="px-3 py-2.5">Status</th>
                   <th className="px-3 py-2.5 text-right">Wholesale Cost</th>
@@ -823,18 +995,19 @@ export function BarcodeStudio({
                 {filteredBarcodes.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={7}
+                      colSpan={isShopkeeper ? 7 : 8}
                       className="px-4 py-8 text-center text-xs text-slate-500"
                     >
                       No barcodes found matching your filters.
                     </td>
                   </tr>
                 ) : (
-                  filteredBarcodes.slice(0, 100).map((b) => {
+                  filteredBarcodes.slice(0, 120).map((b) => {
                     const checked = selectedIds.includes(b.id);
                     const prod = b.product_id
                       ? productById.get(b.product_id)
                       : undefined;
+                    const holder = orgById.get(b.current_holder_org_id);
                     const unitVal = b.product_id
                       ? wholesalePriceByProductId.get(b.product_id)
                       : undefined;
@@ -880,6 +1053,11 @@ export function BarcodeStudio({
                             {b.province_code} • Batch {b.batch_id}
                           </p>
                         </td>
+                        {!isShopkeeper && (
+                          <td className="px-3 py-2.5 text-slate-700">
+                            {holder ? `${holder.code} — ${holder.name}` : "—"}
+                          </td>
+                        )}
                         <td className="px-3 py-2.5 text-right font-mono tabular-nums">
                           {b.remaining_quantity} / {b.initial_quantity}
                         </td>

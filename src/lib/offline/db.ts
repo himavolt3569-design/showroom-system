@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from "dexie";
 import type {
   BarcodeRegistryRow,
+  BarcodeStatus,
   OfflineSalePayloadInput,
   OrganizationRow,
   PaymentMethod,
@@ -12,6 +13,12 @@ import type {
 
 export type SyncQueueStatus = "PENDING" | "SYNCED" | "FAILED";
 
+export interface PreviousBarcodeCacheState {
+  barcode_id: string;
+  status: BarcodeStatus;
+  remaining_quantity: number;
+}
+
 export interface OfflineSyncQueueItem {
   idempotency_key: string;
   seller_org_id: string;
@@ -21,6 +28,7 @@ export interface OfflineSyncQueueItem {
   last_error: string | null;
   synced_at: string | null;
   payload: OfflineSalePayloadInput;
+  previous_states?: PreviousBarcodeCacheState[];
 }
 
 export interface OfflineReceiptItem {
@@ -37,6 +45,7 @@ export interface OfflineReceiptItem {
 export interface OfflineReceiptRecord {
   idempotency_key: string;
   invoice_number: string;
+  transaction_id?: string | null;
   seller_org_id: string;
   seller_org_name: string;
   sale_tier: PriceTier;
@@ -46,11 +55,13 @@ export interface OfflineReceiptRecord {
   buyer_pan_vat?: string | null;
   notes?: string | null;
   payment_method: PaymentMethod;
+  payment_ref?: string | null;
   subtotal_amount: number;
   discount_amount: number;
   tax_amount: number;
   total_amount: number;
   amount_paid_at_pos: number;
+  settlement_accrued?: number;
   sold_at_device: string;
   synced: boolean;
   items: OfflineReceiptItem[];

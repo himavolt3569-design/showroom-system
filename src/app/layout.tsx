@@ -15,9 +15,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Central Showroom ERP — Supply Chain, Dispatch & Offline POS",
+  title: "Central Store & Shop ERP — Inventory, QR POS & Finance",
   description:
-    "Multi-tenant, offline-first supply chain, dispatch, barcode POS, and financial settlement ERP across all 7 provinces of Nepal.",
+    "Multi-tenant, offline-first inventory, QR POS, dispatch, and financial settlement ERP for Central Store HQ and Partner Shops across all 7 provinces of Nepal.",
 };
 
 export const viewport: Viewport = {
@@ -36,7 +36,7 @@ export default function RootLayout({
       lang="en"
       className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-screen bg-slate-50/70 font-sans text-slate-900 antialiased selection:bg-emerald-500/15 selection:text-emerald-900">
+      <body className="min-h-screen overflow-x-clip bg-slate-50/70 font-sans text-slate-900 antialiased selection:bg-emerald-500/15 selection:text-emerald-900">
         {children}
       </body>
     </html>

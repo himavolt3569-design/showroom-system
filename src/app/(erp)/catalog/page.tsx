@@ -3,6 +3,8 @@ import {
   type CatalogProductStockSummary,
 } from "@/components/catalog/CatalogManager";
 import { requireErpSession } from "@/lib/auth/session";
+import { getTenantCatalogData } from "@/lib/auth/tenant";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -19,57 +21,68 @@ export default async function CatalogPage() {
     createSupabaseServerClient(),
   ]);
 
-  const sessionHqId =
-    session.organization?.org_type === "SHOWROOM_HQ"
-      ? session.organization.id
-      : null;
+  const admin = createSupabaseAdminClient();
+  const isShopScope =
+    session.role === "SHOPKEEPER" || session.role === "SUB_DEALER";
+  const isProvinceScope = session.role === "PROVINCE_MANAGER";
 
-  const [
-    { data: products },
-    { data: priceTiers },
-    { data: hqOrg },
-    { data: snapshots },
-  ] = await Promise.all([
-    supabase
-      .from("products")
-      .select("*")
-      .is("deleted_at", null)
-      .order("category", { ascending: true })
-      .order("name", { ascending: true }),
-    supabase.from("product_price_tiers").select("*").eq("is_active", true),
-    sessionHqId
-      ? Promise.resolve({ data: { id: sessionHqId } })
-      : supabase
-          .from("organizations")
-          .select("id")
-          .eq("org_type", "SHOWROOM_HQ")
-          .is("deleted_at", null)
-          .limit(1)
-          .maybeSingle(),
-    supabase.from("shop_inventory_snapshots").select("*"),
-  ]);
+  const [{ products, priceTiers, ownedProductIds, scope }, snapshotsRes] =
+    await Promise.all([
+      getTenantCatalogData(session, { admin }),
+      isShopScope
+        ? admin
+            .from("shop_inventory_snapshots")
+            .select("*")
+            .in("org_id", [session.orgId])
+        : supabase.from("shop_inventory_snapshots").select("*"),
+    ]);
+
+  const snapshots = snapshotsRes.data ?? [];
+  const hqOrgId = scope.hqOrgId;
 
   const stockByProductId: Record<string, CatalogProductStockSummary> = {};
-  for (const snap of snapshots ?? []) {
+  for (const snap of snapshots) {
     const entry = stockByProductId[snap.product_id] ?? {
-      hqAvailable: 0,
-      networkAvailable: 0,
+      scopedAvailable: 0,
+      secondaryAvailable: 0,
       inTransit: 0,
     };
-    if (hqOrg && snap.org_id === hqOrg.id) {
-      entry.hqAvailable += snap.available_qty;
+
+    if (isShopScope) {
+      if (snap.org_id === session.orgId) {
+        entry.scopedAvailable += snap.available_qty;
+        entry.inTransit += snap.in_transit_qty;
+      } else {
+        entry.secondaryAvailable += snap.available_qty;
+      }
+    } else if (isProvinceScope) {
+      entry.scopedAvailable += snap.available_qty;
+      entry.inTransit += snap.in_transit_qty;
+    } else if (hqOrgId && snap.org_id === hqOrgId) {
+      entry.scopedAvailable += snap.available_qty;
+      entry.inTransit += snap.in_transit_qty;
     } else {
-      entry.networkAvailable += snap.available_qty;
+      entry.secondaryAvailable += snap.available_qty;
       entry.inTransit += snap.in_transit_qty;
     }
+
     stockByProductId[snap.product_id] = entry;
   }
 
   return (
     <CatalogManager
       currentRole={session.role}
-      products={products ?? []}
-      priceTiers={priceTiers ?? []}
+      scopeLabel={
+        isShopScope
+          ? session.organization?.name ?? "Shop Stock"
+          : isProvinceScope
+            ? "Province Stock"
+            : "Central Store HQ"
+      }
+      isShopScope={isShopScope}
+      products={products}
+      priceTiers={priceTiers}
+      ownedProductIds={ownedProductIds}
       stockByProductId={stockByProductId}
     />
   );

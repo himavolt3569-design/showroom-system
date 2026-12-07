@@ -1,6 +1,6 @@
 /**
  * Phase 1: End-to-End PostgreSQL Database Types & Transactional RPC Contracts
- * Showroom A Enterprise ERP (Multi-Tenant, Offline-First, Ledger-Backed)
+ * Central Store & Retail Network Enterprise ERP (Multi-Tenant, Offline-First, Ledger-Backed)
  */
 
 export type Json =
@@ -105,6 +105,25 @@ export type PaymentVerificationStatus =
   | "REJECTED"
   | "BOUNCED";
 
+export type ExpenseCategory =
+  | "RENT"
+  | "SALARY"
+  | "UTILITIES"
+  | "TRANSPORT_FREIGHT"
+  | "PACKAGING_SUPPLIES"
+  | "MARKETING"
+  | "MAINTENANCE"
+  | "OTHER";
+
+export type PaymentGatewayProvider = "ESEWA" | "KHALTI" | "DYNAMIC_QR";
+
+export type PaymentGatewayStatus =
+  | "INITIATED"
+  | "COMPLETED"
+  | "FAILED"
+  | "CANCELLED"
+  | "REFUNDED";
+
 // ----------------------------------------------------------------------------
 // JWT Custom Claims Shape (Mirrored into auth.users.raw_app_meta_data)
 // ----------------------------------------------------------------------------
@@ -158,6 +177,7 @@ export type OrganizationRow = {
   settlement_mode: SettlementMode;
   default_price_tier: PriceTier;
   credit_limit: number;
+  idempotency_key?: string | null;
   is_active: boolean;
   deleted_at: string | null;
   created_at: string;
@@ -201,6 +221,8 @@ export type ProductRow = {
   tax_rate_pct: number;
   reorder_level: number;
   specifications: Json;
+  owner_org_id?: string | null;
+  idempotency_key?: string | null;
   is_active: boolean;
   deleted_at: string | null;
   created_at: string;
@@ -434,6 +456,52 @@ export type ShopFinancialSnapshotRow = {
   last_updated_at: string;
 };
 
+export type ShopExpenseRow = {
+  id: string;
+  org_id: string;
+  category: ExpenseCategory;
+  amount: number;
+  payment_method: PaymentMethod;
+  description: string;
+  reference_number: string | null;
+  idempotency_key?: string | null;
+  incurred_at: string;
+  recorded_by: string | null;
+  created_at: string;
+};
+
+export type ShopPaymentProfileRow = {
+  org_id: string;
+  merchant_display_name: string | null;
+  esewa_id: string | null;
+  khalti_id: string | null;
+  fonepay_merchant_id: string | null;
+  bank_name: string | null;
+  bank_account_name: string | null;
+  bank_account_number: string | null;
+  bank_branch: string | null;
+  qr_note: string | null;
+  updated_at: string;
+};
+
+export type PaymentGatewayTransactionRow = {
+  id: string;
+  provider: PaymentGatewayProvider;
+  purpose: "POS_SALE" | "SETTLEMENT_COLLECTION";
+  org_id: string;
+  counterparty_org_id: string | null;
+  reference_id: string | null;
+  idempotency_key?: string | null;
+  transaction_uuid: string;
+  gateway_ref_id: string | null;
+  amount: number;
+  status: PaymentGatewayStatus;
+  raw_response: Json;
+  initiated_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
 // ----------------------------------------------------------------------------
 // Transactional RPC Input / Output Contracts
 // ----------------------------------------------------------------------------
@@ -524,6 +592,9 @@ export type Database = {
       payment_collections: TableDef<PaymentCollectionRow>;
       financial_settlements_ledger: TableDef<FinancialSettlementLedgerRow>;
       shop_financial_snapshots: TableDef<ShopFinancialSnapshotRow>;
+      shop_expenses: TableDef<ShopExpenseRow>;
+      shop_payment_profiles: TableDef<ShopPaymentProfileRow>;
+      payment_gateway_transactions: TableDef<PaymentGatewayTransactionRow>;
     };
     Views: {
       [_ in never]: never;

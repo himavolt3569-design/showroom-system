@@ -1,7 +1,14 @@
-import { offlineDB, type OfflineReceiptItem, type OfflineReceiptRecord, type OfflineSessionCacheRecord } from "@/lib/offline/db";
+import {
+  offlineDB,
+  type OfflineReceiptItem,
+  type OfflineReceiptRecord,
+  type OfflineSessionCacheRecord,
+  type PreviousBarcodeCacheState,
+} from "@/lib/offline/db";
 import { generateUUIDv7 } from "@/lib/offline/uuidv7";
 import type {
   BarcodeRegistryRow,
+  BarcodeStatus,
   OfflineSalePayloadInput,
   OfflineSalesBatchResult,
   OrganizationRow,
@@ -12,22 +19,62 @@ import type {
 } from "@/types/database";
 
 /**
- * Extracts deterministic SRA-... barcode string from either a 1D Code-128
- * scan or a JSON-encoded Signed QR payload.
+ * Extracts deterministic SRA-... barcode string, standard product barcode, or
+ * SKU code from either a 1D scan or a JSON-encoded Signed QR payload.
  */
 export function extractBarcodeString(rawInput: string): string {
   const trimmed = rawInput.trim();
+  if (!trimmed) return "";
+
   if (trimmed.startsWith("{")) {
     try {
-      const parsed = JSON.parse(trimmed) as { b?: unknown };
-      if (typeof parsed.b === "string" && parsed.b.trim() !== "") {
-        return parsed.b.trim().toUpperCase();
+      const parsed = JSON.parse(trimmed) as {
+        b?: unknown;
+        barcode?: unknown;
+        sku?: unknown;
+      };
+      const candidate =
+        typeof parsed.b === "string" && parsed.b.trim() !== ""
+          ? parsed.b
+          : typeof parsed.barcode === "string" && parsed.barcode.trim() !== ""
+            ? parsed.barcode
+            : typeof parsed.sku === "string" && parsed.sku.trim() !== ""
+              ? parsed.sku
+              : null;
+      if (candidate) {
+        return candidate.trim().toUpperCase();
       }
     } catch {
       // Fall back to trimmed text if not valid JSON
     }
   }
   return trimmed.toUpperCase();
+}
+
+export async function clearOfflineStoreForSignOut(): Promise<void> {
+  await offlineDB.transaction(
+    "rw",
+    [
+      offlineDB.products,
+      offlineDB.priceTiers,
+      offlineDB.barcodes,
+      offlineDB.subDealers,
+      offlineDB.syncQueue,
+      offlineDB.offlineReceipts,
+      offlineDB.sessionCache,
+    ],
+    async () => {
+      await Promise.all([
+        offlineDB.products.clear(),
+        offlineDB.priceTiers.clear(),
+        offlineDB.barcodes.clear(),
+        offlineDB.subDealers.clear(),
+        offlineDB.syncQueue.clear(),
+        offlineDB.offlineReceipts.clear(),
+        offlineDB.sessionCache.clear(),
+      ]);
+    }
+  );
 }
 
 export async function hydrateOfflineStore(params: {
@@ -46,9 +93,26 @@ export async function hydrateOfflineStore(params: {
       offlineDB.priceTiers,
       offlineDB.barcodes,
       offlineDB.subDealers,
+      offlineDB.syncQueue,
+      offlineDB.offlineReceipts,
       offlineDB.sessionCache,
     ],
     async () => {
+      const existingSessions = await offlineDB.sessionCache.toArray();
+      const switchedTenantOrUser = existingSessions.some(
+        (s) =>
+          s.org_id !== sessionCache.org_id || s.user_id !== sessionCache.user_id
+      );
+
+      if (switchedTenantOrUser) {
+        await offlineDB.sessionCache.clear();
+        await offlineDB.offlineReceipts.clear();
+        await offlineDB.syncQueue
+          .where("seller_org_id")
+          .notEqual(sessionCache.org_id)
+          .delete();
+      }
+
       await offlineDB.products.clear();
       if (products.length > 0) {
         await offlineDB.products.bulkPut(products);
@@ -59,10 +123,11 @@ export async function hydrateOfflineStore(params: {
         await offlineDB.priceTiers.bulkPut(priceTiers);
       }
 
-      // Preserve local optimistic decrements for any barcodes still pending sync
+      // Preserve local optimistic decrements ONLY for this active seller org's pending queue
       const pendingItems = await offlineDB.syncQueue
-        .where("status")
-        .anyOf(["PENDING", "FAILED"])
+        .where("seller_org_id")
+        .equals(sessionCache.org_id)
+        .filter((q) => q.status === "PENDING" || q.status === "FAILED")
         .toArray();
       const pendingBarcodeUsage = new Map<string, number>();
       for (const q of pendingItems) {
@@ -129,10 +194,13 @@ export interface CreateOfflineSaleInput {
 
 export async function recordOfflinePosSale(
   input: CreateOfflineSaleInput
-): Promise<OfflineReceiptRecord> {
+): Promise<{
+  receipt: OfflineReceiptRecord;
+  payload: OfflineSalePayloadInput;
+}> {
   const nowIso = new Date().toISOString();
   const idempotencyKey = generateUUIDv7();
-  const invoiceNumber = `POS-${idempotencyKey.slice(0, 8).toUpperCase()}`;
+  const invoiceNumber = `POS-${idempotencyKey.replace(/-/g, "").slice(-12).toUpperCase()}`;
 
   const receiptItems: OfflineReceiptItem[] = input.cartItems.map((c) => {
     const netUnit = Math.max(0, c.unitPrice - c.discountPerUnit);
@@ -210,6 +278,8 @@ export async function recordOfflinePosSale(
     "rw",
     [offlineDB.barcodes, offlineDB.syncQueue, offlineDB.offlineReceipts],
     async () => {
+      const previousStates: PreviousBarcodeCacheState[] = [];
+
       for (const item of input.cartItems) {
         const existing = await offlineDB.barcodes.get(item.barcodeId);
         if (!existing) {
@@ -221,12 +291,18 @@ export async function recordOfflinePosSale(
           );
         }
 
+        previousStates.push({
+          barcode_id: existing.id,
+          status: existing.status,
+          remaining_quantity: existing.remaining_quantity,
+        });
+
         const nextRem = existing.remaining_quantity - item.quantity;
-        const nextStatus =
+        const nextStatus: BarcodeStatus =
           nextRem === 0
             ? input.isSubDealerAllocation && input.buyerOrgId
-              ? ("AT_SUB_DEALER" as const)
-              : ("SOLD" as const)
+              ? "AT_SUB_DEALER"
+              : "SOLD"
             : existing.status;
 
         await offlineDB.barcodes.update(existing.id, {
@@ -244,13 +320,178 @@ export async function recordOfflinePosSale(
         last_error: null,
         synced_at: null,
         payload,
+        previous_states: previousStates,
       });
 
       await offlineDB.offlineReceipts.put(receipt);
     }
   );
 
-  return receipt;
+  return { receipt, payload };
+}
+
+/**
+ * Rolls back a local Dexie POS decrement and queue entry if an online checkout
+ * was explicitly rejected by the server.
+ */
+export async function rollbackOfflinePosSale(
+  idempotencyKey: string
+): Promise<void> {
+  await offlineDB.transaction(
+    "rw",
+    [offlineDB.barcodes, offlineDB.syncQueue, offlineDB.offlineReceipts],
+    async () => {
+      const queued = await offlineDB.syncQueue.get(idempotencyKey);
+      if (queued?.previous_states && queued.previous_states.length > 0) {
+        for (const prev of queued.previous_states) {
+          await offlineDB.barcodes.update(prev.barcode_id, {
+            remaining_quantity: prev.remaining_quantity,
+            status: prev.status,
+          });
+        }
+      } else if (queued) {
+        for (const item of queued.payload.items) {
+          const existing = await offlineDB.barcodes
+            .where("barcode_string")
+            .equals(item.barcode)
+            .first();
+          if (existing) {
+            await offlineDB.barcodes.update(existing.id, {
+              remaining_quantity: existing.remaining_quantity + item.quantity,
+              status:
+                existing.status === "SOLD" ? "AT_SHOPKEEPER" : existing.status,
+            });
+          }
+        }
+      }
+
+      await offlineDB.syncQueue.delete(idempotencyKey);
+      await offlineDB.offlineReceipts.delete(idempotencyKey);
+    }
+  );
+}
+
+/**
+ * Syncs a single freshly created sale immediately while online. If the server
+ * rejects it with a business error, rolls back the local Dexie stock decrement
+ * and returns the exact server error. If a network drop happens mid-flight,
+ * leaves it safely queued in IndexedDB for later sync.
+ */
+export async function syncQueuedSaleNow(
+  sellerOrgId: string,
+  idempotencyKey: string,
+  syncBatchRpc: (
+    sellerOrgId: string,
+    sales: OfflineSalePayloadInput[]
+  ) => Promise<OfflineSalesBatchResult>
+): Promise<{
+  ok: boolean;
+  synced: boolean;
+  queuedOffline: boolean;
+  transactionId?: string;
+  error?: string;
+}> {
+  const item = await offlineDB.syncQueue.get(idempotencyKey);
+  if (!item) {
+    return {
+      ok: false,
+      synced: false,
+      queuedOffline: false,
+      error: "Queued sale record missing.",
+    };
+  }
+
+  let result: OfflineSalesBatchResult;
+  try {
+    result = await syncBatchRpc(sellerOrgId, [item.payload]);
+  } catch (err) {
+    return {
+      ok: true,
+      synced: false,
+      queuedOffline: true,
+      error:
+        err instanceof Error
+          ? err.message
+          : "Network unreachable; sale saved to offline queue.",
+    };
+  }
+
+  const outcome = result.results.find(
+    (r) => r.idempotency_key === idempotencyKey
+  );
+
+  if (
+    outcome &&
+    (outcome.status === "PROCESSED" || outcome.status === "DUPLICATE_IGNORED")
+  ) {
+    const nowIso = new Date().toISOString();
+    await offlineDB.transaction(
+      "rw",
+      [offlineDB.syncQueue, offlineDB.offlineReceipts],
+      async () => {
+        await offlineDB.syncQueue.update(idempotencyKey, {
+          status: "SYNCED",
+          attempts: item.attempts + 1,
+          last_error: null,
+          synced_at: nowIso,
+        });
+        await offlineDB.offlineReceipts.update(idempotencyKey, {
+          synced: true,
+          transaction_id: outcome.transaction_id ?? null,
+        });
+      }
+    );
+    return {
+      ok: true,
+      synced: true,
+      queuedOffline: false,
+      transactionId: outcome.transaction_id,
+    };
+  }
+
+  const errMsg = outcome?.error ?? "Server rejected POS sale.";
+  await rollbackOfflinePosSale(idempotencyKey);
+  return {
+    ok: false,
+    synced: false,
+    queuedOffline: false,
+    error: errMsg,
+  };
+}
+
+/**
+ * Updates local IndexedDB barcode cache & receipt history after a direct
+ * online server action (Express QR Scan & Deduct or Undo).
+ */
+export async function applyVerifiedServerCacheUpdate(params: {
+  barcodeUpdates: Array<{
+    barcodeString: string;
+    remainingQuantity: number;
+    status: BarcodeStatus;
+  }>;
+  receipt?: OfflineReceiptRecord;
+}): Promise<void> {
+  await offlineDB.transaction(
+    "rw",
+    [offlineDB.barcodes, offlineDB.offlineReceipts],
+    async () => {
+      for (const upd of params.barcodeUpdates) {
+        const existing = await offlineDB.barcodes
+          .where("barcode_string")
+          .equals(upd.barcodeString)
+          .first();
+        if (existing) {
+          await offlineDB.barcodes.update(existing.id, {
+            remaining_quantity: upd.remainingQuantity,
+            status: upd.status,
+          });
+        }
+      }
+      if (params.receipt) {
+        await offlineDB.offlineReceipts.put(params.receipt);
+      }
+    }
+  );
 }
 
 export async function flushPendingSalesQueue(
@@ -311,11 +552,14 @@ export async function flushPendingSalesQueue(
             });
             await offlineDB.offlineReceipts.update(item.idempotency_key, {
               synced: true,
+              transaction_id: outcome.transaction_id ?? null,
             });
           } else {
             failedCount += 1;
             const errMsg = outcome?.error ?? "Unknown server sync failure.";
-            errors.push(`${item.payload.invoice_number ?? item.idempotency_key}: ${errMsg}`);
+            errors.push(
+              `${item.payload.invoice_number ?? item.idempotency_key}: ${errMsg}`
+            );
             await offlineDB.syncQueue.update(item.idempotency_key, {
               status: "FAILED",
               attempts: item.attempts + 1,

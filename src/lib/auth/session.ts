@@ -127,7 +127,12 @@ export const getCurrentErpSession = cache(
         : admin.from("provinces").select("*"),
     ]);
 
-    const effectiveProvinceId = provinceId ?? organization?.province_id ?? null;
+    if (!organization || !organization.is_active || organization.deleted_at) {
+      SESSION_CACHE.delete(user.id);
+      return null;
+    }
+
+    const effectiveProvinceId = provinceId ?? organization.province_id ?? null;
     const province =
       effectiveProvinceId !== null
         ? ((provinceList ?? []).find((p) => p.id === effectiveProvinceId) ?? null)
@@ -158,7 +163,7 @@ export async function requireErpSession(
 ): Promise<ErpSessionContext> {
   const session = await getCurrentErpSession();
   if (!session) {
-    redirect("/login");
+    redirect("/login?session=invalid");
   }
 
   if (allowedRoles && !allowedRoles.includes(session.role)) {

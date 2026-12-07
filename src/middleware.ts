@@ -6,7 +6,13 @@ import {
 } from "@/lib/supabase/env";
 import type { UserRole } from "@/types/database";
 
-const PUBLIC_PATHS = ["/login", "/setup", "/api/health"];
+const PUBLIC_PATHS = [
+  "/login",
+  "/register",
+  "/setup",
+  "/api/health",
+  "/api/payments",
+];
 
 const ROLE_ROUTE_RESTRICTIONS: Array<{
   prefix: string;
@@ -18,7 +24,7 @@ const ROLE_ROUTE_RESTRICTIONS: Array<{
   },
   {
     prefix: "/barcodes",
-    deniedRoles: ["SHOPKEEPER", "SUB_DEALER", "PROVINCE_MANAGER"],
+    deniedRoles: ["SUB_DEALER", "PROVINCE_MANAGER"],
   },
   {
     prefix: "/catalog",
@@ -87,7 +93,15 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  if (user && (pathname === "/login" || pathname === "/setup")) {
+  const isInvalidSessionLogin =
+    pathname === "/login" &&
+    request.nextUrl.searchParams.get("session") === "invalid";
+
+  if (
+    user &&
+    !isInvalidSessionLogin &&
+    (pathname === "/login" || pathname === "/setup" || pathname === "/register")
+  ) {
     const dashUrl = request.nextUrl.clone();
     dashUrl.pathname = "/dashboard";
     dashUrl.search = "";

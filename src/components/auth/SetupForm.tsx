@@ -27,10 +27,10 @@ export function SetupForm() {
             One-Time System Bootstrap
           </p>
           <h1 className="text-xl font-bold text-slate-900">
-            Create Sole Central Showroom Super Admin
+            Create Sole Central Store Super Admin
           </h1>
           <p className="mt-1 text-xs text-slate-500">
-            Bound directly to Central Showroom HQ (SRA-HQ-001 • Bagmati).
+            Bound directly to Central Store HQ (SRA-HQ-001 • Bagmati).
             Only one Super Admin can ever exist; this route self-locks after creation.
           </p>
         </div>
@@ -56,7 +56,7 @@ export function SetupForm() {
             name="fullName"
             type="text"
             required
-            placeholder="Prashon Adhikari"
+            placeholder="Full Name"
             className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10"
           />
         </div>
@@ -74,7 +74,7 @@ export function SetupForm() {
               name="email"
               type="email"
               required
-              placeholder="superadmin@showrooma.com.np"
+              placeholder="owner@company.com"
               className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10"
             />
           </div>
@@ -143,7 +143,7 @@ export function SetupForm() {
           className="mt-2 flex w-full items-center justify-center rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isPending
-            ? "Provisioning Showroom HQ Super Admin..."
+            ? "Provisioning Store HQ Super Admin..."
             : "Initialize System & Sign In"}
         </button>
       </form>

@@ -6,7 +6,12 @@ import { getCurrentErpSession } from "@/lib/auth/session";
 export const dynamic = "force-dynamic";
 
 interface LoginPageProps {
-  searchParams: Promise<{ next?: string; setup?: string }>;
+  searchParams: Promise<{
+    next?: string;
+    setup?: string;
+    registered?: string;
+    session?: string;
+  }>;
 }
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
@@ -35,6 +40,8 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           initialized={initialized}
           nextPath={params.next}
           setupComplete={params.setup === "complete"}
+          registered={params.registered === "1"}
+          sessionInvalid={params.session === "invalid"}
         />
       </div>
     </main>

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import bwipjs from "bwip-js/browser";
 import QRCode from "qrcode";
-import { Printer, Tag } from "lucide-react";
+import { Download, Printer, Tag } from "lucide-react";
 import { formatNPR } from "@/lib/nepal";
 import { cn } from "@/lib/utils";
 import type { BarcodeRegistryRow, ProductRow } from "@/types/database";
@@ -57,8 +57,8 @@ export function ThermalLabelSheet({
         let qrDataUrl = "";
         try {
           qrDataUrl = await QRCode.toDataURL(item.qr_signed_payload, {
-            width: 180,
-            margin: 1,
+            width: 360,
+            margin: 2,
             errorCorrectionLevel: "M",
           });
         } catch {
@@ -83,6 +83,21 @@ export function ThermalLabelSheet({
       cancelled = true;
     };
   }, [barcodes]);
+
+  async function handleDownloadQrPng(item: BarcodeRegistryRow) {
+    let url = graphicsMap[item.id]?.qrDataUrl ?? "";
+    if (!url) {
+      url = await QRCode.toDataURL(item.qr_signed_payload, {
+        width: 360,
+        margin: 2,
+        errorCorrectionLevel: "M",
+      });
+    }
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${item.barcode_string}.png`;
+    a.click();
+  }
 
   if (barcodes.length === 0) {
     return (
@@ -144,8 +159,10 @@ export function ThermalLabelSheet({
       <div
         className={cn(
           "rounded-2xl border border-slate-200 bg-white p-4 print:border-none print:p-0",
-          preset === "THERMAL_50X25" && "grid gap-3 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-2",
-          preset === "CARTON_100X60" && "grid gap-4 md:grid-cols-2 print:grid-cols-1",
+          preset === "THERMAL_50X25" &&
+            "grid gap-3 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-2",
+          preset === "CARTON_100X60" &&
+            "grid gap-4 md:grid-cols-2 print:grid-cols-1",
           preset === "A4_GRID" && "grid gap-3 sm:grid-cols-3 print:grid-cols-3"
         )}
       >
@@ -178,8 +195,12 @@ export function ThermalLabelSheet({
                     {product?.name ?? item.sku_code}
                   </p>
                   <p className="text-xs text-slate-600">
-                    SKU: <span className="font-mono font-semibold">{item.sku_code}</span>{" "}
-                    • Qty: <span className="font-bold">{item.initial_quantity}</span>{" "}
+                    SKU:{" "}
+                    <span className="font-mono font-semibold">
+                      {item.sku_code}
+                    </span>{" "}
+                    • Qty:{" "}
+                    <span className="font-bold">{item.initial_quantity}</span>{" "}
                     {product?.unit_of_measure ?? "UNITS"}
                   </p>
 
@@ -205,6 +226,14 @@ export function ThermalLabelSheet({
                     <p className="mt-1 font-mono text-[9px] font-semibold text-slate-500">
                       HMAC {item.hmac_checksum}
                     </p>
+                    <button
+                      type="button"
+                      onClick={() => void handleDownloadQrPng(item)}
+                      className="no-print mt-1.5 inline-flex items-center gap-1 rounded border border-slate-300 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100"
+                    >
+                      <Download className="h-3 w-3" />
+                      QR PNG
+                    </button>
                   </div>
                 )}
               </div>
@@ -226,7 +255,9 @@ export function ThermalLabelSheet({
                       ? `LOT QTY: ${item.remaining_quantity}`
                       : `UNIT: ${item.unit_or_lot_id}`}{" "}
                     • {item.province_code}
-                    {retailMrp !== undefined ? ` • MRP ${formatNPR(retailMrp, { showDecimals: false })}` : ""}
+                    {retailMrp !== undefined
+                      ? ` • MRP ${formatNPR(retailMrp, { showDecimals: false })}`
+                      : ""}
                   </p>
                 </div>
                 {gfx?.qrDataUrl && (
@@ -249,6 +280,16 @@ export function ThermalLabelSheet({
                 <p className="mt-0.5 text-center font-mono text-[10px] font-bold tracking-tight text-slate-900">
                   {item.barcode_string}
                 </p>
+                <div className="no-print mt-2 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => void handleDownloadQrPng(item)}
+                    className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100"
+                  >
+                    <Download className="h-3 w-3" />
+                    Download QR PNG
+                  </button>
+                </div>
               </div>
             </div>
           );

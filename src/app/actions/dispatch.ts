@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireErpSession } from "@/lib/auth/session";
+import { normalizeTenantIdempotencyKey } from "@/lib/auth/tenant";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type {
   DispatchBarcodeItemInput,
@@ -14,11 +16,12 @@ export interface DispatchActionResponse {
   ok: boolean;
   error?: string;
   message?: string;
+  idempotentReplay?: boolean;
   data?: Record<string, unknown>;
 }
 
 const dispatchInputSchema = z.object({
-  idempotencyKey: z.string().min(6).optional(),
+  idempotencyKey: z.string().min(4).optional(),
   fromOrgId: z.string().uuid("Invalid origin organization."),
   toOrgId: z.string().uuid("Select a valid destination shop."),
   barcodes: z
@@ -38,7 +41,7 @@ const dispatchInputSchema = z.object({
 });
 
 const receiveInputSchema = z.object({
-  idempotencyKey: z.string().min(6).optional(),
+  idempotencyKey: z.string().min(4).optional(),
   manifestId: z.string().uuid("Invalid manifest ID."),
   items: z
     .array(
@@ -53,6 +56,16 @@ const receiveInputSchema = z.object({
     .min(1, "Select or scan at least one item to receive."),
   notes: z.string().trim().optional().nullable(),
 });
+
+function revalidateDispatchPaths(): void {
+  revalidatePath("/dispatch");
+  revalidatePath("/barcodes");
+  revalidatePath("/catalog");
+  revalidatePath("/dashboard");
+  revalidatePath("/pos");
+  revalidatePath("/inventory");
+  revalidatePath("/settlements");
+}
 
 export async function createDispatchShipmentAction(rawInput: {
   idempotencyKey?: string;
@@ -82,10 +95,14 @@ export async function createDispatchShipmentAction(rawInput: {
 
   const d = parsed.data;
   const supabase = await createSupabaseServerClient();
-  const idemKey = d.idempotencyKey ?? `DISP-${crypto.randomUUID()}`;
+  const idem = normalizeTenantIdempotencyKey(
+    d.fromOrgId,
+    d.idempotencyKey,
+    "DISP"
+  );
 
   const { data, error } = await supabase.rpc("dispatch_shipment", {
-    p_idempotency_key: idemKey,
+    p_idempotency_key: idem.key,
     p_from_org_id: d.fromOrgId,
     p_to_org_id: d.toOrgId,
     p_barcodes: d.barcodes as unknown as Json,
@@ -102,18 +119,19 @@ export async function createDispatchShipmentAction(rawInput: {
   }
 
   const res = (data ?? {}) as Record<string, unknown>;
-
-  revalidatePath("/dispatch");
-  revalidatePath("/barcodes");
-  revalidatePath("/catalog");
-  revalidatePath("/dashboard");
-  revalidatePath("/pos");
+  const isReplay = res.status === "DUPLICATE_IGNORED";
+  if (!isReplay) {
+    revalidateDispatchPaths();
+  }
 
   return {
     ok: true,
-    message: `Dispatched manifest ${String(res.manifest_number ?? "")} (${String(
-      res.total_items_count ?? 0
-    )} units).`,
+    idempotentReplay: isReplay,
+    message: isReplay
+      ? `Manifest ${String(res.manifest_number ?? "")} already dispatched (duplicate submission safely ignored).`
+      : `Dispatched manifest ${String(res.manifest_number ?? "")} (${String(
+          res.total_items_count ?? 0
+        )} units).`,
     data: res,
   };
 }
@@ -124,7 +142,7 @@ export async function receiveDispatchShipmentAction(rawInput: {
   items: ReceiveItemInput[];
   notes?: string | null;
 }): Promise<DispatchActionResponse> {
-  await requireErpSession([
+  const session = await requireErpSession([
     "SUPER_ADMIN",
     "SHOWROOM_ADMIN",
     "DISPATCH_OFFICER",
@@ -142,11 +160,47 @@ export async function receiveDispatchShipmentAction(rawInput: {
   }
 
   const d = parsed.data;
+  const admin = createSupabaseAdminClient();
+  const { data: manifest } = await admin
+    .from("dispatch_manifests")
+    .select("id, to_org_id, target_province_id")
+    .eq("id", d.manifestId)
+    .maybeSingle();
+
+  if (!manifest) {
+    return { ok: false, error: "Dispatch manifest not found." };
+  }
+
+  if (
+    (session.role === "SHOPKEEPER" || session.role === "SUB_DEALER") &&
+    manifest.to_org_id !== session.orgId
+  ) {
+    return {
+      ok: false,
+      error: "Dispatch manifest was not found for your shop.",
+    };
+  }
+
+  if (
+    session.role === "PROVINCE_MANAGER" &&
+    (session.provinceId === null ||
+      manifest.target_province_id !== session.provinceId)
+  ) {
+    return {
+      ok: false,
+      error: "Manifest belongs to a different province.",
+    };
+  }
+
   const supabase = await createSupabaseServerClient();
-  const idemKey = d.idempotencyKey ?? `REC-${crypto.randomUUID()}`;
+  const idem = normalizeTenantIdempotencyKey(
+    manifest.to_org_id,
+    d.idempotencyKey,
+    "REC"
+  );
 
   const { data, error } = await supabase.rpc("receive_shipment", {
-    p_idempotency_key: idemKey,
+    p_idempotency_key: idem.key,
     p_manifest_id: d.manifestId,
     p_items: d.items as unknown as Json,
     p_notes: d.notes || null,
@@ -157,18 +211,19 @@ export async function receiveDispatchShipmentAction(rawInput: {
   }
 
   const res = (data ?? {}) as Record<string, unknown>;
-
-  revalidatePath("/dispatch");
-  revalidatePath("/barcodes");
-  revalidatePath("/catalog");
-  revalidatePath("/dashboard");
-  revalidatePath("/pos");
+  const alreadyClosed = res.status === "ALREADY_CLOSED";
+  if (!alreadyClosed) {
+    revalidateDispatchPaths();
+  }
 
   return {
     ok: true,
-    message: `Manifest ${String(res.manifest_number ?? "")} updated: ${String(
-      res.status ?? "RECEIVED"
-    )}.`,
+    idempotentReplay: alreadyClosed,
+    message: alreadyClosed
+      ? `Manifest already closed (${String(res.manifest_status ?? "RECEIVED")}).`
+      : `Manifest ${String(res.manifest_number ?? "")} updated: ${String(
+          res.status ?? "RECEIVED"
+        )}.`,
     data: res,
   };
 }
