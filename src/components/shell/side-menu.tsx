@@ -1,0 +1,165 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
+import { ChevronDown, CirclePlay, Headset } from "lucide-react";
+import type { Messages } from "@/lib/i18n";
+import { NAV, activeHref, isGroup, type NavGroup, type NavLink } from "./nav";
+import { Avatar, type ShellUser } from "./user";
+
+type Props = {
+  nav: Messages["nav"];
+  shell: Messages["shell"];
+  user: ShellUser;
+  /** "responsive": icon rail on a tablet, full menu on a laptop. "drawer": always full (phone). */
+  variant: "responsive" | "drawer";
+};
+
+const ICON = { size: 22, strokeWidth: 1.9, "aria-hidden": true } as const;
+const item = "flex items-center gap-3.5 rounded-nav";
+const row = `${item} h-10 px-3.5 text-nav`;
+/** Active: the white pill with green text. Otherwise light text that brightens on hover. */
+const state = (on: boolean) =>
+  on ? "bg-white font-semibold text-green" : "text-on-green-muted hover:bg-white/10 hover:text-white";
+
+export function SideMenu({ nav, shell, user, variant }: Props) {
+  const pathname = usePathname();
+  const active = activeHref(pathname);
+  const drawer = variant === "drawer";
+  // Classes that only apply to the tablet icon rail (md up to lg).
+  const rail = drawer ? "" : "md:justify-center md:px-0 lg:justify-start lg:px-3.5";
+  const label = drawer ? "" : "sr-only lg:not-sr-only";
+  const fullOnly = drawer ? "flex" : "hidden lg:flex";
+
+  return (
+    <aside
+      className={`flex flex-col bg-green px-2.5 pt-4 pb-3.5 text-white [&_:focus-visible]:outline-white ${
+        drawer ? "min-h-full" : "sticky top-0 hidden h-dvh overflow-y-auto [scrollbar-width:none] md:flex md:w-18 lg:w-54"
+      }`}
+    >
+      <Link href="/" className="flex flex-col items-center gap-1 text-center" aria-label="PasalPal">
+        <Image src="/brand/app-icon.webp" alt="" width={60} height={53} priority className={`h-auto ${drawer ? "" : "md:w-10 lg:w-[60px]"}`} />
+        <span className={`${label} text-[30px] leading-tight font-bold tracking-tight`} aria-hidden="true">
+          <span className="text-white">pasal</span>
+          <span className="text-tangerine">pal</span>
+        </span>
+        <span className={`${label} text-caption font-normal text-on-green-muted`}>{shell.tagline}</span>
+      </Link>
+
+      <nav aria-label={nav.mainMenu} className="mt-5.5 flex flex-col gap-0.5">
+        {NAV.map((entry) =>
+          isGroup(entry) ? (
+            <MenuGroup key={entry.key} group={entry} nav={nav} active={active} rail={rail} drawer={drawer} />
+          ) : (
+            <Link
+              key={entry.key}
+              href={entry.href}
+              aria-current={entry.href === active ? "page" : undefined}
+              title={drawer ? undefined : nav[entry.key]}
+              className={`${row} ${rail} ${state(entry.href === active)}`}
+            >
+              <entry.icon {...ICON} />
+              <span className={label}>{nav[entry.key]}</span>
+            </Link>
+          ),
+        )}
+      </nav>
+
+      <div className={`${fullOnly} mx-1 mt-4 flex-col items-center gap-0.5 rounded-xl bg-white/10 px-3 py-3.5 text-center`}>
+        <CirclePlay size={28} strokeWidth={1.9} aria-hidden="true" className="text-tangerine" />
+        <p className="mt-1 text-nav font-semibold">{shell.guideTitle}</p>
+        <p className="text-caption font-normal text-on-green-muted">{shell.guideText}</p>
+        <Link href="/guide" className="mt-2 flex h-8 items-center rounded-full bg-white px-4.5 text-label font-semibold text-green">
+          {shell.guideButton}
+        </Link>
+      </div>
+
+      <div className={`${fullOnly} mx-2 mt-3.5 items-center gap-2.5`}>
+        <Headset size={26} strokeWidth={1.9} aria-hidden="true" />
+        <div>
+          <p className="text-label">{shell.helpTitle}</p>
+          <p className="text-caption font-normal text-on-green-muted">{shell.helpText}</p>
+        </div>
+      </div>
+
+      <div className={`mt-auto flex items-center gap-2.5 border-t border-white/16 px-1.5 pt-3.5 ${drawer ? "" : "md:justify-center lg:justify-start"}`}>
+        <Avatar user={user} className="size-10.5 bg-white text-green" />
+        <div className={`${drawer ? "" : "hidden lg:block"} min-w-0 flex-1`}>
+          <p className="truncate text-body-sm font-semibold">{user.name}</p>
+          <p className="text-caption font-normal text-on-green-muted">{user.role}</p>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+type GroupProps = {
+  group: NavGroup;
+  nav: Messages["nav"];
+  active: string | undefined;
+  rail: string;
+  drawer: boolean;
+};
+
+function MenuGroup({ group, nav, active, rail, drawer }: GroupProps) {
+  const holdsActive = group.children.some((child) => child.href === active);
+  // Opens by itself when one of its pages is shown; a tap opens or closes it.
+  const [toggled, setToggled] = useState<boolean | null>(null);
+  const open = toggled ?? holdsActive;
+  const listId = `menu-${group.key}`;
+
+  return (
+    <>
+      {/* Tablet icon rail: no room for a sub-menu, so the icon goes to the first page. */}
+      {!drawer && (
+        <Link
+          href={group.children[0].href}
+          aria-current={holdsActive ? "page" : undefined}
+          title={nav[group.key]}
+          className={`${row} ${rail} lg:hidden ${state(holdsActive)}`}
+        >
+          <group.icon {...ICON} />
+          <span className="sr-only">{nav[group.key]}</span>
+        </Link>
+      )}
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={listId}
+        onClick={() => setToggled(!open)}
+        className={`${row} ${drawer ? "" : "hidden lg:flex"} w-full ${open ? "bg-white/14 text-white" : state(false)}`}
+      >
+        <group.icon {...ICON} />
+        <span className="flex-1 text-left">{nav[group.key]}</span>
+        <ChevronDown size={18} strokeWidth={1.9} aria-hidden="true" className={open ? "rotate-180" : ""} />
+      </button>
+      {open && (
+        <ul id={listId} className={`${drawer ? "" : "hidden lg:flex"} flex-col gap-0.5`}>
+          {group.children.map((child) => (
+            <li key={child.key}>
+              <SubLink link={child} name={nav[child.key]} current={child.href === active} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function SubLink({ link, name, current }: { link: NavLink; name: string; current: boolean }) {
+  if (current) {
+    return (
+      <Link href={link.href} aria-current="page" className={`${item} ${state(true)} ml-2.5 h-8.5 px-3.5 text-body-sm`}>
+        <link.icon size={18} strokeWidth={1.9} aria-hidden="true" />
+        {name}
+      </Link>
+    );
+  }
+  return (
+    <Link href={link.href} className={`${item} ${state(false)} h-8 pr-3.5 pl-13 text-body-sm`}>
+      {name}
+    </Link>
+  );
+}

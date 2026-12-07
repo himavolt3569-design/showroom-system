@@ -35,12 +35,12 @@ The plan and the reasons behind it are in [plan.md](plan.md). Work top to bottom
   - Add server and browser client helpers, and the session-refresh request hook. Next.js 16 calls it `proxy`; check the bundled docs.
   - Add the `supabase/` folder for migrations, and `.env.example` with the variable names only.
 
-- [ ] A health check on the server returns the database time.
-- [ ] `.env.local` stays out of git, and `.env.example` lists every variable.
-- [ ] Public sign-up is switched off in the Supabase Auth settings.
+- [x] A health check on the server returns the database time.
+- [x] `.env.local` stays out of git, and `.env.example` lists every variable.
+- [x] Public sign-up is switched off in the Supabase Auth settings.
 
 **Verify:** build passes, and the health check works locally.
-**Depends on:** T1 and the new project's keys. **Files:** `src/lib/supabase/server.ts`, `src/lib/supabase/client.ts`, `src/proxy.ts`, `.env.example`, `supabase/config.toml`. **Size:** S
+**Depends on:** T1 and the new project's keys. **Files:** `src/lib/supabase/server.ts`, `src/lib/supabase/client.ts`, `src/proxy.ts`, `.env.example`, `supabase/config.jsonc` (Supabase CLI 3 format). **Size:** S
 
 ### T3. App shell: green side menu, top bar, phone menu, English/Nepali switch
 **What:** the layout from the Dashboard mockup, used by every page:
@@ -49,8 +49,8 @@ The plan and the reasons behind it are in [plan.md](plan.md). Work top to bottom
 - on a phone, the side menu becomes a slide-out menu plus bottom tabs
 - an English/नेपाली switch that changes the menu labels (the full translation comes in T21)
 
-- [ ] It matches the mockup on a laptop, and works at 360px wide on a phone.
-- [ ] The active page is highlighted, and the menu works with the keyboard.
+- [x] It matches the mockup on a laptop, and works at 360px wide on a phone.
+- [x] The active page is highlighted, and the menu works with the keyboard.
 
 **Verify:** compare side by side with the Dashboard mockup.
 **Depends on:** T1. **Files:** `src/components/shell/*` (3–4 files), `src/app/(app)/layout.tsx`, `src/messages/en.json`, `src/messages/ne.json`. **Size:** M
@@ -84,7 +84,7 @@ The plan and the reasons behind it are in [plan.md](plan.md). Work top to bottom
 - [ ] A switched-off staff member can't log in, and an open session ends.
 - [ ] Only Super Admin sees the People page (for now; T6 makes this a permission).
 
-**Depends on:** T4. **Files:** `supabase/migrations/*_profiles.sql`, `src/app/(app)/people/*` (2–3 files). **Size:** M
+**Depends on:** T4. **Files:** `supabase/migrations/*_profiles.sql`, `src/app/(app)/settings/staff/*` (2–3 files). **Size:** M
 
 ### T6. Permissions: global switches, role templates, per-person switches
 **What:**
@@ -98,7 +98,7 @@ The plan and the reasons behind it are in [plan.md](plan.md). Work top to bottom
 - [ ] Staff can never get "see cost / profit", even if they're switched on by mistake.
 
 **Verify:** unit tests of `has_permission` for every combination.
-**Depends on:** T5. **Files:** `supabase/migrations/*_permissions.sql`, `src/lib/permissions.ts`, `src/app/(app)/people/permissions/*`, `src/app/(app)/settings/page.tsx`. **Size:** M
+**Depends on:** T5. **Files:** `supabase/migrations/*_permissions.sql`, `src/lib/permissions.ts`, `src/app/(app)/settings/permissions/*`, `src/app/(app)/settings/page.tsx`. **Size:** M
 
 ### T7. Audit log and Deleted items tab
 **What:**
@@ -109,7 +109,7 @@ The plan and the reasons behind it are in [plan.md](plan.md). Work top to bottom
 - [ ] Editing a staff member's phone shows the old → new value in the log.
 - [ ] Deleting moves the item to Deleted items, and Restore brings it back.
 
-**Depends on:** T6. **Files:** `supabase/migrations/*_audit.sql`, `src/app/(app)/records/*` (2 files). **Size:** M
+**Depends on:** T6. **Files:** `supabase/migrations/*_audit.sql`, `src/app/(app)/settings/records/*` (2 files). **Size:** M
 
 ### Checkpoint B
 - [ ] Prem Sir logs in, adds a staff member, limits them, and sees every change in the log.
@@ -189,7 +189,7 @@ The plan and the reasons behind it are in [plan.md](plan.md). Work top to bottom
 - [ ] Stock on hand = the sum of movements, matched by a database test.
 - [ ] A movement can't be edited or deleted. Corrections are new movements.
 
-**Depends on:** T12. **Files:** `supabase/migrations/*_stock.sql`, `src/app/(app)/stock/*` (2–3 files), `src/lib/stock.ts` (+ test). **Size:** M
+**Depends on:** T12. **Files:** `supabase/migrations/*_stock.sql`, `src/app/(app)/inventory/stock/*` (2–3 files), `src/lib/stock.ts` (+ test). **Size:** M
 
 ### T14. Adjustments and write-offs, with a reason, a photo and Super Admin approval
 - [ ] A write-off needs a reason and a photo. It waits for approval, and only then moves stock.

@@ -1,0 +1,86 @@
+import {
+  ArrowLeftRight, Barcode, Boxes, CalendarClock, ChartColumn, ChartLine, History, House,
+  NotebookText, Package, Settings, ShieldCheck, ShoppingBag, ShoppingCart, SlidersHorizontal,
+  Store, Tags, Truck, UserCog, Users, type LucideIcon,
+} from "lucide-react";
+import type { Messages } from "@/lib/i18n";
+
+export type NavKey = keyof Messages["nav"];
+
+/** 1: built in Phase 1 (this phase); 2 and 3: later phases (docs/SPEC-draft.md section 7). */
+export type Phase = 1 | 2 | 3;
+
+export type NavLink = { key: NavKey; href: string; icon: LucideIcon; phase: Phase };
+export type NavGroup = { key: NavKey; icon: LucideIcon; children: NavLink[] };
+export type NavItem = NavLink | NavGroup;
+
+/**
+ * The side menu, in the order of the approved Dashboard mockup (AURA layout).
+ * Inventory's sub-menu follows the Product Categories mockup. Barcodes and the
+ * Settings sub-menu hold Phase 1 pages the mockup has no place for.
+ */
+export const NAV: NavItem[] = [
+  { key: "dashboard", href: "/", icon: House, phase: 1 },
+  { key: "branches", href: "/branches", icon: Store, phase: 2 },
+  { key: "pos", href: "/pos", icon: ShoppingCart, phase: 3 },
+  {
+    key: "inventory",
+    icon: Package,
+    children: [
+      { key: "products", href: "/inventory/products", icon: Boxes, phase: 1 },
+      { key: "categories", href: "/inventory/categories", icon: Tags, phase: 1 },
+      { key: "stock", href: "/inventory/stock", icon: Package, phase: 1 },
+      { key: "transfers", href: "/inventory/transfers", icon: ArrowLeftRight, phase: 2 },
+      { key: "expiry", href: "/inventory/expiry", icon: CalendarClock, phase: 1 },
+      { key: "barcodes", href: "/inventory/barcodes", icon: Barcode, phase: 1 },
+    ],
+  },
+  { key: "purchase", href: "/purchase", icon: ShoppingBag, phase: 1 },
+  { key: "sales", href: "/sales", icon: ChartColumn, phase: 2 },
+  { key: "accounting", href: "/accounting", icon: NotebookText, phase: 2 },
+  { key: "reports", href: "/reports", icon: ChartLine, phase: 1 },
+  { key: "customers", href: "/customers", icon: Users, phase: 3 },
+  { key: "suppliers", href: "/suppliers", icon: Truck, phase: 1 },
+  {
+    key: "settings",
+    icon: Settings,
+    children: [
+      { key: "general", href: "/settings", icon: SlidersHorizontal, phase: 1 },
+      { key: "staff", href: "/settings/staff", icon: UserCog, phase: 1 },
+      { key: "permissions", href: "/settings/permissions", icon: ShieldCheck, phase: 1 },
+      { key: "records", href: "/settings/records", icon: History, phase: 1 },
+    ],
+  },
+];
+
+/** The phone's bottom tabs (DESIGN-SYSTEM.md section 8): 4 tabs, then "More". */
+export const TAB_KEYS: NavKey[] = ["dashboard", "products", "stock", "reports"];
+
+/** Pages reached from outside the menu. */
+const EXTRA_LINKS: NavLink[] = [{ key: "guide", href: "/guide", icon: House, phase: 1 }];
+
+export const isGroup = (item: NavItem): item is NavGroup => "children" in item;
+
+export const ALL_LINKS: NavLink[] = [
+  ...NAV.flatMap((item) => (isGroup(item) ? item.children : [item])),
+  ...EXTRA_LINKS,
+];
+
+export function findLink(key: NavKey): NavLink {
+  const link = ALL_LINKS.find((l) => l.key === key);
+  if (!link) throw new Error(`No menu link for "${key}"`);
+  return link;
+}
+
+/**
+ * The menu link to light up for a page: the longest link that is the page or a
+ * parent of it. "/" lights up only on the home page.
+ */
+export function activeHref(pathname: string): string | undefined {
+  let best: string | undefined;
+  for (const { href } of ALL_LINKS) {
+    const matches = href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+    if (matches && (!best || href.length > best.length)) best = href;
+  }
+  return best;
+}

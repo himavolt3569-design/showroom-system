@@ -1,0 +1,90 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
+import { Ellipsis, X } from "lucide-react";
+import type { Lang, Messages } from "@/lib/i18n";
+import { ALL_LINKS, TAB_KEYS, activeHref, findLink } from "./nav";
+import { LanguageSwitch } from "./language-switch";
+import { NotificationsBell } from "./top-bar";
+import { SideMenu } from "./side-menu";
+import type { ShellUser } from "./user";
+
+type Props = { nav: Messages["nav"]; shell: Messages["shell"]; lang: Lang; user: ShellUser };
+
+/**
+ * Phone layout (under 768px, DESIGN-SYSTEM.md section 8): an ivory top bar with
+ * the logo icon, screen title and bell; white bottom tabs; and the green side
+ * menu sliding out from "More".
+ */
+export function PhoneNav({ nav, shell, lang, user }: Props) {
+  const pathname = usePathname();
+  const active = activeHref(pathname);
+  const current = ALL_LINKS.find((link) => link.href === active);
+  const drawer = useRef<HTMLDialogElement>(null);
+
+  // Close the menu once a page in it is opened.
+  useEffect(() => drawer.current?.close(), [pathname]);
+
+  return (
+    <>
+      <header className="sticky top-0 z-20 flex h-14 items-center gap-3 bg-ivory px-4 md:hidden">
+        <Link href="/" aria-label="PasalPal" className="shrink-0">
+          <Image src="/brand/mark.webp" alt="" width={38} height={28} priority />
+        </Link>
+        <p className="min-w-0 flex-1 truncate text-heading">{current ? nav[current.key] : ""}</p>
+        <LanguageSwitch lang={lang} title={shell.language} size="compact" id="language-phone" />
+        <NotificationsBell title={shell.notifications} empty={shell.noNotifications} id="notifications-phone" />
+      </header>
+
+      <nav
+        aria-label={nav.mainMenu}
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-divider bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+      >
+        {TAB_KEYS.map((key) => {
+          const link = findLink(key);
+          const on = link.href === active;
+          return (
+            <Link
+              key={key}
+              href={link.href}
+              aria-current={on ? "page" : undefined}
+              className={`flex h-16 flex-col items-center justify-center gap-1 text-caption ${on ? "font-semibold text-green" : "font-normal text-text-muted"}`}
+            >
+              <link.icon size={24} strokeWidth={on ? 2.2 : 1.9} aria-hidden="true" />
+              <span className="max-w-full truncate px-1">{key === "dashboard" ? nav.home : nav[key]}</span>
+            </Link>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => drawer.current?.showModal()}
+          aria-haspopup="dialog"
+          className="flex h-16 flex-col items-center justify-center gap-1 text-caption font-normal text-text-muted"
+        >
+          <Ellipsis size={24} strokeWidth={1.9} aria-hidden="true" />
+          {nav.more}
+        </button>
+      </nav>
+
+      <dialog
+        ref={drawer}
+        aria-label={nav.mainMenu}
+        onClick={(event) => event.target === drawer.current && drawer.current.close()}
+        className="m-0 h-dvh max-h-none w-72 max-w-[85vw] -translate-x-full overflow-y-auto bg-green p-0 transition-transform duration-200 ease-out backdrop:bg-charcoal/40 open:translate-x-0 starting:open:-translate-x-full"
+      >
+        <button
+          type="button"
+          onClick={() => drawer.current?.close()}
+          aria-label={shell.closeMenu}
+          className="absolute top-3 right-3 z-10 flex size-11 items-center justify-center rounded-full text-white hover:bg-white/10 focus-visible:outline-white"
+        >
+          <X size={24} strokeWidth={1.9} aria-hidden="true" />
+        </button>
+        <SideMenu nav={nav} shell={shell} user={user} variant="drawer" />
+      </dialog>
+    </>
+  );
+}
