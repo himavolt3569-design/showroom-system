@@ -5,15 +5,19 @@ import { useActionState, useState } from "react";
 import type { Messages } from "@/lib/i18n";
 import { login, type LoginState } from "./actions";
 
-type Props = { text: Messages["login"]; next: string };
+/** Why the login page was opened, when it wasn't a plain visit (switched off, or an old QR code). */
+export type LoginReason = "off" | "qr" | null;
+
+type Props = { text: Messages["login"]; next: string; reason: LoginReason };
 
 const field = "h-12 w-full rounded-control bg-white px-4 text-body text-charcoal placeholder:text-text-muted";
 
 /** Email, password and the orange Login button. There is no sign-up link (spec: no public sign-up). */
-export function LoginForm({ text, next }: Props) {
+export function LoginForm({ text, next, reason }: Props) {
   const [state, formAction, pending] = useActionState(login, { status: "idle" } as LoginState);
   const [showPassword, setShowPassword] = useState(false);
-  const problem = messageFor(state, text);
+  // The reason note shows until the first try.
+  const problem = state.status === "idle" && reason ? text[reason === "off" ? "switchedOff" : "qrExpired"] : messageFor(state, text);
 
   return (
     <form action={formAction} className="flex w-full flex-col gap-3 text-left">
@@ -92,6 +96,8 @@ function messageFor(state: LoginState, text: Messages["login"]): string | null {
       return `${text.wrong} ${state.triesLeft === 1 ? text.oneTryLeft : text.triesLeft.replace("{count}", String(state.triesLeft))}`;
     case "locked":
       return state.minutesLeft ? text.lockedWait.replace("{minutes}", String(state.minutesLeft)) : text.locked;
+    case "off":
+      return text.switchedOff;
     case "failed":
       return text.failed;
   }

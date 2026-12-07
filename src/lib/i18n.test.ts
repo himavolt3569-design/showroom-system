@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLang, messagesFor } from "./i18n";
+import { fill, isLang, messagesFor } from "./i18n";
 
 function keyPaths(value: unknown, prefix = ""): string[] {
   if (typeof value !== "object" || value === null) return [prefix];
@@ -30,5 +30,24 @@ describe("isLang", () => {
     expect(isLang("ne")).toBe(true);
     expect(isLang("hi")).toBe(false);
     expect(isLang(undefined)).toBe(false);
+  });
+});
+
+describe("fill", () => {
+  it("fills the blanks it knows and leaves the rest", () => {
+    expect(fill("Hi {name}, {count} left", { name: "Ram", count: 2 })).toBe("Hi Ram, 2 left");
+    expect(fill("Hi {name}", {})).toBe("Hi {name}");
+  });
+
+  it("uses the same blanks in English and Nepali", () => {
+    const blanks = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort().join();
+    const walk = (en: unknown, ne: unknown, path: string) => {
+      if (typeof en === "string") {
+        expect(blanks(ne as string), path).toBe(blanks(en));
+        return;
+      }
+      for (const key of Object.keys(en as object)) walk((en as never)[key], (ne as never)[key], `${path}.${key}`);
+    };
+    walk(messagesFor("en"), messagesFor("ne"), "messages");
   });
 });

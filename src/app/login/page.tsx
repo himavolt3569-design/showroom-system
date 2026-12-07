@@ -5,7 +5,7 @@ import { safeNext } from "@/lib/auth-rules";
 import { messagesFor } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import pkg from "../../../package.json";
-import { LoginForm } from "./login-form";
+import { LoginForm, type LoginReason } from "./login-form";
 
 export const metadata: Metadata = { title: "Log in · PasalPal" };
 
@@ -46,7 +46,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
 
 async function LoginContent({ searchParams }: Pick<PageProps<"/login">, "searchParams">) {
   const lang = await getLang();
-  const { next } = await searchParams;
+  const { next, reason } = await searchParams;
   const { login, shell } = messagesFor(lang);
 
   return (
@@ -54,10 +54,14 @@ async function LoginContent({ searchParams }: Pick<PageProps<"/login">, "searchP
       <h1 className="sr-only">{login.title}</h1>
       <p className="relative mt-2 max-w-44 text-[17px] leading-[23px] font-medium text-balance">{shell.tagline}</p>
       <div className="mt-10 w-full">
-        <LoginForm text={login} next={safeNext(next)} />
+        <LoginForm text={login} next={safeNext(next)} reason={loginReason(reason)} />
       </div>
     </div>
   );
+}
+
+function loginReason(value: string | string[] | undefined): LoginReason {
+  return value === "off" || value === "qr" ? value : null;
 }
 
 /** The mountains and temples behind the logo, from the brand board. */

@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { safeNext } from "@/lib/auth-rules";
+import { safeNext, PROFILE_COLUMNS, type ProfileRow } from "@/lib/auth-rules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -11,6 +11,7 @@ export type LoginState =
   | { status: "missing"; email: string }
   | { status: "wrong"; email: string; triesLeft: number }
   | { status: "locked"; email: string; minutesLeft: number | null }
+  | { status: "off"; email: string }
   | { status: "failed"; email: string };
 
 type LockStatus = { locked: boolean; minutes_left: number | null };
@@ -38,9 +39,12 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
     if (before.locked) return { status: "locked", email, minutesLeft: before.minutes_left };
 
     const supabase = await createClient();
-    const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
+    const { data: signedIn, error: authError } = await supabase.auth.signInWithPassword({ email, password });
 
     if (authError) {
+      // A switched-off login (T5) is banned in Supabase Auth. Supabase says so
+      // only after the password was right, so this reveals nothing to a guesser.
+      if (authError.code === "user_banned") return { status: "off", email };
       // Only a wrong email or password counts as a wrong try; a network or
       // rate-limit problem doesn't.
       if (authError.code !== "invalid_credentials") {
@@ -63,6 +67,18 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
       if (error) throw new Error(`login_succeeded failed: ${error.message}`);
       const after = await lockStatus();
       return { status: "locked", email, minutesLeft: after.minutes_left };
+    }
+
+    // The profile has the last word: no profile, or switched off, means no login.
+    const { data: profile, error: profileError } = await admin
+      .from("profiles")
+      .select(PROFILE_COLUMNS)
+      .eq("id", signedIn.user.id)
+      .maybeSingle<ProfileRow>();
+    if (profileError) throw new Error(`profile check failed: ${profileError.message}`);
+    if (!profile?.is_active) {
+      await supabase.auth.signOut({ scope: "local" });
+      return { status: "off", email };
     }
   } catch (problem) {
     console.error("login:", problem instanceof Error ? problem.message : problem);

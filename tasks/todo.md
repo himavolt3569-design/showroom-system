@@ -82,12 +82,14 @@ The plan and the reasons behind it are in [plan.md](plan.md). Work top to bottom
 - A `profiles` table holding name, phone, email, photo, role and active flag.
 - A People page where Super Admin can add a staff member (with a temporary password), edit them, and switch their login off. Switching off signs them out everywhere.
 
-- [ ] A switched-off staff member can't log in, and an open session ends.
-- [ ] Only Super Admin sees the People page (for now; T6 makes this a permission).
-- [ ] Super Admin can unlock a staff login that was locked after 5 wrong tries (calls `unlock_login(email, by)` from T4).
-- [ ] Roles move from the login token's `app_metadata.role` into `profiles`; `login_is_super_admin()` and `userFromClaims()` follow.
+- [x] A switched-off staff member can't log in, and an open session ends (at their next click; e2e test).
+- [x] Only Super Admin sees the People page (for now; T6 makes this a permission).
+- [x] Super Admin can unlock a staff login that was locked after 5 wrong tries (calls `unlock_login(email, by)` from T4).
+- [x] Roles move from the login token's `app_metadata.role` into `profiles`; `login_is_super_admin()` and `getCurrentUser()` follow (`userFromClaims()` became `userFromProfile()`).
 
-**Depends on:** T4. **Files:** `supabase/migrations/*_profiles.sql`, `src/app/(app)/settings/staff/*` (2–3 files). **Size:** M
+**Verify:** `pnpm test:e2e` (`e2e/staff.spec.ts`, laptop): add/reset → first login → own password → switch off; QR link; edit + photo + unlock. All pass.
+**Depends on:** T4. **Files:** `supabase/migrations/20261207132734_profiles.sql`, `src/app/(app)/settings/staff/*`, `src/app/account/password/*`, `src/app/auth/{confirm,switched-off}/route.ts`, `src/lib/{auth,auth-rules,staff,temp-password}.ts`, `src/lib/validation/staff.ts`. **Size:** M
+**Decisions (developer, 2026-12-07):** the app makes an easy-to-read temporary password (`mango-river-4827`), shows it once, and staff must choose their own at first login. **Staff can also log in by scanning a QR code** shown with the temporary password: a one-time login link (works once, within 1 hour) that opens "choose your password". Added on the way: **Reset password** (new temporary password + QR; ends their sessions and clears the lock), and staff photos (made a 320px WebP in the browser, private bucket).
 
 ### T6. Permissions: global switches, role templates, per-person switches
 **What:**
@@ -255,7 +257,7 @@ The plan and the reasons behind it are in [plan.md](plan.md). Work top to bottom
 
 ### T22. Deploy to Vercel, test on a real phone, and hand over to Prem Sir
 - [ ] Production is on Vercel with the domain. Env vars are set in Vercel, not in git.
-- [ ] The test-only login `e2e-admin@pasalpal.test` (T4) is deleted from Supabase, or the tests move to a separate test project.
+- [ ] The test-only logins `e2e-admin@pasalpal.test` (T4) and `e2e-staff@pasalpal.test` (T5) are removed, or the tests move to a separate test project. Profiles can't be deleted (`on delete restrict`), so either switch them off or delete their `profiles` rows first as the database owner.
 - [ ] A short written guide exists for Prem Sir (spec Q74). Videos come later.
 
 **Depends on:** T21. **Size:** M

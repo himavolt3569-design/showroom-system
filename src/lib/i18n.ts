@@ -21,3 +21,8 @@ export function isLang(value: unknown): value is Lang {
 export function messagesFor(lang: Lang): Messages {
   return MESSAGES[lang];
 }
+
+/** Fills {name}-style blanks in a label: fill("Hi {name}!", { name: "Ram" }). */
+export function fill(text: string, values: Record<string, string | number>): string {
+  return text.replace(/\{(\w+)\}/g, (blank, key: string) => (key in values ? String(values[key]) : blank));
+}

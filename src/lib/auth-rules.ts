@@ -2,10 +2,24 @@
 // imports here, so the rules can be unit-tested.
 
 export const LOGIN_PATH = "/login";
+/** Choose your own password (first login, or after Super Admin resets it). */
+export const PASSWORD_PATH = "/account/password";
+/** Logs a switched-off person out and shows the login page with a note. */
+export const SWITCHED_OFF_PATH = "/auth/switched-off";
+/** Where a staff member's login QR code lands (one-time login link). */
+export const QR_LOGIN_PATH = "/auth/confirm";
 
 /** Pages anyone may open without logging in. Everything else needs a login. */
 export function isPublicPath(pathname: string): boolean {
   return pathname === LOGIN_PATH;
+}
+
+/**
+ * Login steps that work whether or not someone is logged in (QR login, being
+ * logged out after a switch-off). The proxy lets them through untouched.
+ */
+export function isAuthStepPath(pathname: string): boolean {
+  return pathname.startsWith("/auth/");
 }
 
 const BASE = "http://pasalpal.invalid";
@@ -22,32 +36,37 @@ export function safeNext(value: unknown): string {
   } catch {
     return "/";
   }
-  if (url.origin !== BASE || isPublicPath(url.pathname)) return "/";
+  if (url.origin !== BASE || isPublicPath(url.pathname) || isAuthStepPath(url.pathname)) return "/";
   return url.pathname + url.search;
 }
 
 export type Role = "super_admin" | "staff";
-export type CurrentUser = { id: string; email: string; name: string; role: Role };
+export type CurrentUser = { id: string; email: string; name: string; role: Role; mustChangePassword: boolean };
 
-type Claims = {
-  sub: string;
-  email?: string;
-  app_metadata?: Record<string, unknown>;
-  user_metadata?: Record<string, unknown>;
+/** The columns of public.profiles that make up the logged-in person. */
+export type ProfileRow = {
+  id: string;
+  full_name: string;
+  email: string;
+  role: string;
+  is_active: boolean;
+  must_change_password: boolean;
 };
 
+export const PROFILE_COLUMNS = "id, full_name, email, role, is_active, must_change_password";
+
 /**
- * The logged-in person, from their login token. The role comes only from
- * app_metadata, which only the server can set (scripts/create-super-admin.mts).
- * T5 moves names and roles into a profiles table.
+ * The logged-in person, from their profile (T5). Roles live in public.profiles,
+ * which only the server can change. Returns null when the login may not be
+ * used: no profile, or the login is switched off.
  */
-export function userFromClaims(claims: Claims): CurrentUser {
-  const email = claims.email ?? "";
-  const fullName = claims.user_metadata?.full_name;
+export function userFromProfile(profile: ProfileRow | null | undefined): CurrentUser | null {
+  if (!profile || !profile.is_active) return null;
   return {
-    id: claims.sub,
-    email,
-    name: typeof fullName === "string" && fullName.trim() ? fullName.trim() : email.split("@")[0],
-    role: claims.app_metadata?.role === "super_admin" ? "super_admin" : "staff",
+    id: profile.id,
+    email: profile.email,
+    name: profile.full_name.trim() || profile.email.split("@")[0],
+    role: profile.role === "super_admin" ? "super_admin" : "staff",
+    mustChangePassword: profile.must_change_password,
   };
 }

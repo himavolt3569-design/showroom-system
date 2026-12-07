@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { LOGIN_PATH, isPublicPath, safeNext } from "@/lib/auth-rules";
+import { LOGIN_PATH, isAuthStepPath, isPublicPath, safeNext } from "@/lib/auth-rules";
 import { supabasePublishableKey, supabaseUrl } from "./env";
 
 /**
@@ -38,6 +38,9 @@ export async function updateSession(request: NextRequest) {
   // Only page visits are redirected. Form posts (Server Actions) pass through
   // and check the login themselves, so they can answer properly.
   if (request.method !== "GET" && request.method !== "HEAD") return response;
+
+  // QR login and the switched-off log-out work for anyone, logged in or not.
+  if (isAuthStepPath(pathname)) return response;
 
   if (!loggedIn && !isPublicPath(pathname)) {
     if (pathname.startsWith("/api/")) {

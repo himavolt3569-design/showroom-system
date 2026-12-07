@@ -1,0 +1,218 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireSuperAdmin } from "@/lib/auth";
+import { getStaff, isUuid, makeHandover, uploadStaffPhoto, type Handover } from "@/lib/staff";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+import { makeTempPassword } from "@/lib/temp-password";
+import { checkStaff, isAcceptablePhoto, type StaffInput } from "@/lib/validation/staff";
+
+// Staff page actions (T5). Every one checks for Super Admin first: Server Actions
+// can be called directly, not only from the page.
+
+const STAFF_PATH = "/settings/staff";
+/** Long enough to mean "until switched back on" (Supabase Auth ban). */
+const BAN_FOREVER = "876000h";
+
+export type FormProblem = "badName" | "badEmail" | "badPhone" | "badPhoto" | "emailTaken" | "failed";
+
+export type StaffFormState =
+  | { status: "idle" }
+  | { status: "invalid"; problems: FormProblem[]; values: StaffInput }
+  | { status: "saved"; at: number }
+  | { status: "created"; handover: Handover };
+
+/** The form's fields, checked. Returns the problems instead when something is wrong. */
+function readForm(formData: FormData): { input: StaffInput; photo: File | null } | { problems: FormProblem[]; values: StaffInput } {
+  const check = checkStaff({ fullName: formData.get("fullName"), email: formData.get("email"), phone: formData.get("phone") });
+  const file = formData.get("photo");
+  const photo = file instanceof File && file.size > 0 ? file : null;
+  const problems: FormProblem[] = check.ok ? [] : [...check.problems];
+  if (photo && !isAcceptablePhoto(photo)) problems.push("badPhoto");
+  return problems.length ? { problems, values: check.value } : { input: check.value, photo };
+}
+
+export async function createStaff(_previous: StaffFormState, formData: FormData): Promise<StaffFormState> {
+  const me = await requireSuperAdmin();
+  const form = readForm(formData);
+  if ("problems" in form) return { status: "invalid", problems: form.problems, values: form.values };
+  const { input, photo } = form;
+
+  const admin = createAdminClient();
+  const password = makeTempPassword();
+  const { data, error } = await admin.auth.admin.createUser({
+    email: input.email,
+    password,
+    email_confirm: true, // Super Admin made it: no confirmation email
+    user_metadata: { full_name: input.fullName },
+  });
+  if (error) {
+    if (error.code === "email_exists") return { status: "invalid", problems: ["emailTaken"], values: input };
+    console.error("createStaff: login", error.code, error.message);
+    return { status: "invalid", problems: ["failed"], values: input };
+  }
+
+  const id = data.user.id;
+  const { error: profileError } = await admin.from("profiles").insert({
+    id,
+    full_name: input.fullName,
+    email: input.email,
+    phone: input.phone,
+    role: "staff",
+    must_change_password: true,
+    created_by: me.id,
+  });
+  if (profileError) {
+    // No profile means the login can't be used; take the half-made login away again.
+    console.error("createStaff: profile", profileError.code, profileError.message);
+    await admin.auth.admin.deleteUser(id);
+    const taken = profileError.code === "23505";
+    return { status: "invalid", problems: [taken ? "emailTaken" : "failed"], values: input };
+  }
+
+  if (photo) {
+    try {
+      const path = await uploadStaffPhoto(id, photo);
+      await admin.from("profiles").update({ photo_path: path }).eq("id", id);
+    } catch (problem) {
+      // The login is made; the photo can be added again from the edit page.
+      console.error("createStaff: photo", problem instanceof Error ? problem.message : problem);
+    }
+  }
+
+  revalidatePath(STAFF_PATH);
+  return { status: "created", handover: await makeHandover(input.fullName, input.email, password) };
+}
+
+export async function updateStaff(id: string, _previous: StaffFormState, formData: FormData): Promise<StaffFormState> {
+  await requireSuperAdmin();
+  const form = readForm(formData);
+  if ("problems" in form) return { status: "invalid", problems: form.problems, values: form.values };
+  const { input, photo } = form;
+
+  const current = await getStaff(id);
+  if (!current) return { status: "invalid", problems: ["failed"], values: input };
+
+  const admin = createAdminClient();
+  if (input.email !== current.email) {
+    const { error } = await admin.auth.admin.updateUserById(id, { email: input.email, email_confirm: true });
+    if (error) {
+      if (error.code === "email_exists") return { status: "invalid", problems: ["emailTaken"], values: input };
+      console.error("updateStaff: email", error.code, error.message);
+      return { status: "invalid", problems: ["failed"], values: input };
+    }
+    // Only the server may change the email column (it must match the login).
+    const { error: emailError } = await admin.from("profiles").update({ email: input.email }).eq("id", id);
+    if (emailError) {
+      console.error("updateStaff: profile email", emailError.message);
+      return { status: "invalid", problems: ["failed"], values: input };
+    }
+  }
+
+  const changes: { full_name: string; phone: string | null; photo_path?: string } = { full_name: input.fullName, phone: input.phone };
+  if (photo) {
+    try {
+      changes.photo_path = await uploadStaffPhoto(id, photo);
+    } catch (problem) {
+      console.error("updateStaff: photo", problem instanceof Error ? problem.message : problem);
+      return { status: "invalid", problems: ["badPhoto"], values: input };
+    }
+  }
+
+  // As Super Admin himself, so the change is his (RLS checks it; T7 records it).
+  const supabase = await createClient();
+  const { error } = await supabase.from("profiles").update(changes).eq("id", id);
+  if (error) {
+    console.error("updateStaff: profile", error.code, error.message);
+    return { status: "invalid", problems: ["failed"], values: input };
+  }
+
+  revalidatePath(STAFF_PATH);
+  return { status: "saved", at: Date.now() };
+}
+
+export type LoginActionResult = { ok: true; handover?: Handover } | { ok: false };
+
+/** Staff that a login action may touch: anyone but a Super Admin, and never yourself. */
+async function staffTarget(id: string) {
+  const me = await requireSuperAdmin();
+  if (!isUuid(id) || id === me.id) return null;
+  const target = await getStaff(id);
+  if (!target || target.role === "super_admin") return null;
+  return { me, target };
+}
+
+/**
+ * Switches a login off or on. Off: the profile says so (every page checks it,
+ * so open sessions end at their next click), Supabase Auth bans the login, and
+ * all its sessions are ended. On: the reverse.
+ */
+export async function setLoginOn(id: string, turnOn: boolean): Promise<LoginActionResult> {
+  const found = await staffTarget(id);
+  if (!found) return { ok: false };
+  const { me } = found;
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("profiles")
+    .update(
+      turnOn
+        ? { is_active: true, switched_off_at: null, switched_off_by: null }
+        : { is_active: false, switched_off_at: new Date().toISOString(), switched_off_by: me.id },
+    )
+    .eq("id", id);
+  if (error) {
+    console.error("setLoginOn: profile", error.code, error.message);
+    return { ok: false };
+  }
+
+  const admin = createAdminClient();
+  const { error: banError } = await admin.auth.admin.updateUserById(id, { ban_duration: turnOn ? "none" : BAN_FOREVER });
+  if (banError) console.error("setLoginOn: ban", banError.code, banError.message);
+  if (!turnOn) {
+    const { error: endError } = await admin.rpc("end_user_sessions", { p_user: id });
+    if (endError) console.error("setLoginOn: end sessions", endError.message);
+  }
+
+  revalidatePath(STAFF_PATH);
+  // The profile is what counts; the ban and ended sessions are extra locks.
+  return { ok: true };
+}
+
+export async function unlockStaff(id: string): Promise<LoginActionResult> {
+  const found = await staffTarget(id);
+  if (!found) return { ok: false };
+  const { error } = await createAdminClient().rpc("unlock_login", { p_email: found.target.email, p_unlocked_by: found.me.id });
+  if (error) {
+    console.error("unlockStaff:", error.message);
+    return { ok: false };
+  }
+  revalidatePath(STAFF_PATH);
+  return { ok: true };
+}
+
+/**
+ * A new temporary password for someone who forgot theirs. The old one stops
+ * working, they are logged out everywhere, the lock is cleared, and they must
+ * choose their own password at their next login.
+ */
+export async function resetStaffPassword(id: string): Promise<LoginActionResult> {
+  const found = await staffTarget(id);
+  if (!found) return { ok: false };
+  const { me, target } = found;
+
+  const admin = createAdminClient();
+  const password = makeTempPassword();
+  const { error } = await admin.auth.admin.updateUserById(id, { password });
+  if (error) {
+    console.error("resetStaffPassword: password", error.code, error.message);
+    return { ok: false };
+  }
+  await admin.from("profiles").update({ must_change_password: true }).eq("id", id);
+  await admin.rpc("unlock_login", { p_email: target.email, p_unlocked_by: me.id });
+  await admin.rpc("end_user_sessions", { p_user: id });
+
+  revalidatePath(STAFF_PATH);
+  return { ok: true, handover: await makeHandover(target.fullName, target.email, password) };
+}

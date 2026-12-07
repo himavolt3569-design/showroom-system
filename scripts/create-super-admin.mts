@@ -55,7 +55,6 @@ async function main() {
     email,
     password,
     email_confirm: true, // no confirmation email: the Super Admin made it
-    app_metadata: { role: "super_admin" }, // only the secret key can set this
     user_metadata: { full_name: name },
   });
 
@@ -63,6 +62,16 @@ async function main() {
     if (error.code === "email_exists") fail(`A login for ${email} already exists. Nothing was changed.`);
     fail(`Supabase refused: ${error.message}`);
   }
+  // The role lives in public.profiles (T5). No profile means the login can't be
+  // used, so if this fails the half-made login is taken away again.
+  const { error: profileError } = await supabase
+    .from("profiles")
+    .insert({ id: data.user.id, full_name: name, email, role: "super_admin" });
+  if (profileError) {
+    await supabase.auth.admin.deleteUser(data.user.id);
+    fail(`Couldn't make the profile: ${profileError.message}. Nothing was created.`);
+  }
+
   console.log(`✓ Super Admin created: ${name} <${email}> (id ${data.user.id}). Log in at /login.`);
 }
 
