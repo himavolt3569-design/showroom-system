@@ -1,14 +1,14 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-07, at the end of the T1–T3 build session (Checkpoint A reached). **Updated** the same day after T4 (login, logout, lockout).
+- **Written:** 2026-12-07, at the end of the T4 session (login, logout, lockout). T1–T4 are done, committed and pushed.
 - **For:** the next session, human or AI. Read this first, then:
-  1. [tasks/todo.md](../tasks/todo.md), the work to do (T1–T3 are ticked)
+  1. [tasks/todo.md](../tasks/todo.md), the work to do (T1–T4 are ticked)
   2. [tasks/plan.md](../tasks/plan.md), why it's done that way
   3. [SPEC-draft.md](SPEC-draft.md), the rules
   4. [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), the look
   5. [AGENTS.md](../AGENTS.md): read `node_modules/next/dist/docs/` before writing Next.js code
 - **Working folder:** `/home/praashon/Projects/showroom-system`
-- **Earlier handoffs** are in git: discovery at `61f256e`, design and planning at `6b7cd54`.
+- **Earlier handoffs** are in git: discovery at `61f256e`, design and planning at `6b7cd54`, T1–T3 at `1406786`.
 
 ---
 
@@ -49,17 +49,23 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   - Every menu page opens. Pages not built yet say "Coming soon" or "Coming in Phase 2/3", never made-up numbers.
   - Checked at 1280, 820 and 360px, in both languages, and with the keyboard. All colour pairs pass AA contrast.
 - [x] **Checkpoint A:** lint, 43 tests and build pass; it opens on phone and laptop; the health check is green.
-- [x] **T4** (2026-12-07, **not committed yet**, waiting for the developer's click-through): login, logout and lockout.
+- [x] **T4** (`a3d925c`, pushed): login, logout and lockout. The developer clicked through it and asked for one fix (below), then approved the commit.
   - **`/login`** copies the approved brand board's phone login: green, mountains, app icon, "pasal**pal**" wordmark, tagline, orange Login button, version. No sign-up link; "Login with Phone & PIN" is Phase 2. English and Nepali.
   - **Every page needs a login.** `src/lib/supabase/proxy.ts` sends logged-out visitors to `/login?next=<page>` and back there after login (`safeNext()` blocks other sites). The server checks again in `getCurrentUser()` (`src/lib/auth.ts`).
   - **Lockout:** table `login_lockouts` plus 5 functions (migration `20261207122300_auth_lockout.sql`, pushed). Only the secret key can use them; checked: the public key gets 401. 5 wrong tries in a row lock the login, and the 6th try is refused even with the right password. **A Super Admin's lock clears after 15 minutes** (developer's choice); staff locks stay until unlocked. Unknown emails are counted the same way, so the replies don't reveal which emails exist.
   - **Scripts:** `pnpm admin:create --email … --name "…"` (asks for the password twice, hidden) and `pnpm login:unlock --email …`.
   - **The shell shows the real person.** Log out is in the top-right menu (laptop/tablet) and at the bottom of the slide-out menu (phone).
+  - **Menus open under their own button** (language, bell, account), after the developer's click-through showed them all opening at one fixed spot. `src/components/shell/popover.ts`; checked on laptop and phone.
   - **Tests:** 48 unit tests (5 new in `src/lib/auth-rules.test.ts`) and `pnpm test:e2e` (Playwright 1.65.2, laptop + phone): redirect, log in → home → log out, and the lockout. All pass on the dev server and on a production build (`E2E_BASE_URL=http://localhost:3200 pnpm test:e2e` after `pnpm build && pnpm start -p 3200`).
   - **Test-only login:** `e2e-admin@pasalpal.test` ("E2E Test Admin", Super Admin), approved by the developer. Its password is only in `.env.local` (`E2E_ADMIN_EMAIL`, `E2E_ADMIN_PASSWORD`). **Delete it before go-live (T22).**
 
+**Vercel (in progress, by the developer):**
+- The developer deployed to Vercel and added the env vars there. First the site "didn't open"; the 3 Supabase names were correct.
+- Advice given: mark `SUPABASE_SECRET_KEY` as **Sensitive**, **delete** `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PASSWORD` from Vercel (tests only), then **redeploy without the build cache** (`NEXT_PUBLIC_` values are built in).
+- The developer said "done". **Not yet confirmed that the site opens.** Ask for the `….vercel.app` address and check it in the browser pane.
+- Still open: which Vercel account is the final home, and whether **pasalpal.com** is bought (T22).
+
 **Not done:**
-- [ ] Commit T4, after the developer clicks through it.
 - [ ] **Prem Sir's real login:** the developer runs `pnpm admin:create --email <his email> --name "Prem Sir"` and picks the password. An AI must not handle his password.
 - [ ] T5 onwards (staff, permissions, records).
 
@@ -74,12 +80,11 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 **Still open from before:**
 - **C1b** (Phase 2 only): does an agent keep his commission from the cash he collects? Default: yes.
 - **Nepali digits:** in Nepali mode, Nepali digits (१२३) or English (123)? Default: English (the code uses English).
-- **Vercel:** which account hosts PasalPal, and is **pasalpal.com** bought? Needed by T22.
 - **Other Supabase projects** in the same organisation: `HimaVolt-project` (Singapore, active) and `quivo_test` (Tokyo, paused). Is one of them the old system's? **Ask before touching either.** Also confirm this organisation is Prem Sir's paid one.
 - **The mockups canvas is shared publicly** (anyone with the link), not private as the last handoff said. It holds photos cut from the client's AURA images. Only the developer can change its sharing.
 
 **Environment:**
-- **Tools:** Node 26.14, pnpm 12.25.1. Not installed: Vercel CLI. `vips` and `ffmpeg` are there (set `VIPS_WARNING=0` to quiet vips).
+- **Tools:** Node 26.14, pnpm 12.25.1. Not installed: Vercel CLI (so an AI can't read the Vercel project or its logs without `/mcp` sign-in to the Vercel server, or `npm i -g vercel`). `vips` and `ffmpeg` are there (set `VIPS_WARNING=0` to quiet vips).
 - **Packages:** Next 16.5.0, React 19.3.1, Tailwind 4.3.5, @supabase/ssr 0.12.7, @supabase/supabase-js 2.120.0, Supabase CLI 3.5.0, Vitest 5.1.2, lucide-react 1.88.0, nepali-date-converter 3.4.2, @playwright/test 1.65.2 (its Chromium 1255 was already on this computer).
 - **`.env.local`** holds 5 variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, and the test login's `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PASSWORD`. It has **Windows line endings**. Next.js copes; for shell scripts, strip them first: `eval "$(tr -d '\r' < .env.local)"`.
 - **Dev server:** `pnpm dev`, or the `pasalpal-dev` entry in `.claude/launch.json` for the app's browser pane.
@@ -122,6 +127,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `src/components/shell/top-bar.tsx` | Laptop top bar: search (Ctrl+K), online status, bell |
 | `src/components/shell/phone-nav.tsx` | Phone top bar, bottom tabs, slide-out menu (`<dialog>`) |
 | `src/components/shell/language-switch.tsx` | The English/नेपाली switch |
+| `src/components/shell/popover.ts` | `openUnderButton`: opens the language, bell and account menus under their own button |
 | `src/components/shell/app-shell.tsx` | Puts the shell together. Passes the logged-in person down as a promise (never awaited here; see section 5). |
 | `src/app/login/page.tsx`, `login-form.tsx`, `actions.ts` | The login screen, its form, and the login Server Action with the lockout |
 | `src/lib/auth.ts` | `getCurrentUser()`: the server-side login check (redirects to `/login`) |
@@ -147,19 +153,29 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 - **GitHub:** `himavolt3569-design/showroom-system`, branches `main` and `legacy-v0`.
 - **Supabase dashboard:** project `pasalpal` in Mumbai.
 
-## 4. What changed (this session)
+## 4. What changed
 
-- **Built T1, T2 and T3**, each checked in the browser. Two commits: `4c5f81a` (T1) and `edbd625` (T2 + T3). Both pushed.
-- **Decisions made along the way:**
-  - **BS dates:** our own small converter. It reads the month table from `nepali-date-converter` (MIT, kept up to date) and never uses local time, so a server in another time zone can't shift a day. A test compares **every day from BS 2000 to 2090** with a second, independent library.
-  - **Money in code is rupees** for display. Storing as whole paisa (plan.md) starts with the first money table (T9).
-  - **Menu tokens added from the mockup:** `on-green-muted` (#E3EFEA), `text-nav` (15px), `radius-nav` (10px).
-  - **Icons:** `lucide-react`, stroke 1.9, matching the mockup's rounded outline icons.
-  - **Language:** a `lang` cookie for now; it moves to each person's profile in T21.
-  - **"All Systems Online"** is real: it shows "Offline" when the device loses the internet.
-  - **The bell** shows no number (no notifications exist yet). **Search** does nothing until T10.
-  - **Page addresses:** Staff, Permissions and Records live under `/settings/…`; Stock under `/inventory/stock`. `tasks/todo.md` was updated to match.
-- **Supabase project moved to Mumbai.** The first one was in Sydney (each round trip took 210ms from Nepal). The developer recreated it in Mumbai (80ms) and deleted the Sydney one.
+**This session (T4):**
+- **Read the handoff, asked the developer 4 questions, then built T4.** Answers: create a test login (yes), Super Admin's lock clears after 15 minutes, keep the menu (Super Admin edits it in the last phase), help phone 9849905408.
+- **Database:** migration `20261207122300_auth_lockout.sql` pushed to `pasalpal` after a dry run and the developer's OK.
+- **Supabase Auth:** created the test-only Super Admin `e2e-admin@pasalpal.test` with `scripts/create-super-admin.mts`.
+- **Code:** login page and action, proxy redirects, `getCurrentUser()`, logout, the real person in the shell, menus placed under their buttons, the help phone, two scripts, Playwright tests. See the T4 entry in section 2.
+- **Docs:** SPEC section 7 (Phase 3: menu editing by Super Admin), `tasks/todo.md` (T4 ticked; T5 gets the Unlock button and roles in `profiles`; T22 deletes the test login), this file.
+- **Commits:** `a3d925c` (T4), pushed. This handoff is the commit after it.
+- **Design decisions in T4:**
+  - The login page uses the **icon + text wordmark** from the approved brand board, not a crop of the full-logo PNG (the old plan), because the green "pasal" disappears on green.
+  - The role comes **only from `app_metadata.role`** (only the secret key can set it). `user_metadata` is never trusted for roles.
+  - Only `invalid_credentials` counts as a wrong try; network and rate-limit errors don't.
+  - Logout signs out **this device only**. "Sign out everywhere" belongs to T5's switch-off.
+
+**Earlier sessions (T1–T3):**
+- **BS dates:** our own small converter. It reads the month table from `nepali-date-converter` (MIT, kept up to date) and never uses local time. A test compares **every day from BS 2000 to 2090** with a second library.
+- **Money in code is rupees** for display. Storing as whole paisa starts with the first money table (T9).
+- **Menu tokens from the mockup:** `on-green-muted` (#E3EFEA), `text-nav` (15px), `radius-nav` (10px). **Icons:** `lucide-react`, stroke 1.9.
+- **Language:** a `lang` cookie for now; it moves to each person's profile in T21.
+- **"All Systems Online"** is real (shows "Offline"). **The bell** shows no number yet. **Search** does nothing until T10.
+- **Page addresses:** Staff, Permissions and Records under `/settings/…`; Stock under `/inventory/stock`.
+- **Supabase project moved to Mumbai** (80ms from Nepal, vs 210ms from Sydney).
 
 ## 5. What failed and why
 
@@ -186,17 +202,23 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | **T4: auto-mode blocked `supabase db push`** | It needs the developer's explicit OK in chat. Ask with the dry-run result, then push. |
 | **T4: Playwright `getByRole("alert")` found two elements** | Next.js has its own hidden `role="alert"` route announcer. Look inside `main`. |
 | **T4: Node warned the scripts' module type was unknown** | Scripts are `.mts`, so Node runs them as ES modules with no warning. |
+| **T4: the menus opened in the wrong place** (developer's click-through) | They were `position: fixed` at one spot (top-16 right-4), which happened to sit under the account button. Popovers live in the browser's top layer, so they can't be placed relative to a parent with CSS. **Rule:** give every popover menu `onToggle={openUnderButton}`. |
+| **Vercel: the site "didn't open" after adding env vars** | Not confirmed yet. Most likely the deployment was made before the vars existed (`NEXT_PUBLIC_` values are built in, so a redeploy is needed). A missing var makes every page fail in the proxy (500). The `E2E_ADMIN_*` vars don't belong on Vercel. |
 
 ## 6. Next step
 
 Do these in order.
 
-1. **The developer clicks through T4**, then we commit it (see "Not done" in section 2).
-2. **The developer creates Prem Sir's real login** with `pnpm admin:create`.
-3. **Still open:** the Nepali labels check and the logo files (section 2).
-4. **Then T5, T6 and T7, and stop at Checkpoint B.** T5 adds the Unlock button and moves roles into `profiles` (see todo.md).
-4. **Work slice by slice:** one task, the developer checks it in the browser, commit, then the next. Stop at each checkpoint.
-5. **Ask Prem Sir C1b** before Phase 2's cash hand-over work.
+1. **Confirm the Vercel site opens** (section 2, "Vercel"). Ask the developer for the address; if it fails, ask for the build log or the error text.
+2. **The developer creates Prem Sir's real login:** `pnpm admin:create --email <his email> --name "Prem Sir"`. An AI must not handle his password.
+3. **Start T5** (office staff: add, edit, switch login off). See `tasks/todo.md`. It also:
+   - adds an **Unlock** button for locked staff (calls `unlock_login(email, by)`);
+   - moves roles from `app_metadata.role` into a `profiles` table, and updates `login_is_super_admin()` and `userFromClaims()`;
+   - makes "switch off" end the person's sessions everywhere.
+   - Read `node_modules/next/dist/docs/` first (AGENTS.md), and keep the section 5 rules (no awaiting the user in a layout; `io()` before the Supabase client).
+4. **Then T6 and T7, and stop at Checkpoint B.**
+5. **Work slice by slice:** one task, the developer checks it in the browser, commit, then the next. Stop at each checkpoint.
+6. **Still open:** the Nepali labels check, the logo files, and C1b (ask Prem Sir before Phase 2's cash hand-over work).
 
 ### How to work with this developer
 
