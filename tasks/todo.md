@@ -1,0 +1,260 @@
+# Phase 1 tasks
+
+The plan and the reasons behind it are in [plan.md](plan.md). Work top to bottom. After each task:
+1. The developer clicks through it.
+2. We commit.
+
+**Verification commands** (once T1 exists):
+- `pnpm lint`
+- `pnpm test` (Vitest)
+- `pnpm build`
+- `pnpm dev`, then open http://localhost:3000
+
+---
+
+## A. Foundation
+
+### T1. Set up the app with PasalPal colours, Poppins and formatting helpers
+**What:** a fresh Next.js 16.5 app (TypeScript, Tailwind 4, ESLint, pnpm) at the repo root, next to `docs/`. It includes:
+- the design tokens from DESIGN-SYSTEM.md section 5 as Tailwind theme colours
+- Poppins (400/500/600/700, Latin and Devanagari) loaded through `next/font`
+- tested helpers for Rs + lakh/crore, BS/AD dates and the Nepali fiscal year
+
+- [ ] `pnpm dev` shows a token page: every colour swatch, the type scale, and the Nepali and English sample text in Poppins.
+- [ ] `formatRs(2850420)` → `Rs 28,50,420`; `formatRsShort` → `Rs 28.5 L` / `Rs 1.2 Cr`.
+- [ ] BS ↔ AD tests pass for known dates. The fiscal year for 7 Dec 2026 is 2083/84.
+
+**Verify:** lint, test and build pass. Open the token page on a phone-width window.
+**Depends on:** nothing. **Files:** `package.json`, `src/app/layout.tsx`, `src/app/globals.css`, `src/lib/format.ts`, `src/lib/nepali-date.ts` (+ tests). **Size:** M
+
+### T2. Connect the new Supabase project
+**What:**
+- **The developer** creates the new Supabase project in Prem Sir's organisation and puts its URL and keys in `.env.local`. The old keys there are replaced.
+- **Code:**
+  - Add `@supabase/ssr` and `@supabase/supabase-js`.
+  - Add server and browser client helpers, and the session-refresh request hook. Next.js 16 calls it `proxy`; check the bundled docs.
+  - Add the `supabase/` folder for migrations, and `.env.example` with the variable names only.
+
+- [ ] A health check on the server returns the database time.
+- [ ] `.env.local` stays out of git, and `.env.example` lists every variable.
+- [ ] Public sign-up is switched off in the Supabase Auth settings.
+
+**Verify:** build passes, and the health check works locally.
+**Depends on:** T1 and the new project's keys. **Files:** `src/lib/supabase/server.ts`, `src/lib/supabase/client.ts`, `src/proxy.ts`, `.env.example`, `supabase/config.toml`. **Size:** S
+
+### T3. App shell: green side menu, top bar, phone menu, English/Nepali switch
+**What:** the layout from the Dashboard mockup, used by every page:
+- green side menu with the logo, menu, guide box, help line and user
+- top bar with search, bell, Nepal and the user
+- on a phone, the side menu becomes a slide-out menu plus bottom tabs
+- an English/नेपाली switch that changes the menu labels (the full translation comes in T21)
+
+- [ ] It matches the mockup on a laptop, and works at 360px wide on a phone.
+- [ ] The active page is highlighted, and the menu works with the keyboard.
+
+**Verify:** compare side by side with the Dashboard mockup.
+**Depends on:** T1. **Files:** `src/components/shell/*` (3–4 files), `src/app/(app)/layout.tsx`, `src/messages/en.json`, `src/messages/ne.json`. **Size:** M
+
+### Checkpoint A
+- [ ] Lint, test and build pass. It opens on a phone and a laptop. The health check is green.
+- [ ] Review with the developer, then commit.
+
+---
+
+## B. Login, people and records
+
+### T4. Super Admin login, logout and lockout
+**What:**
+- An email + password login page in the PasalPal style. There is no sign-up link.
+- One script creates the first Super Admin.
+- Every app page needs a login.
+- After 5 wrong tries the login is locked, and Super Admin can unlock it.
+
+- [ ] A wrong password shows a clear message. The 6th try is refused even with the right password.
+- [ ] A logged-out user opening any app page lands on the login page.
+
+**Verify:** a Playwright smoke test for log in → home → log out.
+**Depends on:** T2, T3. **Files:** `src/app/login/page.tsx`, `src/app/login/actions.ts`, `supabase/migrations/*_auth_lockout.sql`, `scripts/create-super-admin.ts`. **Size:** M
+
+### T5. Office staff: add, edit, switch login off
+**What:**
+- A `profiles` table holding name, phone, email, photo, role and active flag.
+- A People page where Super Admin can add a staff member (with a temporary password), edit them, and switch their login off. Switching off signs them out everywhere.
+
+- [ ] A switched-off staff member can't log in, and an open session ends.
+- [ ] Only Super Admin sees the People page (for now; T6 makes this a permission).
+
+**Depends on:** T4. **Files:** `supabase/migrations/*_profiles.sql`, `src/app/(app)/people/*` (2–3 files). **Size:** M
+
+### T6. Permissions: global switches, role templates, per-person switches
+**What:**
+- **Tables:** `feature_switches`, `role_templates` and `person_permissions`.
+- **One SQL function:** `has_permission(user, key)` resolves the three layers in order. A global switch beats a role template, which beats a per-person switch, and Super Admin always has every permission.
+- **Use it everywhere:** RLS and the server code call it.
+- **A Permissions screen with toggles**, plus one Settings page for the main rules.
+
+- [ ] Global off → nobody except Super Admin has the permission.
+- [ ] Manager A on and Manager B off for the same permission works.
+- [ ] Staff can never get "see cost / profit", even if they're switched on by mistake.
+
+**Verify:** unit tests of `has_permission` for every combination.
+**Depends on:** T5. **Files:** `supabase/migrations/*_permissions.sql`, `src/lib/permissions.ts`, `src/app/(app)/people/permissions/*`, `src/app/(app)/settings/page.tsx`. **Size:** M
+
+### T7. Audit log and Deleted items tab
+**What:**
+- **Audit trigger:** a trigger on every business table records who, what, when, the old value and the new value.
+- **No real deletes:** the `deleted_at` / `deleted_by` pattern replaces deleting.
+- **Deleted items tab** (Super Admin): filter by person and date, and restore.
+
+- [ ] Editing a staff member's phone shows the old → new value in the log.
+- [ ] Deleting moves the item to Deleted items, and Restore brings it back.
+
+**Depends on:** T6. **Files:** `supabase/migrations/*_audit.sql`, `src/app/(app)/records/*` (2 files). **Size:** M
+
+### Checkpoint B
+- [ ] Prem Sir logs in, adds a staff member, limits them, and sees every change in the log.
+- [ ] Smoke test passes. Review, then commit.
+
+---
+
+## C. Products
+
+### T8. Categories, sub-categories and brands (type or pick)
+**What:**
+- Tables for categories, sub-categories and brands.
+- A reusable type-or-pick box that creates a new value when nothing matches.
+- The Product Categories page with tiles, as in the mockup.
+
+- [ ] Typing a new brand in the box adds it. Typing an existing one picks it, ignoring letter case.
+- [ ] Copes with 100+ categories: search, with tiles for the main ones only.
+
+**Depends on:** T7. **Files:** `supabase/migrations/*_catalog.sql`, `src/components/combobox.tsx`, `src/app/(app)/inventory/categories/*`. **Size:** M
+
+### T9. Products and sizes (variants), units, prices, discount, commission %
+**What:**
+- Product and variant tables. Each size has its own MRP, selling price, discount, unit and pack size.
+- An auto product code.
+- A default commission % (of MRP).
+- The add and edit product form (the mockup's form layout).
+
+- [ ] Harpic 500ml / 600ml / 1L can each have their own price under one product.
+- [ ] Units cover piece, carton and dozen, plus litre/ml/kg, with a pack size.
+
+**Depends on:** T8. **Files:** `supabase/migrations/*_products.sql`, `src/app/(app)/inventory/products/new/*`, `src/lib/validation/product.ts`. **Size:** M
+
+### T10. Product photos and the product list screens
+**What:**
+- Photo upload to Supabase Storage, resized and limited to images.
+- The Inventory screen's product grid and the Product List table, with search, category filter and status badges.
+
+- [ ] A photo shows within a second on a slow connection (thumbnail size).
+- [ ] Search finds a product by name, code or brand.
+
+**Depends on:** T9. **Files:** `src/app/(app)/inventory/*` (2–3 files), `src/lib/storage.ts`. **Size:** M
+
+### T11. Cost price and profit on cost (Super Admin only)
+**What:**
+- A `product_costs` table with Super Admin-only RLS.
+- A cost field that only he sees on the product form.
+- The profit maths, fully tested: Rs, % on cost, and the overall weighted %. It's labelled "profit on cost".
+
+- [ ] Bought Rs 50, sold Rs 70 → Rs 20, 40%.
+- [ ] A staff login gets nothing back from `product_costs`, even through the API.
+
+**Depends on:** T9. **Files:** `supabase/migrations/*_costs.sql`, `src/lib/profit.ts` (+ test), product form. **Size:** S
+
+### T12. Batches with expiry and warranty, and expiry warnings
+**What:**
+- A batch table (variant, batch number, expiry, warranty, own barcode).
+- An "Expiring soon" list, using the warning days set per product.
+
+- [ ] A batch expiring in 20 days appears under Expiring soon. A batch that has expired shows as Expired.
+
+**Depends on:** T9. **Files:** `supabase/migrations/*_batches.sql`, `src/app/(app)/inventory/expiry/*`. **Size:** S
+
+### Checkpoint C
+- [ ] A product with 2 sizes and a batch can be added, found and priced. Staff can't see cost.
+- [ ] Review, then commit.
+
+---
+
+## D. Stock
+
+### T13. Warehouse stock in and stock out (the ledger)
+**What:**
+- A locations table (one warehouse now, ready for more).
+- A `stock_movements` ledger that can't be edited.
+- Stock-in and stock-out screens, and stock on hand per variant and batch.
+
+- [ ] Stock on hand = the sum of movements, matched by a database test.
+- [ ] A movement can't be edited or deleted. Corrections are new movements.
+
+**Depends on:** T12. **Files:** `supabase/migrations/*_stock.sql`, `src/app/(app)/stock/*` (2–3 files), `src/lib/stock.ts` (+ test). **Size:** M
+
+### T14. Adjustments and write-offs, with a reason, a photo and Super Admin approval
+- [ ] A write-off needs a reason and a photo. It waits for approval, and only then moves stock.
+- [ ] Write-offs appear in a loss list (Rs at cost, Super Admin only).
+
+**Depends on:** T13. **Size:** M
+
+### T15. Suppliers and purchase bills (behind a Settings switch)
+- [ ] With the switch off, nothing about suppliers shows anywhere.
+- [ ] With it on, a purchase bill posts stock in against a supplier.
+
+**Depends on:** T13, T6. **Size:** M
+
+### Checkpoint D
+- [ ] Stock on hand is right after in, out, an adjustment and a write-off. Review, then commit.
+
+---
+
+## E. Barcodes
+
+### T16. Barcode labels: generate and print (A4 and thermal sizes)
+- [ ] Each variant and batch gets a code. A label sheet prints from A4 and from 58mm/80mm printers.
+- [ ] Each printer type can be switched on or off in Settings.
+
+**Depends on:** T12. **Size:** M
+
+### T17. Scan with a phone camera or USB scanner to find a product
+- [ ] Scanning a printed label opens the product and shows its expiry.
+- [ ] Tested on a cheap Android phone and with a USB scanner.
+
+**Depends on:** T16. **Size:** M
+
+### T18. Scan-to-count stock
+- [ ] Start a count, scan items, see counted vs system stock, and post the differences as adjustments.
+
+**Depends on:** T17, T14. **Size:** M
+
+### Checkpoint E
+- [ ] Print → scan → count → post works end to end. Review, then commit.
+
+---
+
+## F. Reports and finish
+
+### T19. Price list table with PDF and Excel download
+- [ ] Shows image, name, MRP, price and discount. Downloads as PDF and Excel. Has a share link.
+
+**Depends on:** T10. **Size:** M
+
+### T20. Super Admin dashboard: stock value, low stock, expiring soon, profit
+- [ ] Matches the Dashboard mockup layout. Phase 2 boxes (sales, branches, customers) say "Coming in Phase 2".
+- [ ] Profit shows Rs and % on cost, per product and overall, to Super Admin only.
+
+**Depends on:** T11, T13. **Size:** M
+
+### T21. Full Nepali translation and the BS/AD setting
+- [ ] Every screen reads correctly in नेपाली. Each person can choose BS or AD dates.
+
+**Depends on:** all screens. **Size:** M
+
+### T22. Deploy to Vercel, test on a real phone, and hand over to Prem Sir
+- [ ] Production is on Vercel with the domain. Env vars are set in Vercel, not in git.
+- [ ] A short written guide exists for Prem Sir (spec Q74). Videos come later.
+
+**Depends on:** T21. **Size:** M
+
+### Checkpoint F: Phase 1 done
+- [ ] Prem Sir uses it with his real products. Gather feedback before Phase 2.

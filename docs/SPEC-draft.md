@@ -1,7 +1,7 @@
 # Showroom System: spec draft v1
 
 - **Sources:** Prem Sir's answers in [client-answers-2026-12-04.md](client-answers-2026-12-04.md) (Q1–Q84) and [client-answers-2026-12-07.md](client-answers-2026-12-07.md) (follow-ups). "Q12" means his answer to question 12. "W5" means his WhatsApp follow-up answer 5.
-- **Status:** DRAFT v1. Every question is answered. Two small confirmations (C1, C2 in section 6) affect only Phases 2–3. Nothing is built from this yet.
+- **Status:** DRAFT v1.1 (2026-12-07). Prem Sir approved the PasalPal mockups. C1 and C2 are answered (section 6). One small point is still open: C1b, the agent's cash hand-over. Nothing is built from this yet.
 
 ---
 
@@ -45,7 +45,7 @@ Plus **one Settings page** for the main business rules.
 
 ### How money is split (W4, W5)
 
-His example for one item with **MRP Rs 200** (all percentages editable):
+His example for one item with **MRP Rs 200** (all percentages editable). **All percentages are % of MRP** (confirmed, C1):
 
 | Share | % of MRP | Rs |
 |---|---|---|
@@ -54,13 +54,17 @@ His example for one item with **MRP Rs 200** (all percentages editable):
 | Company's profit | ~20% | 40 |
 | What's left = product cost (our reading, C1) | ~30–40% | 60–80 |
 
-- **Our reading of the cash flow (C1):** the agent collects Rs 140–160 from the shop, keeps Rs 40 commission, and hands the rest to the office. The system shows exactly what the agent **should** hand over (Q36: "are they giving us the complete money with their commission cut off").
+- **Our reading of the cash flow (C1b, still open):** the agent collects Rs 140–160 from the shop, keeps Rs 40 commission, and hands the rest to the office. The system shows exactly what the agent **should** hand over (Q36: "are they giving us the complete money with their commission cut off").
 - **Own showroom:** no shop margin. The company gets the full sale price when the item sells to a customer (W5).
 - **No agent involved** (office sells directly to a shop): no agent commission.
 - **Who can change percentages:**
   - Default % per product.
   - Optional special % per shop.
   - A change on a single sale only by someone with that permission. Agents never can (Q30).
+- **Agent commission is set by Super Admin, per agent** (C1, 2026-12-07). Two ways, his choice for each agent:
+  - **One % for the agent:** the same % of MRP on every product that agent sells.
+  - **A % per product for the agent:** for example, Agent A gets 18% on Harpic 500ml and 22% on Harpic 1L.
+  - **Which % applies (our proposal):** agent + product % → else agent's one % → else the product's default %. The bill and the agent's report show which % was used.
 - **Agent pay:** salary and/or commission, set per agent. Commission is either automatic (on sales **or** on money collected, Super Admin chooses) or a manual % or amount. Super Admin can allow a specific agent to edit their own commission (Q28).
 
 ### Profit (W6, Q18, Q78)
@@ -136,7 +140,7 @@ His example for one item with **MRP Rs 200** (all percentages editable):
 - **Deadline:** 15–20 days asked. He accepted 3 phases, but wants agents and shops **as soon as possible** (Q80, W9).
 - **Hosting:** he pays for Vercel Pro and a paid Supabase plan; the domain is from Namecheap (Q81, W10).
 - **Testers:** Prem Sir and the developer (Q84).
-- **Pilot:** 1 agent and 2–3 shops first (Q73).
+- **Pilot:** 1 agent and 2–3 shops first (Q73). **Today he has his own showroom and his own factory, and no external shops yet** (C2, developer's reading). So the pilot starts with the **own showroom**. External shops (cash/baki) are still built in Phase 2, ready for when he signs the first ones.
 - **Developer maintains** the system after launch (Q82).
 - **Contact:** WhatsApp, plus a weekly check-in when he is free (Q83, W11).
 
@@ -159,13 +163,14 @@ His example for one item with **MRP Rs 200** (all percentages editable):
 - **Person + Permissions:** global feature switches, role templates and per-person switches.
 - **Settings:** suppliers on/off, VAT bills, printers, commission defaults, credit rules, document layout.
 - **Shop** (own showroom or external), **Agent** (area, route, shops), **Supplier**
-- **Sale** (company → shop, agent → shop, showroom/shop → customer), **Bill + Delivery slip**, **Payment**, **Cash hand-over**, **Return**, **Credit (baki / udharo)**, **Commission**
+- **Sale** (company → shop, agent → shop, showroom/shop → customer), **Bill + Delivery slip**, **Payment**, **Cash hand-over**, **Return**, **Credit (baki / udharo)**, **Commission** (layers: product default %, agent %, agent + product %; the most specific one wins)
 - **Audit log** and **Deleted items**
 
 ## 6. Still to confirm (small, Phases 2–3 only)
 
-- **C1 Commission check:** are all percentages "% of MRP", with the ~30–40% left over being the product cost? And does the agent keep his commission from the cash he collects (collect Rs 160, keep Rs 40, hand over Rs 120)?
-- **C2 Current shops:** are today's 4–5 shops his own showrooms or external pasal? This decides which kind we pilot first.
+- **C1 Commission check: ANSWERED** (2026-12-07). Yes, % of MRP. Super Admin sets commission per agent: one % for the agent, or a % per product (section 3).
+- **C1b Still open:** does the agent keep his commission from the cash he collects (collect Rs 160, keep Rs 40, hand over Rs 120)? **If unsure:** yes, the system shows what he should hand over after his commission. Needed before agent cash hand-over is built in Phase 2.
+- **C2 Current shops: ANSWERED** (2026-12-07, developer's reading; Prem Sir was unclear). No external shops yet. He has his own showroom and his own factory. The pilot starts with the own showroom.
 
 ### Our assumptions (change them if wrong)
 
@@ -196,7 +201,7 @@ Kept lean so Phase 2 starts as soon as possible (W9).
 
 - **Shops:** own showrooms (stock transfer with no payment) and external shops (cash or credit). Created by agents with name, owner, phone, PAN/VAT, address, map pin, photo and documents. Owner and cashier logins (phone + PIN).
 - **Agents:** areas, routes and visit list; morning loading list and later return; delivery with **Bill + Delivery slip**, signature and shop confirmation.
-- **Money:** cash collection and hand-over with confirmation; commission split (shop margin, agent commission, company share); shop baki (credit), credit limit, due days and part payments.
+- **Money:** cash collection and hand-over with confirmation; commission split (shop margin, agent commission, company share); **per-agent commission set by Super Admin (one % for the agent, or a % per product)**; shop baki (credit), credit limit, due days and part payments.
 - **Exceptions:** returns with approval; mismatch alerts.
 - **Dashboards:** for agents and shops, with the full daily report and best-selling ranking.
 - **Offline mode** for agents.

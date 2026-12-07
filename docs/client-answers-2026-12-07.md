@@ -79,3 +79,11 @@ This gives Prem Sir both the exact **overall profit %** (e.g., $22\%$) and the *
 | 9 | 15–20 days covers the office part. OK to go in 3 phases? | That would be great, but if we could just pull that agents and shop thing a bit faster, that would be great. But okay, it's also okay. |
 | 10 | Running cost about USD 45 per month. OK? | $45 per month. Well, I'm providing vercel's $20 plan and supabase $20 plan. So I don't think you should just rely on free hosting, so yeah, you don't need to worry about that. |
 | 11 | Can we do a short weekly check-in? | Yeah, that is okay. I am okay with that, but only if I'm free because I got a lot of jobs and businesses to handle |
+
+## 5. After the mockups (2026-12-07, relayed by the developer)
+
+| # | Topic | What Prem Sir said (developer's summary) |
+| :--- | :--- | :--- |
+| M1 | The 6 PasalPal mockups | He liked everything. |
+| C1 | Is commission "% of MRP"? | **Yes, % of MRP is good.** He also wants to **set commission himself, per agent**: either one % that applies to every product for that agent, or a specific % for each product for that agent. The second half of C1 (does the agent keep the commission from the cash he collects?) was **not answered**. |
+| C2 | Are today's 4–5 shops own showrooms or external pasal? | Unclear. He sometimes says he has shops and sometimes says he doesn't. **The developer's reading: he has no external shops yet. He has his own showroom and his own factory (industry) that makes the products.** |
