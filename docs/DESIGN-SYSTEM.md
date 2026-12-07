@@ -128,7 +128,7 @@ Every status also has an **icon and a word**, never colour alone.
 
 - **Nepali text** gets 4px more line height, because Devanagari vowel marks need room above and below.
 - **Amounts:** "Rs" plus lakh/crore grouping. Number cards may show the short form (Rs 28.5 L, Rs 1.2 Cr), with the full amount on tap.
-- **Numbers in tables** are right-aligned. Use tabular (equal-width) digits if Poppins supports them; the builder checks.
+- **Numbers in tables** are right-aligned. Poppins has **no** tabular (equal-width) digits: checked in T1, `tabular-nums` changes nothing (a "1" is half as wide as a "0"). Right-aligning keeps columns readable.
 - **Digits in Nepali mode:** English digits (123) in both languages, because bills, phone numbers and barcodes stay readable. This is our call and goes to Prem Sir to confirm (section 13).
 
 ## 7. Shape, space, depth, motion

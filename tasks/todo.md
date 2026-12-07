@@ -20,9 +20,9 @@ The plan and the reasons behind it are in [plan.md](plan.md). Work top to bottom
 - Poppins (400/500/600/700, Latin and Devanagari) loaded through `next/font`
 - tested helpers for Rs + lakh/crore, BS/AD dates and the Nepali fiscal year
 
-- [ ] `pnpm dev` shows a token page: every colour swatch, the type scale, and the Nepali and English sample text in Poppins.
-- [ ] `formatRs(2850420)` → `Rs 28,50,420`; `formatRsShort` → `Rs 28.5 L` / `Rs 1.2 Cr`.
-- [ ] BS ↔ AD tests pass for known dates. The fiscal year for 7 Dec 2026 is 2083/84.
+- [x] `pnpm dev` shows a token page: every colour swatch, the type scale, and the Nepali and English sample text in Poppins.
+- [x] `formatRs(2850420)` → `Rs 28,50,420`; `formatRsShort` → `Rs 28.5 L` / `Rs 1.2 Cr`.
+- [x] BS ↔ AD tests pass for known dates. The fiscal year for 7 Dec 2026 is 2083/84.
 
 **Verify:** lint, test and build pass. Open the token page on a phone-width window.
 **Depends on:** nothing. **Files:** `package.json`, `src/app/layout.tsx`, `src/app/globals.css`, `src/lib/format.ts`, `src/lib/nepali-date.ts` (+ tests). **Size:** M

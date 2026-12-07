@@ -38,3 +38,6 @@ next-env.d.ts
 
 # supabase local temp
 /.supabase/
+
+# vercel
+.vercel
