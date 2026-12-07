@@ -42,7 +42,26 @@
     "language": "Language",
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
-    "superAdmin": "Super Admin"
+    "superAdmin": "Super Admin",
+    "staff": "Staff",
+    "account": "Your account",
+    "logOut": "Log out"
+  },
+  "login": {
+    "title": "Log in to PasalPal",
+    "email": "Email",
+    "password": "Password",
+    "showPassword": "Show password",
+    "submit": "Login",
+    "submitting": "Logging in…",
+    "forgot": "Forgot your password? Ask Super Admin.",
+    "missing": "Enter your email and password.",
+    "wrong": "Wrong email or password.",
+    "triesLeft": "{count} more tries before this login locks.",
+    "oneTryLeft": "1 more try before this login locks.",
+    "locked": "This login is locked after 5 wrong tries. Ask Super Admin to unlock it.",
+    "lockedWait": "This login is locked after 5 wrong tries. Try again in {minutes} min.",
+    "failed": "Couldn't log in right now. Check the internet and try again in a minute."
   },
   "page": {
     "comingSoon": "Coming soon",

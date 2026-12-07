@@ -1,6 +1,6 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-07, at the end of the T1–T3 build session (Checkpoint A reached)
+- **Written:** 2026-12-07, at the end of the T1–T3 build session (Checkpoint A reached). **Updated** the same day after T4 (login, logout, lockout).
 - **For:** the next session, human or AI. Read this first, then:
   1. [tasks/todo.md](../tasks/todo.md), the work to do (T1–T3 are ticked)
   2. [tasks/plan.md](../tasks/plan.md), why it's done that way
@@ -49,15 +49,27 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   - Every menu page opens. Pages not built yet say "Coming soon" or "Coming in Phase 2/3", never made-up numbers.
   - Checked at 1280, 820 and 360px, in both languages, and with the keyboard. All colour pairs pass AA contrast.
 - [x] **Checkpoint A:** lint, 43 tests and build pass; it opens on phone and laptop; the health check is green.
+- [x] **T4** (2026-12-07, **not committed yet**, waiting for the developer's click-through): login, logout and lockout.
+  - **`/login`** copies the approved brand board's phone login: green, mountains, app icon, "pasal**pal**" wordmark, tagline, orange Login button, version. No sign-up link; "Login with Phone & PIN" is Phase 2. English and Nepali.
+  - **Every page needs a login.** `src/lib/supabase/proxy.ts` sends logged-out visitors to `/login?next=<page>` and back there after login (`safeNext()` blocks other sites). The server checks again in `getCurrentUser()` (`src/lib/auth.ts`).
+  - **Lockout:** table `login_lockouts` plus 5 functions (migration `20261207122300_auth_lockout.sql`, pushed). Only the secret key can use them; checked: the public key gets 401. 5 wrong tries in a row lock the login, and the 6th try is refused even with the right password. **A Super Admin's lock clears after 15 minutes** (developer's choice); staff locks stay until unlocked. Unknown emails are counted the same way, so the replies don't reveal which emails exist.
+  - **Scripts:** `pnpm admin:create --email … --name "…"` (asks for the password twice, hidden) and `pnpm login:unlock --email …`.
+  - **The shell shows the real person.** Log out is in the top-right menu (laptop/tablet) and at the bottom of the slide-out menu (phone).
+  - **Tests:** 48 unit tests (5 new in `src/lib/auth-rules.test.ts`) and `pnpm test:e2e` (Playwright 1.65.2, laptop + phone): redirect, log in → home → log out, and the lockout. All pass on the dev server and on a production build (`E2E_BASE_URL=http://localhost:3200 pnpm test:e2e` after `pnpm build && pnpm start -p 3200`).
+  - **Test-only login:** `e2e-admin@pasalpal.test` ("E2E Test Admin", Super Admin), approved by the developer. Its password is only in `.env.local` (`E2E_ADMIN_EMAIL`, `E2E_ADMIN_PASSWORD`). **Delete it before go-live (T22).**
 
 **Not done:**
-- [ ] T4 onwards (group B: login, people, permissions, records).
+- [ ] Commit T4, after the developer clicks through it.
+- [ ] **Prem Sir's real login:** the developer runs `pnpm admin:create --email <his email> --name "Prem Sir"` and picks the password. An AI must not handle his password.
+- [ ] T5 onwards (staff, permissions, records).
 
-**Waiting on the developer** (asked at Checkpoint A, no answer yet):
-1. **Nepali labels:** I wrote [src/messages/ne.json](../src/messages/ne.json) myself. A native speaker should check it (e.g. मौज्दात for Inventory, हिसाब for Accounting).
-2. **Menu layout:** I kept the mockup's 11 items and order, including later-phase ones. Phase 1 pages without a place in the mockup went into sub-lists: Barcodes under Inventory; Staff, Permissions and Records under Settings. Is that right?
-3. **Office phone number** for the "Need Help?" line. It says "Call the office" until then.
-4. **Logo files:** SVG, reversed (for green) and black-only versions. The current logo is cut from a PNG and is a bit soft.
+**Answered by the developer (2026-12-07):**
+- **Menu layout:** keep it as it is. Later (the last phase), Super Admin should be able to change the menu himself. Recorded in SPEC section 7, Phase 3.
+- **Office phone:** 9849905408. The "Need Help?" line shows it and calls it (`OFFICE_PHONE` in `side-menu.tsx`).
+
+**Still waiting on the developer:**
+1. **Nepali labels:** I wrote [src/messages/ne.json](../src/messages/ne.json) myself, now including the login words. A native speaker should check it (e.g. मौज्दात for Inventory, हिसाब for Accounting).
+2. **Logo files:** SVG, reversed (for green) and black-only versions. The current logo is cut from a PNG and is a bit soft.
 
 **Still open from before:**
 - **C1b** (Phase 2 only): does an agent keep his commission from the cash he collects? Default: yes.
@@ -68,10 +80,10 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 **Environment:**
 - **Tools:** Node 26.14, pnpm 12.25.1. Not installed: Vercel CLI. `vips` and `ffmpeg` are there (set `VIPS_WARNING=0` to quiet vips).
-- **Packages:** Next 16.5.0, React 19.3.1, Tailwind 4.3.5, @supabase/ssr 0.12.7, @supabase/supabase-js 2.120.0, Supabase CLI 3.5.0, Vitest 5.1.2, lucide-react 1.88.0, nepali-date-converter 3.4.2.
-- **`.env.local`** holds 3 variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY`. It has **Windows line endings**. Next.js copes; for shell scripts, strip them first: `eval "$(tr -d '\r' < .env.local)"`.
+- **Packages:** Next 16.5.0, React 19.3.1, Tailwind 4.3.5, @supabase/ssr 0.12.7, @supabase/supabase-js 2.120.0, Supabase CLI 3.5.0, Vitest 5.1.2, lucide-react 1.88.0, nepali-date-converter 3.4.2, @playwright/test 1.65.2 (its Chromium 1255 was already on this computer).
+- **`.env.local`** holds 5 variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, and the test login's `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PASSWORD`. It has **Windows line endings**. Next.js copes; for shell scripts, strip them first: `eval "$(tr -d '\r' < .env.local)"`.
 - **Dev server:** `pnpm dev`, or the `pasalpal-dev` entry in `.claude/launch.json` for the app's browser pane.
-- **Commands:** `pnpm lint`, `pnpm test`, `pnpm build`.
+- **Commands:** `pnpm lint`, `pnpm test`, `pnpm build`, `pnpm test:e2e` (Playwright; uses the test login in `.env.local`; Supabase allows about 30 logins per 5 minutes, and one run uses 7), `pnpm admin:create`, `pnpm login:unlock`.
 - **Database changes:**
   1. `pnpm supabase migration new <name>`, then write the SQL.
   2. `pnpm supabase db push --remote --dry-run`, to see what will run.
@@ -110,7 +122,13 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `src/components/shell/top-bar.tsx` | Laptop top bar: search (Ctrl+K), online status, bell |
 | `src/components/shell/phone-nav.tsx` | Phone top bar, bottom tabs, slide-out menu (`<dialog>`) |
 | `src/components/shell/language-switch.tsx` | The English/नेपाली switch |
-| `src/components/shell/app-shell.tsx` | Puts the shell together. **The placeholder user "Prem Sir · Super Admin" is here; T4 replaces it.** |
+| `src/components/shell/app-shell.tsx` | Puts the shell together. Passes the logged-in person down as a promise (never awaited here; see section 5). |
+| `src/app/login/page.tsx`, `login-form.tsx`, `actions.ts` | The login screen, its form, and the login Server Action with the lockout |
+| `src/lib/auth.ts` | `getCurrentUser()`: the server-side login check (redirects to `/login`) |
+| `src/lib/auth-rules.ts` (+ test) | `isPublicPath`, `safeNext`, `userFromClaims` (the role comes only from `app_metadata`) |
+| `src/lib/auth-actions.ts` | `logout()` (this device only) |
+| `scripts/create-super-admin.mts`, `scripts/unlock-login.mts` | Make a Super Admin login; unlock a login |
+| `e2e/login.spec.ts`, `playwright.config.ts` | The Playwright tests (`pnpm test:e2e`) |
 | `src/components/shell/user.tsx` | User type and letter avatar |
 | `src/components/coming-soon.tsx` | Page header, loading skeleton, "Coming soon" card |
 | `src/lib/format.ts` (+ test) | Rs with lakh/crore |
@@ -161,21 +179,22 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | **Browsers' `/favicon.ico` requests fell into the catch-all page** | The default favicon had been deleted. A 32px one from the app icon is back. |
 | **Unknown addresses return status 200, not 404** | The catch-all page decides "not found" while streaming, after the status is sent. It still shows the not-found page. Harmless behind a login; revisit if it matters. |
 | **T2 and T3 went in one commit** | Splitting `package.json` and the lockfile between them wasn't clean. Next time, commit each task before starting the next. |
+| **T4: "Next.js encountered the unstable value `Date.now()`"** | The Supabase client reads the clock (token expiry) as soon as it's created. **Rule:** `await io()` (from `next/cache`) before creating it in server code that renders. Done in `getCurrentUser()`. |
+| **T4: "Could not validate `instant`…" warnings on every page** | Two causes. (1) Real: the shell awaited the logged-in person above `{children}`, so the page waited too. **Rule:** never await the user in a layout; pass the promise down and `use()` it inside its own `<Suspense>` (see `app-shell.tsx`, `top-bar.tsx`, `side-menu.tsx`). (2) False alarms: the long-running `next dev` on port 3000 kept stale compiled code and kept warning even for a bare page. **Rule:** before chasing an "instant" warning, check it on a freshly started dev server. |
+| **T4: only one `next dev` per folder** | Next 16.5 refuses a second dev server in the same folder. Another session's server on port 3000 blocked `preview_start`. To compare versions, use a `git worktree` on another port. |
+| **T4: empty `E2E_ADMIN_*=` lines appeared in `.env.local`** | Something outside this session appended them at 18:15; empty values hid the real ones and the tests failed. They were removed. If the tests say the variables are missing, check for duplicates. |
+| **T4: auto-mode blocked `supabase db push`** | It needs the developer's explicit OK in chat. Ask with the dry-run result, then push. |
+| **T4: Playwright `getByRole("alert")` found two elements** | Next.js has its own hidden `role="alert"` route announcer. Look inside `main`. |
+| **T4: Node warned the scripts' module type was unknown** | Scripts are `.mts`, so Node runs them as ES modules with no warning. |
 
 ## 6. Next step
 
 Do these in order.
 
-1. **Get the developer's answers** to the 4 questions in section 2 ("Waiting on the developer"). They don't block T4, but fix the labels and menu before the client sees them.
-2. **Start T4** (Super Admin login, logout and lockout). See `tasks/todo.md`.
-   - First read `node_modules/next/dist/docs/app/guides/authentication-with-cache-components.md` and the proxy docs.
-   - **Login page** at `/login`, outside the `(app)` shell, in the PasalPal style, with **no sign-up link**. It needs the full logo. Cut it from the logo sheet: `vips crop "docs/designs/Pasalpal Brand Logo Sheet.png" logo-full.png 82 112 1608 342`, then resize to web size in `public/brand/`.
-   - **`scripts/create-super-admin.ts`** using the secret-key client.
-   - **Lockout:** a table plus a migration, counted in the login Server Action. The 6th try is refused even with the right password, and Super Admin can unlock.
-   - **Redirect:** logged-out users opening any app page go to `/login`. Do it in `src/lib/supabase/proxy.ts`, and check again on the server.
-   - **Replace the placeholder user** in `app-shell.tsx` with the logged-in person, and add logout to the user menu.
-   - **Playwright smoke test** (log in → home → log out). Playwright isn't installed in the project yet.
-3. **Then T5, T6 and T7, and stop at Checkpoint B.**
+1. **The developer clicks through T4**, then we commit it (see "Not done" in section 2).
+2. **The developer creates Prem Sir's real login** with `pnpm admin:create`.
+3. **Still open:** the Nepali labels check and the logo files (section 2).
+4. **Then T5, T6 and T7, and stop at Checkpoint B.** T5 adds the Unlock button and moves roles into `profiles` (see todo.md).
 4. **Work slice by slice:** one task, the developer checks it in the browser, commit, then the next. Stop at each checkpoint.
 5. **Ask Prem Sir C1b** before Phase 2's cash hand-over work.
 

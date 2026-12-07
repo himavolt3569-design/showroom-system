@@ -12,7 +12,7 @@ import { NotificationsBell } from "./top-bar";
 import { SideMenu } from "./side-menu";
 import type { ShellUser } from "./user";
 
-type Props = { nav: Messages["nav"]; shell: Messages["shell"]; lang: Lang; user: ShellUser };
+type Props = { nav: Messages["nav"]; shell: Messages["shell"]; lang: Lang; user: Promise<ShellUser> };
 
 /**
  * Phone layout (under 768px, DESIGN-SYSTEM.md section 8): an ivory top bar with

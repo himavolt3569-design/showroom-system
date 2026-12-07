@@ -70,11 +70,12 @@ The plan and the reasons behind it are in [plan.md](plan.md). Work top to bottom
 - Every app page needs a login.
 - After 5 wrong tries the login is locked, and Super Admin can unlock it.
 
-- [ ] A wrong password shows a clear message. The 6th try is refused even with the right password.
-- [ ] A logged-out user opening any app page lands on the login page.
+- [x] A wrong password shows a clear message. The 6th try is refused even with the right password.
+- [x] A logged-out user opening any app page lands on the login page.
 
-**Verify:** a Playwright smoke test for log in → home → log out.
-**Depends on:** T2, T3. **Files:** `src/app/login/page.tsx`, `src/app/login/actions.ts`, `supabase/migrations/*_auth_lockout.sql`, `scripts/create-super-admin.ts`. **Size:** M
+**Verify:** a Playwright smoke test for log in → home → log out. Done: `pnpm test:e2e` (laptop and phone), passing on the dev server and on a production build.
+**Depends on:** T2, T3. **Files:** `src/app/login/*`, `src/lib/auth*.ts`, `src/lib/supabase/proxy.ts`, `supabase/migrations/*_auth_lockout.sql`, `scripts/create-super-admin.mts`, `scripts/unlock-login.mts`, `e2e/login.spec.ts`. **Size:** M
+**Decisions (developer, 2026-12-07):** a Super Admin's own lock clears after 15 minutes; staff locks stay until Super Admin unlocks them (button in T5, script until then).
 
 ### T5. Office staff: add, edit, switch login off
 **What:**
@@ -83,6 +84,8 @@ The plan and the reasons behind it are in [plan.md](plan.md). Work top to bottom
 
 - [ ] A switched-off staff member can't log in, and an open session ends.
 - [ ] Only Super Admin sees the People page (for now; T6 makes this a permission).
+- [ ] Super Admin can unlock a staff login that was locked after 5 wrong tries (calls `unlock_login(email, by)` from T4).
+- [ ] Roles move from the login token's `app_metadata.role` into `profiles`; `login_is_super_admin()` and `userFromClaims()` follow.
 
 **Depends on:** T4. **Files:** `supabase/migrations/*_profiles.sql`, `src/app/(app)/settings/staff/*` (2–3 files). **Size:** M
 
@@ -252,6 +255,7 @@ The plan and the reasons behind it are in [plan.md](plan.md). Work top to bottom
 
 ### T22. Deploy to Vercel, test on a real phone, and hand over to Prem Sir
 - [ ] Production is on Vercel with the domain. Env vars are set in Vercel, not in git.
+- [ ] The test-only login `e2e-admin@pasalpal.test` (T4) is deleted from Supabase, or the tests move to a separate test project.
 - [ ] A short written guide exists for Prem Sir (spec Q74). Videos come later.
 
 **Depends on:** T21. **Size:** M

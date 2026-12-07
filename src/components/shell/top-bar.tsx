@@ -1,12 +1,14 @@
 "use client";
 
-import { Bell, ChevronDown, Search } from "lucide-react";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { Bell, ChevronDown, LogOut, Search } from "lucide-react";
+import { Suspense, use, useEffect, useRef, useSyncExternalStore } from "react";
+import { logout } from "@/lib/auth-actions";
 import type { Lang, Messages } from "@/lib/i18n";
 import { LanguageSwitch } from "./language-switch";
+import { openUnderButton } from "./popover";
 import { Avatar, type ShellUser } from "./user";
 
-type Props = { shell: Messages["shell"]; lang: Lang; user: ShellUser };
+type Props = { shell: Messages["shell"]; lang: Lang; user: Promise<ShellUser> };
 
 /** The laptop and tablet top bar from the Dashboard mockup. */
 export function TopBar({ shell, lang, user }: Props) {
@@ -17,16 +19,51 @@ export function TopBar({ shell, lang, user }: Props) {
         <OnlineStatus online={shell.online} offline={shell.offline} />
         <NotificationsBell title={shell.notifications} empty={shell.noNotifications} id="notifications" />
         <LanguageSwitch lang={lang} title={shell.language} size="full" id="language" />
-        <div className="flex items-center gap-2.5">
-          <Avatar user={user} className="size-11.5 bg-green text-white" />
-          <div className="hidden xl:block">
-            <p className="text-body font-semibold">{user.name}</p>
-            <p className="text-caption font-normal text-text-muted">{user.role}</p>
-          </div>
-          <ChevronDown size={18} strokeWidth={1.9} aria-hidden="true" className="hidden xl:block" />
-        </div>
+        <Suspense fallback={<span aria-hidden="true" className="size-11.5 rounded-full bg-divider" />}>
+          <UserMenu userPromise={user} shell={shell} />
+        </Suspense>
       </div>
     </header>
+  );
+}
+
+/** The person in the top right. A click opens their name, email and Log out. */
+function UserMenu({ userPromise, shell }: { userPromise: Promise<ShellUser>; shell: Messages["shell"] }) {
+  const user = use(userPromise);
+  return (
+    <>
+      <button
+        type="button"
+        popoverTarget="user-menu"
+        aria-label={`${shell.account}: ${user.name}`}
+        className="flex items-center gap-2.5 rounded-control p-1 text-left hover:bg-surface-muted"
+      >
+        <Avatar user={user} className="size-11.5 bg-green text-white" />
+        <span className="hidden xl:block">
+          <span className="block text-body font-semibold">{user.name}</span>
+          <span className="block text-caption font-normal text-text-muted">{user.role}</span>
+        </span>
+        <ChevronDown size={18} strokeWidth={1.9} aria-hidden="true" className="hidden xl:block" />
+      </button>
+      <div
+        id="user-menu"
+        popover="auto"
+        onToggle={openUnderButton}
+        className="fixed inset-auto top-16 right-4 m-0 w-72 rounded-card bg-surface p-2 text-charcoal shadow-sheet"
+      >
+        <div className="border-b border-divider px-3 pt-2 pb-3">
+          <p className="truncate text-body font-semibold">{user.name}</p>
+          <p className="truncate text-body-sm text-text-muted">{user.email}</p>
+          <p className="text-caption text-text-muted">{user.role}</p>
+        </div>
+        <form action={logout} className="pt-1">
+          <button type="submit" className="flex h-11 w-full items-center gap-3 rounded-control px-3 text-body hover:bg-surface-muted">
+            <LogOut size={20} strokeWidth={1.9} aria-hidden="true" />
+            {shell.logOut}
+          </button>
+        </form>
+      </div>
+    </>
   );
 }
 
@@ -98,6 +135,7 @@ export function NotificationsBell({ title, empty, id }: { title: string; empty: 
       <div
         id={id}
         popover="auto"
+        onToggle={openUnderButton}
         className="fixed inset-auto top-16 right-4 m-0 w-72 rounded-card bg-surface p-4 text-charcoal shadow-sheet"
       >
         <p className="text-heading">{title}</p>

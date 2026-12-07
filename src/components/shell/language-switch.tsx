@@ -4,6 +4,7 @@ import { Check, ChevronDown } from "lucide-react";
 import type { FormEvent } from "react";
 import { LANG_NAMES, LANGS, type Lang } from "@/lib/i18n";
 import { setLanguage } from "@/lib/i18n-actions";
+import { openUnderButton } from "./popover";
 
 type Props = {
   lang: Lang;
@@ -38,6 +39,7 @@ export function LanguageSwitch({ lang, title, size, id }: Props) {
       <div
         id={id}
         popover="auto"
+        onToggle={openUnderButton}
         className="fixed inset-auto top-16 right-4 m-0 w-48 rounded-card bg-surface p-2 text-charcoal shadow-sheet"
       >
         <p className="px-3 pt-1 pb-2 text-label text-text-muted">{title}</p>

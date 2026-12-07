@@ -212,6 +212,7 @@ Kept lean so Phase 2 starts as soon as possible (W9).
 - Shops can add their own other-company products.
 - Receipts on 58/80mm and A4; VAT bill option per shop.
 - Customer udharo (credit); shop profit/loss.
+- **Menu editing:** Super Admin can change the side menu's items and order himself (developer, 2026-12-07). Until then the menu follows the approved mockup.
 
 ### Later
 

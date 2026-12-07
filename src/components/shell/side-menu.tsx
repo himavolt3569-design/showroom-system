@@ -3,8 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
-import { ChevronDown, CirclePlay, Headset } from "lucide-react";
+import { Suspense, use, useState } from "react";
+import { ChevronDown, CirclePlay, Headset, LogOut } from "lucide-react";
+import { logout } from "@/lib/auth-actions";
 import type { Messages } from "@/lib/i18n";
 import { NAV, activeHref, isGroup, type NavGroup, type NavLink } from "./nav";
 import { Avatar, type ShellUser } from "./user";
@@ -12,12 +13,15 @@ import { Avatar, type ShellUser } from "./user";
 type Props = {
   nav: Messages["nav"];
   shell: Messages["shell"];
-  user: ShellUser;
+  /** The logged-in person, still on its way: only their spot at the bottom waits for it. */
+  user: Promise<ShellUser>;
   /** "responsive": icon rail on a tablet, full menu on a laptop. "drawer": always full (phone). */
   variant: "responsive" | "drawer";
 };
 
 const ICON = { size: 22, strokeWidth: 1.9, "aria-hidden": true } as const;
+/** The "Need Help?" line (developer, 2026-12-07). It can move to Settings later. */
+const OFFICE_PHONE = "9849905408";
 const item = "flex items-center gap-3.5 rounded-nav";
 const row = `${item} h-10 px-3.5 text-nav`;
 /** Active: the white pill with green text. Otherwise light text that brightens on hover. */
@@ -76,22 +80,50 @@ export function SideMenu({ nav, shell, user, variant }: Props) {
         </Link>
       </div>
 
-      <div className={`${fullOnly} mx-2 mt-3.5 items-center gap-2.5`}>
+      <a
+        href={`tel:+977${OFFICE_PHONE}`}
+        aria-label={`${shell.helpTitle} ${shell.helpText}: ${OFFICE_PHONE}`}
+        className={`${fullOnly} mx-1 mt-2 items-center gap-2.5 rounded-nav px-1 py-1.5 hover:bg-white/10`}
+      >
         <Headset size={26} strokeWidth={1.9} aria-hidden="true" />
         <div>
           <p className="text-label">{shell.helpTitle}</p>
-          <p className="text-caption font-normal text-on-green-muted">{shell.helpText}</p>
+          <p className="text-caption font-normal text-on-green-muted">{OFFICE_PHONE}</p>
         </div>
-      </div>
+      </a>
 
-      <div className={`mt-auto flex items-center gap-2.5 border-t border-white/16 px-1.5 pt-3.5 ${drawer ? "" : "md:justify-center lg:justify-start"}`}>
-        <Avatar user={user} className="size-10.5 bg-white text-green" />
-        <div className={`${drawer ? "" : "hidden lg:block"} min-w-0 flex-1`}>
-          <p className="truncate text-body-sm font-semibold">{user.name}</p>
-          <p className="text-caption font-normal text-on-green-muted">{user.role}</p>
-        </div>
+      <div className={`mt-auto flex min-h-14 items-center gap-2.5 border-t border-white/16 px-1.5 pt-3.5 ${drawer ? "" : "md:justify-center lg:justify-start"}`}>
+        <Suspense fallback={<span aria-hidden="true" className="size-10.5 rounded-full bg-white/20" />}>
+          <MenuUser userPromise={user} shell={shell} drawer={drawer} />
+        </Suspense>
       </div>
     </aside>
+  );
+}
+
+/** The logged-in person at the bottom of the menu, and Log out on a phone. */
+function MenuUser({ userPromise, shell, drawer }: { userPromise: Promise<ShellUser>; shell: Messages["shell"]; drawer: boolean }) {
+  const user = use(userPromise);
+  return (
+    <>
+      <Avatar user={user} className="size-10.5 bg-white text-green" />
+      <div className={`${drawer ? "" : "hidden lg:block"} min-w-0 flex-1`}>
+        <p className="truncate text-body-sm font-semibold">{user.name}</p>
+        <p className="text-caption font-normal text-on-green-muted">{user.role}</p>
+      </div>
+      {/* On a phone this menu is the only place to log out; on a laptop it's in the top bar. */}
+      {drawer && (
+        <form action={logout}>
+          <button
+            type="submit"
+            className="flex h-11 items-center gap-2 rounded-full px-3.5 text-label text-white hover:bg-white/10"
+          >
+            <LogOut size={20} strokeWidth={1.9} aria-hidden="true" />
+            {shell.logOut}
+          </button>
+        </form>
+      )}
+    </>
   );
 }
 

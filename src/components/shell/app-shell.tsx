@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
-import { messagesFor } from "@/lib/i18n";
+import { getCurrentUser } from "@/lib/auth";
+import { messagesFor, type Messages } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
+import type { ShellUser } from "./user";
 import { PhoneNav } from "./phone-nav";
 import { SideMenu } from "./side-menu";
 import { TopBar } from "./top-bar";
@@ -12,8 +14,9 @@ import { TopBar } from "./top-bar";
 export async function AppShell({ children }: { children: ReactNode }) {
   const lang = await getLang();
   const { nav, shell } = messagesFor(lang);
-  // Until login exists (T4), the shell shows the Super Admin.
-  const user = { name: "Prem Sir", role: shell.superAdmin };
+  // Not awaited: the person's name streams into the menu and top bar, so the
+  // page itself never waits for it (Next.js guide: authentication-with-cache-components.md).
+  const user = shellUser(shell);
 
   return (
     <div lang={lang} className="min-h-dvh md:flex">
@@ -33,6 +36,12 @@ export async function AppShell({ children }: { children: ReactNode }) {
       </div>
     </div>
   );
+}
+
+/** The logged-in person as the shell shows them. Not logged in? getCurrentUser sends them to the login page. */
+async function shellUser(shell: Messages["shell"]): Promise<ShellUser> {
+  const me = await getCurrentUser();
+  return { name: me.name, email: me.email, role: me.role === "super_admin" ? shell.superAdmin : shell.staff };
 }
 
 /** Shown for a moment while the language is read, so the page doesn't jump. */
