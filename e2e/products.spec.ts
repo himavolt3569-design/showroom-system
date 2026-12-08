@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { clearTestRows } from "./test-rows";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 // T9 checks: Super Admin adds a product with 2 sizes and quantity prices
@@ -46,20 +47,12 @@ async function setStaffSwitch(key: string, allowed: boolean | null) {
   if (!data?.length && allowed !== null) await db.from("person_permissions").insert({ profile_id: me!.id, permission_key: key, allowed });
 }
 
-/** Soft-deletes leftovers of an earlier run: products first, then what they used. */
-async function clearTestRows() {
-  const now = new Date().toISOString();
-  await db.from("products").update({ deleted_at: now }).ilike("name", "E2E %").is("deleted_at", null);
-  await db.from("sub_categories").update({ deleted_at: now }).ilike("name", "E2E %").is("deleted_at", null);
-  await db.from("categories").update({ deleted_at: now }).ilike("name", "E2E %").is("deleted_at", null);
-  await db.from("brands").update({ deleted_at: now }).ilike("name", "E2E %").is("deleted_at", null);
-}
 
 const sizeCard = (page: Page, index: number) => page.locator("form ol > li").nth(index);
 
-test.beforeAll(clearTestRows);
+test.beforeAll(() => clearTestRows(db));
 test.afterAll(async () => {
-  await clearTestRows();
+  await clearTestRows(db);
   await setStaffSwitch("products.view", null);
   await setStaffSwitch("products.edit", null);
 });
@@ -160,7 +153,7 @@ test("Super Admin adds a product with 2 sizes and quantity prices", async ({ pag
   expect(sizes[1]).toMatchObject({ size: "1L", unit: "litre", mrp_paisa: 30000, price_paisa: 28000, qty_prices: [] });
 
   // It shows in the list with its price range, and the category counts it.
-  await page.goto("/inventory/products");
+  await page.goto("/inventory/products?view=list");
   await page.getByRole("main").getByRole("searchbox").fill("e2e harpic");
   const row = page.getByRole("row").filter({ hasText: product });
   await expect(row).toContainText("Rs 150 – Rs 280");

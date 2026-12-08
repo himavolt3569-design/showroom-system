@@ -10,18 +10,19 @@ import { paisaToRs } from "@/lib/product-rules";
 import type { ListedProduct } from "@/lib/products";
 
 // The Product List (T9), with the mockup's columns and each product's photo.
-// Stock, filters and more status badges come with T10 and T13; until then
-// stock says "—".
+// On the Products page (T10) it is the "List" view, searched from the card's
+// header (`query`); on the Categories page it has its own search box. Stock
+// badges come with T13; until then stock says "—".
 
 
 type Text = Messages["catalog"];
 
-function priceText(p: ListedProduct, text: Text): string {
+export function priceText(p: ListedProduct, text: Text): string {
   if (p.low === null || p.high === null) return text.noPrice;
   return p.low === p.high ? formatRs(paisaToRs(p.low)) : `${formatRs(paisaToRs(p.low))} – ${formatRs(paisaToRs(p.high))}`;
 }
 
-function Status({ p, text }: { p: ListedProduct; text: Text }) {
+export function Status({ p, text }: { p: ListedProduct; text: Text }) {
   const priced = p.low !== null;
   const Icon = priced ? CircleCheck : Clock;
   return (
@@ -32,11 +33,12 @@ function Status({ p, text }: { p: ListedProduct; text: Text }) {
   );
 }
 
-function Photo({ url, size }: { url: string | null; size: string }) {
+/** `contain`: the whole photo on white (the grid's cards), instead of a filled square. */
+export function Photo({ url, size, contain = false }: { url: string | null; size: string; contain?: boolean }) {
   if (url) {
-    // Our own small public file; a plain lazy img is enough.
+    // Our own small public file (≤800px WebP); a plain lazy img is enough.
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={url} alt="" loading="lazy" className={`${size} shrink-0 rounded-control bg-green-tint object-cover`} />;
+    return <img src={url} alt="" loading="lazy" decoding="async" className={`${size} shrink-0 rounded-control ${contain ? "bg-surface object-contain" : "bg-green-tint object-cover"}`} />;
   }
   return (
     <span aria-hidden="true" className={`${size} flex shrink-0 items-center justify-center rounded-control bg-green-tint text-green`}>
@@ -45,24 +47,31 @@ function Photo({ url, size }: { url: string | null; size: string }) {
   );
 }
 
-export function ProductTable({ products, text, searchLabel }: { products: ListedProduct[]; text: Text; searchLabel: string }) {
-  const [query, setQuery] = useState("");
+/** Products whose name, code or brand has the typed text. */
+export function searchProducts(products: ListedProduct[], query: string): ListedProduct[] {
   const key = nameKey(query);
-  const shown = key
-    ? products.filter((p) => [p.name, p.code, p.brandName ?? ""].some((v) => nameKey(v).includes(key)))
-    : products;
+  return key ? products.filter((p) => [p.name, p.code, p.brandName ?? ""].some((v) => nameKey(v).includes(key))) : products;
+}
+
+export function ProductTable({ products, text, searchLabel, query: outside }: {
+  products: ListedProduct[]; text: Text; searchLabel: string;
+  /** The search text when the box is somewhere else on the page. */
+  query?: string;
+}) {
+  const [own, setOwn] = useState("");
+  const shown = searchProducts(products, outside ?? own);
 
   return (
     <>
-      {products.length > 0 && (
+      {products.length > 0 && outside === undefined && (
         <div className="mt-2.5 flex h-10 max-w-md items-center gap-2 rounded-full border border-divider px-3">
           <Search size={18} strokeWidth={1.9} aria-hidden="true" className="text-text-muted" />
           <input
             type="search"
             aria-label={searchLabel}
             placeholder={searchLabel}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            value={own}
+            onChange={(event) => setOwn(event.target.value)}
             className="min-w-0 flex-1 bg-transparent text-body-sm outline-none"
           />
         </div>

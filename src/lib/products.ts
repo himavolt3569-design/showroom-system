@@ -134,7 +134,10 @@ export type ListedProduct = {
   id: string;
   code: string;
   name: string;
+  categoryId: string;
   categoryName: string;
+  subCategoryId: string | null;
+  brandId: string | null;
   brandName: string | null;
   sizeCount: number;
   photoUrl: string | null;
@@ -147,7 +150,8 @@ export function listed(products: Product[]): ListedProduct[] {
   return products.map((p) => {
     const range = priceRange(p);
     return {
-      id: p.id, code: p.code, name: p.name, categoryName: p.categoryName, brandName: p.brandName,
+      id: p.id, code: p.code, name: p.name, categoryId: p.categoryId, categoryName: p.categoryName,
+      subCategoryId: p.subCategoryId, brandId: p.brandId, brandName: p.brandName,
       sizeCount: p.sizes.length, photoUrl: p.photoUrl, low: range?.low ?? null, high: range?.high ?? null,
     };
   });

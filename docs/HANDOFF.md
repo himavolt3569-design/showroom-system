@@ -1,8 +1,8 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-08, after **T9** (products, sizes, prices, quantity prices, product photos, themed dropdowns) was approved, committed and pushed as **`7f77006`**. The working tree is clean and in step with GitHub `main`.
+- **Written:** 2026-12-08, after **T10** (the Products page as the Inventory mockup: photo grid, filters, list view) was **built and tested but not yet committed**: it waits for the developer's click-through and OK. T9 is committed and pushed as **`7f77006`**.
 - **For:** the next session, human or AI, starting with no memory of this one. Read this first, then:
-  1. [tasks/todo.md](../tasks/todo.md): the work to do. **Follow the build order at its top** (T1–T9 are ticked).
+  1. [tasks/todo.md](../tasks/todo.md): the work to do. **Follow the build order at its top** (T1–T10 are ticked).
   2. [tasks/plan.md](../tasks/plan.md): why it's built that way.
   3. [docs/SPEC-draft.md](SPEC-draft.md): the business rules.
   4. [docs/DESIGN-SYSTEM.md](DESIGN-SYSTEM.md): the look.
@@ -42,7 +42,8 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | T6 | `37d171c` | Permissions (`/settings/permissions`): 22 keys, roles Manager/Storekeeper/Accountant/Salesman/Agent + his own, per-person switches; `has_permission()` in SQL and `can()` in code |
 | T7 | `2136c4c` | Change log + Deleted items (`/settings/records`): append-only `audit_log`, soft delete with `deleted_at`/`deleted_by`, Restore |
 | T8 | `115d3f8` | Categories, sub-categories, brands (`/inventory/categories`): type-or-pick box, big photo tiles, category photos (free online or upload), number cards as filters |
-| **T9** | **`7f77006`** | **Products and sizes** (`/inventory/products`), details below |
+| T9 | `7f77006` | Products and sizes (`/inventory/products`), details below |
+| **T10** | **not committed** | **Products page as the Inventory mockup**: photo grid, category list, filters in the address, List view; details below |
 
 **T9 in detail (what T10 builds on):**
 - **Tables:** `products` (code **P0001…**, name, category, optional sub-category and brand, description, `commission_pct` = default agent commission % of MRP, `photo_path`, `photo_credit`) and `product_variants` = sizes (code **P0001-1…**, `size` text or null for "one size", `unit`, `pack_size`, `mrp_paisa`, `price_paisa`, `qty_prices` jsonb, maker's `barcode`, `sort`). **Money is whole paisa** (Rs 150 = 15000).
@@ -56,7 +57,16 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   - **Dropdowns:** every dropdown is the themed `Select` (no grey browser dropdowns left) and every dropdown list opens in the browser's **top layer**, below its box or **flipped above** near the screen bottom, so nothing covers it.
 - **Tests at T9:** lint, build, **128 unit tests** and **20 end-to-end tests** (laptop + phone) pass.
 
-**Live data in the database** (made by the developer while trying things; leave alone unless asked): categories **Noodles**, **Harpic**, **bed**; brand **Noodles**; no live products. Test rows are named "E2E …" and sit in Deleted items.
+**T10 in detail (built 2026-12-08, not committed):**
+- **Layout** copies `project/Inventory.dc.html`: 4 number cards (**Total Products** with "N sizes in all", **Total Stock Value** "Comes with Stock", **No Price Yet** = a filter, **Low Stock Alerts** "Comes with Stock"); the **Inventory Management** card (search, **All Brands** dropdown, **Photos / List** switch, orange **Add Product**; **category list** on the left with photo and count, busiest first; **product photo cards** on the right: photo, name, code · sizes, price or "No price yet" badge, edit pencil or ›); beside it **Stock Alerts** and **Top Selling Products**; below **Inventory Stock Overview**, **Recent Stock Movements** (table headings kept) and the green **Grow Your Business with PasalPal** banner (Learn More → `/guide`). Stock/sales cards show an info badge ("Comes with Stock" / "Comes with Sales") and one sentence, never numbers.
+- **Changed from the mockup on purpose:** the header dropdown filters by **brand** (the category list already filters by category); the card's cart button is an **edit pencil** (no counter yet); cards show **code · sizes** where the mockup shows stock; the 4 number cards are Products/No-price instead of Sales/Customers/Profit (those belong to the Dashboard); the page title stays "Products".
+- **Filters live in the address** (`src/lib/product-filters.ts`, tested): `?category=&sub=&brand=&price=none&view=list`. Odd values are ignored. Choosing another category drops the sub-category. When a category is chosen, its sub-categories that have products show as **chips**. The typed search stays in the page (instant) and searches name, code or brand in both views.
+- **Phone/tablet:** the category list becomes a sideways-scrolling row; cards 2 per row on a phone, 3–5 by width (container queries); the round orange ＋ stays.
+- **Photos:** lazy `<img>`, product photos are 2–29 KB WebP. On Chrome's "3G" preset one photo took ~1 s. A separate small thumbnail would need a server image library (e.g. `sharp`) or Supabase image transforms (paid plan); not added.
+- **`NumberCard`** moved to `src/components/number-card.tsx` (Categories page uses it too). **`ProductTable`** takes an outside `query`, and exports `Photo`, `Status`, `priceText`, `searchProducts`.
+- **Tests at T10:** lint, build, **139 unit tests** and **21 end-to-end tests** pass (new `e2e/product-list.spec.ts`; with `SHOTS_DIR=<folder>` it also saves laptop/tablet/phone screenshots).
+
+**Live data in the database** (made by the developer while trying things; leave alone unless asked): categories **Noodles**, **Harpic**, **bed**, **toilet cleaner**; brand **Noodles**; products **adfg** (P0016) and **toilet cleaner** (P0023). Test rows are named "E2E …" and sit in Deleted items.
 
 **Vercel:** https://showroomsystem.vercel.app/ works (checked 2026-12-08). Still open: which Vercel account is the final home, and whether **pasalpal.com** is bought (T22).
 
@@ -124,7 +134,9 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | **`src/components/photo-picker.tsx`** | Photo card (online search, upload, remove) used by categories and products; `shrinkPhoto()` |
 | `src/components/switch-list.tsx` | On/off switch rows |
 | `src/app/(app)/inventory/categories/*` | Categories page, one category (`[id]/`), `brands/`, `actions.ts` (`pickOrAdd*`), `catalog-ui.tsx` (`ConfirmDialog`, `Note`, tiles, lists) |
-| **`src/app/(app)/inventory/products/*`** | `page.tsx` (list), `new/`, `[id]/` (+ `delete-product.tsx`), `actions.ts` (`saveProduct`, `deleteProduct`), `product-form.tsx`, **`product-table.tsx`** (Product List, also used on the Categories page), `product-ui.tsx` |
+| **`src/app/(app)/inventory/products/*`** | `page.tsx` (the Inventory-mockup page: number cards, category list, stock/sales cards, banner), **`product-browser.tsx`** (the Inventory Management card: search, brand filter, view switch, photo cards), `new/`, `[id]/` (+ `delete-product.tsx`), `actions.ts` (`saveProduct`, `deleteProduct`), `product-form.tsx`, **`product-table.tsx`** (Product List = the List view, also used on the Categories page), `product-ui.tsx` |
+| **`src/lib/product-filters.ts`** | Products page filters in the address: `readFilters`, `filterProducts`, `filtersHref`, `isFiltered` (tested) |
+| `src/components/number-card.tsx` | The mockups' coloured number cards; with `href` a card is a filter |
 | `src/app/(app)/inventory/photo-actions.ts` | `searchOnlinePhotos`, `chooseOnlinePhoto`, `uploadPhoto`, `removePhoto` (owner `"categories"` or `"products"`), `fillMissingPhotos` |
 | `src/app/(app)/settings/staff/*`, `permissions/*`, `records/*` | T5–T7 pages. `staff-ui.tsx` has the shared button classes (`heroButton`, `primaryButton`, `secondaryButton`, `dangerButton`). `records/actions.ts` has `RESTORABLE`. |
 | `src/lib/auth.ts`, `auth-rules.ts` | `getCurrentUser()`, `requireSuperAdmin()`, login paths |
@@ -138,7 +150,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `src/lib/format.ts`, `nepali-date.ts` | Rs lakh/crore; BS/AD, fiscal year |
 | `src/lib/i18n*.ts`, `src/messages/en.json`, `ne.json` | Labels in both languages (`fill()` for `{blanks}`); a test checks both files have the same keys |
 | `src/lib/supabase/*`, `src/proxy.ts` | Supabase clients (`createClient`, `createAdminClient(actorId)`), session refresh |
-| `e2e/*.spec.ts` | Playwright: login, staff, permissions, records, catalog, products. `logInAsStaff()` (one-time link) is in `catalog.spec.ts` and `products.spec.ts`. |
+| `e2e/*.spec.ts` | Playwright: login, staff, permissions, records, catalog, products, product-list. `logInAsStaff()` (one-time link) is in `catalog.spec.ts` and `products.spec.ts`. **`e2e/test-rows.ts`** has the shared `clearTestRows(db)`. |
 
 **Outside the repo:**
 - **Approved mockups:** [PasalPal screen mockups](https://claude.ai/artifact/Koubg8e8NmMQWxavVC8teR). Files `project/Inventory.dc.html` (**T10's layout**), `ProductCategories.dc.html`, `Main.dc.html` (Dashboard), `SalesDashboard.dc.html`, `DashboardBranches.dc.html`, `BrandBoard.dc.html`. Read them with the artifact tools (`list_files`, `read_file`).
@@ -147,6 +159,11 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 - **AI memory notes:** `~/.claude/projects/-home-praashon-Projects-showroom-system/memory/`.
 
 ## 4. What changed
+
+**T10 session (2026-12-08):**
+1. Read this handoff, then built T10 as above (no database change, no migration).
+2. Found and fixed a test cleanup bug (see section 5): a sub-category "1L" left inside "E2E Product Cleaning" stopped every test category from being cleared.
+3. Not committed: waiting for the developer's click-through.
 
 **T9 session (2026-12-08), in order:**
 1. Built T9: products, sizes, units, MRP/selling price, quantity prices, auto codes, Product List, add/edit/delete, change log names, delete rules. Migration `…_products.sql` pushed with the developer's OK.
@@ -197,6 +214,8 @@ These are also the **rules** for new work.
 | T9: a name clash (`pending`) broke the build | Two variables with one name in the form; renamed. Lint doesn't catch it; **`pnpm build` does**. |
 | Openverse is slow (8–16 s) and ~4 in 10 searches answer 504 | Built around it: parallel sources, 20 s limits, one retry, a day's cache, photos copied to our buckets. If it gets worse, a free **Pexels** key would be faster; `photo-search.ts` is the one place to change. |
 | Automatic category photos were wrong for some names | Tags are loose (robot vacuum for "Toilet Cleaner"). Only StockSnap photos whose title has every word are picked automatically. |
+| T10: test categories piled up ("category_in_use") | Each spec cleared categories with one update; one category still holding a sub-category not named "E2E …" ("1L", picked as a size) made the whole update fail. **Rule:** use `clearTestRows(db)` from `e2e/test-rows.ts`; it also clears what sits inside "E2E …" categories, and deletes categories one at a time. |
+| T10: Playwright "strict mode" on tables and links | The page now has two tables (List view + the movements card's headings), and the edit pencil's name "Open X" contains X. **Rule:** pick the table by a column header, and use `exact: true` for product-name links. |
 | Only one `next dev` per folder | Next 16.5 refuses a second one; `preview_start` fails if the developer's server runs on port 3000. **Rule:** test against it with `E2E_BASE_URL=http://localhost:3000`. |
 | Empty `E2E_ADMIN_*=` lines appeared in `.env.local` once | Something outside the session appended them. If tests say the variables are missing, check for duplicates. |
 | Vercel site "didn't open" after adding env vars (fixed) | Most likely deployed before the vars existed (`NEXT_PUBLIC_` values are built in; redeploy). `E2E_*` vars don't belong on Vercel. |
@@ -206,17 +225,10 @@ These are also the **rules** for new work.
 
 Do these in order.
 
-1. **Start T10: product list screens** (todo.md "T10"; photo upload is already done).
-   - **Layout:** read `project/Inventory.dc.html` in the [mockups](https://claude.ai/artifact/Koubg8e8NmMQWxavVC8teR) and copy it exactly (only PasalPal colours, Poppins, logo). It shows a category list with counts, **product photo cards with stock and price**, stock alerts, top sellers and a stock movements table. Parts that need stock (T13) or sales (T23) must say "Comes with Stock" / "Coming soon", never made-up numbers.
-   - **Products page** `/inventory/products`: the mockup's **photo grid** of product cards (photo, name, code, price or price range, sizes, status badge), with a grid/list switch if the mockup shows one. Keep the existing table (`product-table.tsx`, also used on the Categories page).
-   - **Search** by name, code or brand already works in the browser (`ProductTable`). Add a **category filter** (and sub-category/brand if it fits), as `searchParams` so links can be shared. Remember the Suspense rule.
-   - **Status badges** with an icon and a word (DESIGN-SYSTEM.md 5.3): "Priced" / "No price yet" now; stock badges (in stock / low / out) come with T13.
-   - **"A photo shows within a second on a slow connection":** photos are already ≤800px WebP; use small `loading="lazy"` images in the grid and check on a throttled connection.
-   - Hide or disable actions by permission (`can("products.edit")`), and check phone, tablet and laptop by screenshots.
-   - Then: lint, `pnpm test`, `pnpm build`, e2e, screenshots, update this handoff and todo.md, and **ask the developer to click through before committing**.
+1. **The developer clicks through T10** on `/inventory/products` (laptop and phone): category list, sub-category chips, All Brands, No Price Yet card, Photos/List, search. Screenshots were shown in chat. **On their OK, commit** (and push as `himavolt3569-design` only when asked). Things they may want changed: the brand dropdown in place of the mockup's "All Categories" one, the 4 number cards' contents, or a real small thumbnail for photos.
 2. **Prem Sir's real login:** the developer runs `pnpm admin:create --email <his email> --name "Prem Sir"`.
 3. **Send Prem Sir the client questions** if not sent yet.
-4. After T10: T11 (cost price and profit, Super Admin only; cost goes in its own table with strict RLS and `audit_row('super_admin', …)`), T12 (batches, expiry), T13 (stock ledger).
+4. **T11: cost price and profit** (Super Admin only): cost goes in its own `product_costs` table with strict RLS and `audit_row('super_admin', …)`; a cost field on the product form only he sees; tested profit maths ("profit on cost"). Then T12 (batches, expiry), T13 (stock ledger: fills the Products page's stock cards, Stock: column and stock badges; refuse removing a size that has stock).
 5. **Next.js 16.5.1 is out.** Upgrade only if the developer asks.
 
 **Every new table follows the T9 pattern** (see `20261208063746_products.sql`): `deleted_at`/`deleted_by` + `stamp_deleted()`, `touch_updated_at()`, `audit_row('all', 'id')` (`'super_admin'` for cost), RLS with `has_permission('…')`, column grants, a line in the `deleted_items` view, the table in `RESTORABLE` (`records/actions.ts`), its name in `records.tables` in both message files, `deleted_at is null` everywhere live rows are listed, `can('…')` in pages, hidden menu items, and secret-key writes through `createAdminClient(me.id)` so the log names the person.

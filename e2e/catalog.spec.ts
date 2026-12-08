@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { clearTestRows } from "./test-rows";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 // T8 checks: the type-or-pick box adds a new name and picks an existing one
@@ -42,15 +43,6 @@ async function logInAsStaff(browser: Browser): Promise<Page> {
   return page;
 }
 
-/** Soft-deletes leftovers of an earlier run, so each run starts with new names. */
-async function clearTestRows() {
-  const now = new Date().toISOString();
-  // Products first: categories and brands that have live products can't be deleted (T9).
-  await db.from("products").update({ deleted_at: now }).ilike("name", "E2E %").is("deleted_at", null);
-  await db.from("sub_categories").update({ deleted_at: now }).ilike("name", "E2E %").is("deleted_at", null);
-  await db.from("categories").update({ deleted_at: now }).ilike("name", "E2E %").is("deleted_at", null);
-  await db.from("brands").update({ deleted_at: now }).ilike("name", "E2E %").is("deleted_at", null);
-}
 
 async function staffId(): Promise<string> {
   const { data } = await db.from("profiles").select("id").eq("email", staffEmail).single<{ id: string }>();
@@ -63,9 +55,9 @@ async function setStaffSwitch(key: string, allowed: boolean | null) {
   if (!data?.length && allowed !== null) await db.from("person_permissions").insert({ profile_id: id, permission_key: key, allowed });
 }
 
-test.beforeAll(clearTestRows);
+test.beforeAll(() => clearTestRows(db));
 test.afterAll(async () => {
-  await clearTestRows();
+  await clearTestRows(db);
   await setStaffSwitch("products.view", null);
   await setStaffSwitch("products.edit", null);
 });

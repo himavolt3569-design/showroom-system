@@ -172,9 +172,10 @@ Open client questions for this are in [docs/client-questions-2026-12-08.md](../d
 **What:**
 - ~~Photo upload to Supabase Storage, resized and limited to images.~~ Done early in T9 (developer's request): online search + upload.
 - The Inventory screen's product grid and the Product List table, with search, category filter and status badges.
+- Built (2026-12-08): `/inventory/products` laid out like the Inventory mockup; category list, sub-category chips, brand filter, "No Price Yet" card and Photos/List switch, all in the address; stock and sales parts say when they come.
 
-- [ ] A photo shows within a second on a slow connection (thumbnail size).
-- [ ] Search finds a product by name, code or brand.
+- [x] A photo shows within a second on a slow connection (thumbnail size). Measured ~1 s on Chrome's "3G" preset; product photos are 2–29 KB WebP, lazy-loaded. A separate small thumbnail would need a server image library; not added.
+- [x] Search finds a product by name, code or brand. (`e2e/product-list.spec.ts`)
 
 **Depends on:** T9. **Files:** `src/app/(app)/inventory/*` (2–3 files), `src/lib/storage.ts`. **Size:** M
 
