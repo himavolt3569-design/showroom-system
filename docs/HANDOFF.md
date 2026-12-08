@@ -1,6 +1,6 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-08, after **T10** (the Products page as the Inventory mockup: photo grid, filters, list view) was **built and tested but not yet committed**: it waits for the developer's click-through and OK. T9 is committed and pushed as **`7f77006`**.
+- **Written:** 2026-12-08, after **T10** (the Products page as the Inventory mockup: photo grid, filters, list view) was approved and committed as **`e310e3b`** on `main`. **Not pushed yet** (GitHub `main` is at T9's handoff `8d16a10`).
 - **For:** the next session, human or AI, starting with no memory of this one. Read this first, then:
   1. [tasks/todo.md](../tasks/todo.md): the work to do. **Follow the build order at its top** (T1–T10 are ticked).
   2. [tasks/plan.md](../tasks/plan.md): why it's built that way.
@@ -43,7 +43,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | T7 | `2136c4c` | Change log + Deleted items (`/settings/records`): append-only `audit_log`, soft delete with `deleted_at`/`deleted_by`, Restore |
 | T8 | `115d3f8` | Categories, sub-categories, brands (`/inventory/categories`): type-or-pick box, big photo tiles, category photos (free online or upload), number cards as filters |
 | T9 | `7f77006` | Products and sizes (`/inventory/products`), details below |
-| **T10** | **not committed** | **Products page as the Inventory mockup**: photo grid, category list, filters in the address, List view; details below |
+| **T10** | **`e310e3b`** | **Products page as the Inventory mockup**: photo grid, category list, filters in the address, List view; details below |
 
 **T9 in detail (what T10 builds on):**
 - **Tables:** `products` (code **P0001…**, name, category, optional sub-category and brand, description, `commission_pct` = default agent commission % of MRP, `photo_path`, `photo_credit`) and `product_variants` = sizes (code **P0001-1…**, `size` text or null for "one size", `unit`, `pack_size`, `mrp_paisa`, `price_paisa`, `qty_prices` jsonb, maker's `barcode`, `sort`). **Money is whole paisa** (Rs 150 = 15000).
@@ -57,7 +57,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   - **Dropdowns:** every dropdown is the themed `Select` (no grey browser dropdowns left) and every dropdown list opens in the browser's **top layer**, below its box or **flipped above** near the screen bottom, so nothing covers it.
 - **Tests at T9:** lint, build, **128 unit tests** and **20 end-to-end tests** (laptop + phone) pass.
 
-**T10 in detail (built 2026-12-08, not committed):**
+**T10 in detail (what T11–T13 build on):**
 - **Layout** copies `project/Inventory.dc.html`: 4 number cards (**Total Products** with "N sizes in all", **Total Stock Value** "Comes with Stock", **No Price Yet** = a filter, **Low Stock Alerts** "Comes with Stock"); the **Inventory Management** card (search, **All Brands** dropdown, **Photos / List** switch, orange **Add Product**; **category list** on the left with photo and count, busiest first; **product photo cards** on the right: photo, name, code · sizes, price or "No price yet" badge, edit pencil or ›); beside it **Stock Alerts** and **Top Selling Products**; below **Inventory Stock Overview**, **Recent Stock Movements** (table headings kept) and the green **Grow Your Business with PasalPal** banner (Learn More → `/guide`). Stock/sales cards show an info badge ("Comes with Stock" / "Comes with Sales") and one sentence, never numbers.
 - **Changed from the mockup on purpose:** the header dropdown filters by **brand** (the category list already filters by category); the card's cart button is an **edit pencil** (no counter yet); cards show **code · sizes** where the mockup shows stock; the 4 number cards are Products/No-price instead of Sales/Customers/Profit (those belong to the Dashboard); the page title stays "Products".
 - **Filters live in the address** (`src/lib/product-filters.ts`, tested): `?category=&sub=&brand=&price=none&view=list`. Odd values are ignored. Choosing another category drops the sub-category. When a category is chosen, its sub-categories that have products show as **chips**. The typed search stays in the page (instant) and searches name, code or brand in both views.
@@ -163,7 +163,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 **T10 session (2026-12-08):**
 1. Read this handoff, then built T10 as above (no database change, no migration).
 2. Found and fixed a test cleanup bug (see section 5): a sub-category "1L" left inside "E2E Product Cleaning" stopped every test category from being cleared.
-3. Not committed: waiting for the developer's click-through.
+3. **Developer:** "Looks good, commit" → `e310e3b` (not pushed).
 
 **T9 session (2026-12-08), in order:**
 1. Built T9: products, sizes, units, MRP/selling price, quantity prices, auto codes, Product List, add/edit/delete, change log names, delete rules. Migration `…_products.sql` pushed with the developer's OK.
@@ -225,7 +225,7 @@ These are also the **rules** for new work.
 
 Do these in order.
 
-1. **The developer clicks through T10** on `/inventory/products` (laptop and phone): category list, sub-category chips, All Brands, No Price Yet card, Photos/List, search. Screenshots were shown in chat. **On their OK, commit** (and push as `himavolt3569-design` only when asked). Things they may want changed: the brand dropdown in place of the mockup's "All Categories" one, the 4 number cards' contents, or a real small thumbnail for photos.
+1. **Push T10** when the developer asks (as `himavolt3569-design`, see below). Things they may still want changed: the brand dropdown in place of the mockup's "All Categories" one, the 4 number cards' contents, or a real small thumbnail for photos.
 2. **Prem Sir's real login:** the developer runs `pnpm admin:create --email <his email> --name "Prem Sir"`.
 3. **Send Prem Sir the client questions** if not sent yet.
 4. **T11: cost price and profit** (Super Admin only): cost goes in its own `product_costs` table with strict RLS and `audit_row('super_admin', …)`; a cost field on the product form only he sees; tested profit maths ("profit on cost"). Then T12 (batches, expiry), T13 (stock ledger: fills the Products page's stock cards, Stock: column and stock badges; refuse removing a size that has stock).
