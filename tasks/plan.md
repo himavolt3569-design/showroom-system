@@ -19,6 +19,8 @@ Phase 1 gives Prem Sir the office and warehouse part of PasalPal:
 
 Agents, shops and the counter (POS) come in Phases 2 and 3. Phase 1 is kept lean so Phase 2 can start soon.
 
+**Changed 2026-12-08 (client's request, developer's OK):** Prem Sir wants sales, purchase entry, categories, the counter and barcodes first, plus a sales dashboard per staff member, and quantity prices (Harpic: 1, 2 or 3 pieces at different prices). He has his own showroom and no external shops yet, so Phase 1 now also gets **an internet-only counter for the own showroom (T23)** and **"My sales" dashboards (T24)**, and purchase bills (T15) move up. Write-offs, scan-to-count, the price list and the main dashboard follow after. Offline counter and external shops' counters stay in Phase 3. The order is at the top of [todo.md](todo.md).
+
 ## How we work
 
 - **One task at a time, each a thin working slice.** After each task, the developer clicks through it in the browser and we commit. Nothing moves on until the last slice works.
@@ -83,6 +85,12 @@ Full details (what's done when, how to check, files) are in [todo.md](todo.md).
 - [ ] T18. Scan-to-count stock
 
 **Checkpoint E:** print a label, scan it, count a shelf, and post the difference.
+
+### E2. Showroom counter (moved up, 2026-12-08)
+- [ ] T23. Showroom counter (POS), internet needed: scan or pick, quantity prices, payment, receipt, records the salesperson
+- [ ] T24. Staff sales dashboard: today / week / BS month, per person, Super Admin sees all
+
+**Checkpoint E2:** a salesperson sells at the counter and sees it on their own dashboard.
 
 ### F. Reports and finish
 - [ ] T19. Price list table with PDF and Excel download

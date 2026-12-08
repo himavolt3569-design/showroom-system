@@ -196,6 +196,7 @@ Kept lean so Phase 2 starts as soon as possible (W9).
 - **Language and formats:** Nepali/English, BS/AD, lakh/crore, Nepali fiscal year.
 - **Super Admin dashboard:** stock value, low stock, expiring soon.
 - **Look:** the new design (eSewa-like, mobile-first).
+- **Added 2026-12-08 (his request):** an **own-showroom counter (POS) that needs internet**: scan or pick, cash/eSewa/Khalti/bank, receipt, and each sale records who sold it. **Each staff member's sales dashboard** (today, week, month). **Price by quantity** per size (Harpic: 1 piece, 2 or 3 at set prices). Questions in [client-questions-2026-12-08.md](client-questions-2026-12-08.md).
 
 ### Phase 2: Agents and shops
 
@@ -208,7 +209,7 @@ Kept lean so Phase 2 starts as soon as possible (W9).
 
 ### Phase 3: Shop counter (Bhat-Bhateni-style)
 
-- Fast POS for own showrooms and external shops: phone camera, USB scanner and a pick list; **works offline**.
+- Fast POS for own showrooms and external shops: phone camera, USB scanner and a pick list; **works offline**. (The own showroom's internet-only counter comes earlier, in Phase 1; this phase adds offline and external shops.)
 - Shops can add their own other-company products.
 - Receipts on 58/80mm and A4; VAT bill option per shop.
 - Customer udharo (credit); shop profit/loss.

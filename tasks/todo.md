@@ -10,6 +10,12 @@ The plan and the reasons behind it are in [plan.md](plan.md). Work top to bottom
 - `pnpm build`
 - `pnpm dev`, then open http://localhost:3000
 
+**Build order (changed 2026-12-08, client's request, developer's OK):** Prem Sir wants sales, item and purchase entry, categories, the counter (POS) and barcodes next, and a sales dashboard for each staff member. He has his own showroom and no external shops yet, so an internet-only showroom counter moves up from Phase 3. Task numbers stay the same; work in this order:
+
+> T7 → T8 → T9 → T10 → T11 → T12 → T13 → **T15** → T16 → T17 → **T23 (counter)** → **T24 (staff sales dashboard)** → T14 → T18 → T19 → T20 → T21 → T22
+
+Open client questions for this are in [docs/client-questions-2026-12-08.md](../docs/client-questions-2026-12-08.md) (needed from T9 on; use the "if unsure" answers until he replies).
+
 ---
 
 ## A. Foundation
@@ -147,6 +153,8 @@ The plan and the reasons behind it are in [plan.md](plan.md). Work top to bottom
 
 - [ ] Harpic 500ml / 600ml / 1L can each have their own price under one product.
 - [ ] Units cover piece, carton and dozen, plus litre/ml/kg, with a pack size.
+- [ ] **Price by quantity** (client, 2026-12-08): each size can have optional set prices, e.g. 1 piece Rs 150, 2 for Rs 280, 3 for Rs 400. `bestPrice(qty, sets)` picks the cheapest mix for the customer (5 → 3 + 2 = Rs 680), in whole paisa, never above MRP × qty (tested). Waiting on client question 11: set prices (default) or a per-piece price that drops after N.
+- [ ] A size can store the barcode already printed on it (e.g. Harpic's own), as well as our own code (client question 10).
 
 **Depends on:** T8. **Files:** `supabase/migrations/*_products.sql`, `src/app/(app)/inventory/products/new/*`, `src/lib/validation/product.ts`. **Size:** M
 
@@ -236,7 +244,39 @@ The plan and the reasons behind it are in [plan.md](plan.md). Work top to bottom
 **Depends on:** T17, T14. **Size:** M
 
 ### Checkpoint E
-- [ ] Print → scan → count → post works end to end. Review, then commit.
+- [ ] Print → scan → count → post works end to end. Review, then commit. (T18 now comes after T24; until then this checkpoint is print → scan.)
+
+---
+
+## E2. Showroom counter (moved up from Phase 3, 2026-12-08)
+
+### T23. Showroom counter (POS), internet needed
+**What:**
+- A showroom location with its own stock, filled by a warehouse → showroom transfer slip (client question 3; default: separate stock).
+- A fast counter screen: scan (camera or USB) or pick an item, change quantity, quantity prices from T9 applied automatically, payment by cash / eSewa / Khalti / bank / mixed.
+- Saving the sale writes the bill, lowers the showroom's stock (ledger rows) and records **who sold it**.
+- Receipt on 80mm, with 58mm and A4 as options (client question 4).
+- Cancelling a sale needs a reason and the permission (spec Q40). Staff can't change a price by hand without permission (client question 13).
+
+- [ ] Selling 5 Harpic with set prices 1/2/3 charges Rs 680, and stock drops by 5.
+- [ ] A sale can't be edited; a cancel is a new record that puts the stock back.
+- [ ] Works on a phone and a laptop; a scan adds the item in under a second.
+
+**Depends on:** T13, T17, T9. **Size:** L (split into counter screen + receipt if it grows). Offline mode stays in Phase 3.
+
+### T24. Staff sales dashboard ("My sales")
+**What:**
+- Each person sees their own sales: today, this week (Sunday–Saturday), this month (BS month), this fiscal year. Rs total, number of bills, items sold, top 5 items, cash vs eSewa/Khalti/bank (client question 6).
+- Super Admin sees every salesperson side by side and can open one.
+- Behind a permission (`sales.view_own`; seeing others' sales is a separate permission).
+
+- [ ] The totals match the bills for each period, checked by a test with sales on period edges (BS month start, Saturday night Nepal time).
+- [ ] Staff can't see another person's sales unless switched on.
+
+**Depends on:** T23. **Size:** M
+
+### Checkpoint E2
+- [ ] A salesperson logs in, sells at the counter, prints a receipt, and sees the sale on their own dashboard. Prem Sir sees it under that person. Review, then commit.
 
 ---
 
@@ -248,7 +288,7 @@ The plan and the reasons behind it are in [plan.md](plan.md). Work top to bottom
 **Depends on:** T10. **Size:** M
 
 ### T20. Super Admin dashboard: stock value, low stock, expiring soon, profit
-- [ ] Matches the Dashboard mockup layout. Phase 2 boxes (sales, branches, customers) say "Coming in Phase 2".
+- [ ] Matches the Dashboard mockup layout. Sales boxes show real showroom sales (from T23); branch and customer boxes say "Coming in Phase 2".
 - [ ] Profit shows Rs and % on cost, per product and overall, to Super Admin only.
 
 **Depends on:** T11, T13. **Size:** M
