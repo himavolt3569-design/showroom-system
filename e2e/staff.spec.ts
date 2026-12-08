@@ -42,6 +42,7 @@ async function freshTempPassword(page: Page): Promise<string> {
     await page.getByLabel("Full name").fill(staffName);
     await page.getByLabel("Email").fill(staffEmail);
     await page.getByLabel(/^Phone/).fill("9841234567");
+    await page.getByLabel("Role").selectOption({ label: "Storekeeper" });
     await page.getByRole("button", { name: "Add staff member" }).click();
     await expect(page.getByRole("heading", { name: `${staffName} can log in now` })).toBeVisible();
   } else {
@@ -154,7 +155,7 @@ test("edit details with a photo, and unlock a locked staff login", async ({ page
     context.fillRect(0, 0, 600, 400);
     return canvas.toDataURL("image/png").split(",")[1];
   });
-  await page.getByLabel("Add photo").setInputFiles({ name: "face.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  await page.getByLabel(/^(Add|Change) photo$/).setInputFiles({ name: "face.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
   await expect(page.getByText("Change photo")).toBeVisible();
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();

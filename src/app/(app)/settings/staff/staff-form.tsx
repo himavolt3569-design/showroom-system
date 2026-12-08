@@ -8,9 +8,17 @@ import { HandoverCard } from "./handover-card";
 import type { FormProblem, StaffFormState } from "./actions";
 import { primaryButton, secondaryButton } from "./staff-ui";
 
-type Values = { fullName: string; email: string; phone: string | null };
+type Values = { fullName: string; email: string; phone: string | null; roleId: string | null };
 type Action = (previous: StaffFormState, formData: FormData) => Promise<StaffFormState>;
-type Props = { mode: "new" | "edit"; action: Action; values?: Values; photoUrl?: string | null; text: Messages["staff"] };
+type Props = {
+  mode: "new" | "edit";
+  action: Action;
+  values?: Values;
+  photoUrl?: string | null;
+  /** The roles to pick from; leave out for a Super Admin, who has no role. */
+  roles?: { id: string; name: string }[];
+  text: Messages["staff"];
+};
 
 const input =
   "h-12 w-full rounded-control border border-input-border bg-surface px-4 text-body text-charcoal aria-invalid:border-danger md:h-11";
@@ -22,7 +30,7 @@ export function StaffForm(props: Props) {
   return <StaffFormRound key={round} {...props} onAnother={() => setRound((r) => r + 1)} />;
 }
 
-function StaffFormRound({ mode, action, values, photoUrl, text, onAnother }: Props & { onAnother: () => void }) {
+function StaffFormRound({ mode, action, values, photoUrl, roles, text, onAnother }: Props & { onAnother: () => void }) {
   const [state, formAction, pending] = useActionState(action, { status: "idle" } as StaffFormState);
   const id = useId();
 
@@ -78,6 +86,25 @@ function StaffFormRound({ mode, action, values, photoUrl, text, onAnother }: Pro
               className={input}
             />
           </div>
+
+          {roles && (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor={field("role")} className="text-label">{text.role}</label>
+              <select
+                id={field("role")}
+                name="roleId"
+                required
+                defaultValue={shown?.roleId ?? ""}
+                aria-invalid={has("badRole") || undefined}
+                className={`${input} appearance-auto`}
+              >
+                <option value="" disabled>{text.pickRole}</option>
+                {roles.map((role) => (
+                  <option key={role.id} value={role.id}>{role.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor={field("phone")} className="text-label">

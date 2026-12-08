@@ -1,14 +1,14 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-07, after T5 (office staff). T1–T4 are committed and pushed. **T5 is built and tested but not committed yet**: it waits for the developer's click-through.
+- **Written:** 2026-12-08, at the end of the T5 + T6 session (office staff, permissions). T1–T5 are committed and pushed (T5 = `342471f`). **T6 is built, tested and its migration is live, but the code is not committed yet**: it waits for the developer's click-through and OK.
 - **For:** the next session, human or AI. Read this first, then:
-  1. [tasks/todo.md](../tasks/todo.md), the work to do (T1–T4 are ticked)
+  1. [tasks/todo.md](../tasks/todo.md), the work to do (T1–T6 are ticked)
   2. [tasks/plan.md](../tasks/plan.md), why it's done that way
   3. [SPEC-draft.md](SPEC-draft.md), the rules
   4. [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), the look
   5. [AGENTS.md](../AGENTS.md): read `node_modules/next/dist/docs/` before writing Next.js code
 - **Working folder:** `/home/praashon/Projects/showroom-system`
-- **Earlier handoffs** are in git: discovery at `61f256e`, design and planning at `6b7cd54`, T1–T3 at `1406786`.
+- **Earlier handoffs** are in git: discovery at `61f256e`, design and planning at `6b7cd54`, T1–T3 at `1406786`, T4 at `93abd0a`.
 
 ---
 
@@ -29,7 +29,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 ## 2. Where things stand
 
-**Done** (all committed and pushed to `main`):
+**Done** (T1–T5 committed and pushed to `main`; T6 built but not committed):
 
 - [x] **T1** (`4c5f81a`): the app.
   - Next.js 16.5 at the repo root, with TypeScript, Tailwind 4, ESLint, Vitest and pnpm.
@@ -59,13 +59,20 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   - **Tests:** 48 unit tests (5 new in `src/lib/auth-rules.test.ts`) and `pnpm test:e2e` (Playwright 1.65.2, laptop + phone): redirect, log in → home → log out, and the lockout. All pass on the dev server and on a production build (`E2E_BASE_URL=http://localhost:3200 pnpm test:e2e` after `pnpm build && pnpm start -p 3200`).
   - **Test-only login:** `e2e-admin@pasalpal.test` ("E2E Test Admin", Super Admin), approved by the developer. Its password is only in `.env.local` (`E2E_ADMIN_EMAIL`, `E2E_ADMIN_PASSWORD`). **Delete it before go-live (T22).**
 
-- [x] **T5** (built, **not committed**): office staff.
+- [x] **T5** (`342471f`, pushed): office staff. The developer approved it ("pretty okay") and asked for the Add Staff form to be centered (done).
   - **Database:** migration `20261207132734_profiles.sql` (pushed with the developer's OK). Table `profiles` (name, email, phone, photo, role, on/off, must-change-password); roles live here now, not in `app_metadata`. `is_super_admin()`, `is_active_user()`, `end_user_sessions(user)` (server only), `login_is_super_admin()` reads profiles. RLS: Super Admin sees/edits all, others only see themselves; only some columns can be edited from the app; a Super Admin can't be switched off; nothing can be deleted. Private bucket `staff-photos` (500 KB, images).
   - **Staff page** `/settings/staff` (Super Admin only; others see "Only Super Admin can open this page"): table on laptop, list cards and an orange ＋ on phone, like the mockup's Product List. **Add** (`/new`) and **edit** (`/[id]`) with photo (made a 320px WebP in the browser). Login card: **Switch off / on** (confirm dialog), **Unlock**, **Reset password**.
   - **Temporary password + QR** (developer's choice): the app makes `word-word-1234`, shows it once with a QR code. The QR is a one-time Supabase login link (no email sent) to `/auth/confirm`, works once within 1 hour, and opens **`/account/password`**, where staff must choose their own password. Every app page sends them there until they do.
   - **Switch off:** profile `is_active=false`, Supabase Auth ban, all sessions deleted. `getCurrentUser()` reads the profile on every request, so an open session ends at the next click (via `/auth/switched-off`, which logs out and shows "This login is switched off"). Login shows the same message.
   - **Tests:** 61 unit tests; `e2e/staff.spec.ts` (3 tests, laptop). All e2e pass. Test-only staff login **`e2e-staff@pasalpal.test`** ("E2E Test Staff") now exists; remove at T22 with the test admin.
   - `scripts/create-super-admin.mts` now also makes the profile (role `super_admin`).
+
+- [x] **T6** (built, **not committed**): permissions. The developer asked for "permission based" staff with roles like salesman, agent, manager.
+  - **Database:** migration `20261207135401_permissions.sql` (pushed with OK). `permissions` (22 keys; `cost.view`, `profit.view` are Super Admin-only), `feature_switches` (for everyone), `roles` (Manager, Storekeeper, Accountant, Salesman, Agent, plus his own), `role_permissions`, `person_permissions` (null = follow role), `profiles.role_id`. `has_permission(key)`, `my_permissions()`, server-only `has_permission_for(user, key)`. Nothing deleted: switches are rows that get updated. Staff with `staff.view` can read the staff list (RLS).
+  - **Order:** login off → no; Super Admin → yes; cost/profit → no; off for everyone → no; person's own switch; role's switch. Same rule in `src/lib/permission-rules.ts` (`resolvePermission`), tested for every combination.
+  - **Pages:** `/settings/permissions`: "For everyone" and each role on the left, switches on the right, add/rename role. Staff add/edit has a **Role** picker (required); the edit page has the person's own switches ("From role: X" / "Changed for this person" + "Use role"). Staff list shows the role name; staff with "See the staff list" get it read-only.
+  - **Tests:** 71 unit tests; `e2e/permissions.spec.ts` (DB rule + page). All e2e pass (laptop: login 3, staff 3, permissions 2; phone: login 2).
+  - **Checked by screenshots** (laptop and phone): Permissions page, staff edit page with switches, centered Add Staff form with the Role picker.
 
 **Vercel (in progress, by the developer):**
 - The developer deployed to Vercel and added the env vars there. First the site "didn't open"; the 3 Supabase names were correct.
@@ -75,8 +82,8 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 **Not done:**
 - [ ] **Prem Sir's real login:** the developer runs `pnpm admin:create --email <his email> --name "Prem Sir"` and picks the password. An AI must not handle his password.
-- [ ] **Developer click-through of T5**, then commit (and push).
-- [ ] T6 onwards (permissions, records).
+- [ ] **Developer click-through of T6**, then commit (and push).
+- [ ] T7 (audit log and Deleted items), then Checkpoint B.
 
 **Answered by the developer (2026-12-07):**
 - **Menu layout:** keep it as it is. Later (the last phase), Super Admin should be able to change the menu himself. Recorded in SPEC section 7, Phase 3.
@@ -94,10 +101,10 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 **Environment:**
 - **Tools:** Node 26.14, pnpm 12.25.1. Not installed: Vercel CLI (so an AI can't read the Vercel project or its logs without `/mcp` sign-in to the Vercel server, or `npm i -g vercel`). `vips` and `ffmpeg` are there (set `VIPS_WARNING=0` to quiet vips).
-- **Packages:** Next 16.5.0, React 19.3.1, Tailwind 4.3.5, @supabase/ssr 0.12.7, @supabase/supabase-js 2.120.0, Supabase CLI 3.5.0, Vitest 5.1.2, lucide-react 1.88.0, nepali-date-converter 3.4.2, @playwright/test 1.65.2 (its Chromium 1255 was already on this computer).
+- **Packages:** qrcode 1.5.4 (T5, for the login QR), Next 16.5.0, React 19.3.1, Tailwind 4.3.5, @supabase/ssr 0.12.7, @supabase/supabase-js 2.120.0, Supabase CLI 3.5.0, Vitest 5.1.2, lucide-react 1.88.0, nepali-date-converter 3.4.2, @playwright/test 1.65.2 (its Chromium 1255 was already on this computer).
 - **`.env.local`** holds 5 variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, and the test login's `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PASSWORD`. It has **Windows line endings**. Next.js copes; for shell scripts, strip them first: `eval "$(tr -d '\r' < .env.local)"`.
 - **Dev server:** `pnpm dev`, or the `pasalpal-dev` entry in `.claude/launch.json` for the app's browser pane.
-- **Commands:** `pnpm lint`, `pnpm test`, `pnpm build`, `pnpm test:e2e` (Playwright; uses the test login in `.env.local`; Supabase allows about 30 logins per 5 minutes, and one run uses 7), `pnpm admin:create`, `pnpm login:unlock`.
+- **Commands:** `pnpm lint`, `pnpm test`, `pnpm build`, `pnpm test:e2e` (Playwright; uses the test logins; Supabase allows about 30 logins per 5 minutes, and one full run uses about 12), `pnpm admin:create`, `pnpm login:unlock`. One file on the laptop only: `pnpm exec playwright test e2e/staff.spec.ts --project=laptop`.
 - **Database changes:**
   1. `pnpm supabase migration new <name>`, then write the SQL.
   2. `pnpm supabase db push --remote --dry-run`, to see what will run.
@@ -111,7 +118,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | File | What it is |
 |---|---|
 | [docs/HANDOFF.md](HANDOFF.md) | This file |
-| [tasks/todo.md](../tasks/todo.md) | Phase 1 tasks T1–T22 with checks. Later tasks' page paths now match the menu (e.g. `settings/staff`, `inventory/stock`). |
+| [tasks/todo.md](../tasks/todo.md) | Phase 1 tasks T1–T22 with checks. T5 and T6 are ticked, with the developer's decisions. |
 | [tasks/plan.md](../tasks/plan.md) | Phase 1 architecture decisions and risks |
 | [docs/SPEC-draft.md](SPEC-draft.md) | The spec, v1.1 |
 | [docs/DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) | Tokens, type and components. Section 6 now records that Poppins has no equal-width digits. |
@@ -139,8 +146,8 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `src/components/shell/popover.ts` | `openUnderButton`: opens the language, bell and account menus under their own button |
 | `src/components/shell/app-shell.tsx` | Puts the shell together. Passes the logged-in person down as a promise (never awaited here; see section 5). |
 | `src/app/login/page.tsx`, `login-form.tsx`, `actions.ts` | The login screen, its form, and the login Server Action with the lockout |
-| `src/lib/auth.ts` | `getCurrentUser()`: the server-side login check (redirects to `/login`) |
-| `src/lib/auth-rules.ts` (+ test) | `isPublicPath`, `safeNext`, `userFromClaims` (the role comes only from `app_metadata`) |
+| `src/lib/auth.ts` | `getCurrentUser()` (login + profile check, once per request; sends switched-off people out and first-login people to choose a password), `getUserForPasswordChange()`, `requireSuperAdmin()` |
+| `src/lib/auth-rules.ts` (+ test) | Paths (`/login`, `/account/password`, `/auth/*`), `safeNext`, `userFromProfile` (role and on/off come from `profiles`) |
 | `src/lib/auth-actions.ts` | `logout()` (this device only) |
 | `scripts/create-super-admin.mts`, `scripts/unlock-login.mts` | Make a Super Admin login; unlock a login |
 | `e2e/login.spec.ts`, `playwright.config.ts` | The Playwright tests (`pnpm test:e2e`) |
@@ -151,15 +158,19 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `src/lib/staff.ts` | Reading staff (with lock state and photo links), the QR handover, photo upload |
 | `src/lib/temp-password.ts` (+ test), `src/lib/validation/staff.ts` (+ test) | Temporary passwords; staff form checks |
 | `e2e/staff.spec.ts` | T5 Playwright tests |
+| `src/lib/permission-rules.ts` (+ test), `src/lib/permissions.ts` | T6: the permission list and the 3-layer rule; `can(key)`, loading roles and switches |
+| `src/app/(app)/settings/permissions/*` | T6 Permissions page, its actions and role forms |
+| `src/components/switch-list.tsx`, `permission-groups.ts` | On/off switch rows (optimistic), grouped permission rows |
+| `e2e/permissions.spec.ts` | T6 Playwright tests |
 | `src/components/coming-soon.tsx` | Page header, loading skeleton, "Coming soon" card |
 | `src/lib/format.ts` (+ test) | Rs with lakh/crore |
 | `src/lib/nepali-date.ts` (+ test) | BS ↔ AD, Nepal date, fiscal year |
 | `src/lib/i18n.ts` (+ test), `i18n-server.ts`, `i18n-actions.ts` | Languages, reading the choice, saving it |
-| `src/messages/en.json`, `ne.json` | The labels (shell only; full translation in T21) |
+| `src/messages/en.json`, `ne.json` | The labels: shell, login, password, staff, permissions (full translation in T21). `fill()` in `i18n.ts` fills `{name}` blanks. |
 | `src/lib/supabase/{client,server,admin,proxy,env}.ts` | Supabase connections and the session refresh |
 | `src/proxy.ts` | Next.js 16's middleware: refreshes the login session |
 | `src/types/sbmdkl-nepali-date-converter.d.ts` | Types for the test-only second date converter |
-| `supabase/config.jsonc`, `supabase/migrations/` | CLI config (sign-up off locally too) and migrations |
+| `supabase/config.jsonc`, `supabase/migrations/` | CLI config (sign-up off locally too) and migrations: health check, auth lockout (T4), profiles (T5), permissions (T6). All 4 are pushed. |
 | `.env.example` | The variable names, no values |
 
 **Outside the repo:**
@@ -170,18 +181,21 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 ## 4. What changed
 
-**This session (T4):**
-- **Read the handoff, asked the developer 4 questions, then built T4.** Answers: create a test login (yes), Super Admin's lock clears after 15 minutes, keep the menu (Super Admin edits it in the last phase), help phone 9849905408.
-- **Database:** migration `20261207122300_auth_lockout.sql` pushed to `pasalpal` after a dry run and the developer's OK.
-- **Supabase Auth:** created the test-only Super Admin `e2e-admin@pasalpal.test` with `scripts/create-super-admin.mts`.
-- **Code:** login page and action, proxy redirects, `getCurrentUser()`, logout, the real person in the shell, menus placed under their buttons, the help phone, two scripts, Playwright tests. See the T4 entry in section 2.
-- **Docs:** SPEC section 7 (Phase 3: menu editing by Super Admin), `tasks/todo.md` (T4 ticked; T5 gets the Unlock button and roles in `profiles`; T22 deletes the test login), this file.
-- **Commits:** `a3d925c` (T4), pushed. This handoff is the commit after it.
-- **Design decisions in T4:**
-  - The login page uses the **icon + text wordmark** from the approved brand board, not a crop of the full-logo PNG (the old plan), because the green "pasal" disappears on green.
-  - The role comes **only from `app_metadata.role`** (only the secret key can set it). `user_metadata` is never trusted for roles.
-  - Only `invalid_credentials` counts as a wrong try; network and rate-limit errors don't.
-  - Logout signs out **this device only**. "Sign out everywhere" belongs to T5's switch-off.
+**This session (T5 and T6), 2026-12-07 to 08:**
+- **Read the handoff, then built T5 (office staff).** Asked the developer 2 things: OK to push the profiles migration (yes), and how first passwords work. Answer: an easy temporary password shown once, staff choose their own at first login, **and staff can log in by scanning a QR code** right away.
+- **Database:** `20261207132734_profiles.sql` and `20261207135401_permissions.sql`, each pushed after a dry run and the developer's OK.
+- **T5 code:** staff list / add / edit pages, temporary password + QR handover, switch off/on, unlock, reset password, choose-your-password page, `/auth/confirm` (QR) and `/auth/switched-off`, profile check in `getCurrentUser()`, login shows "switched off", Super Admin script makes a profile. Added `qrcode`.
+- **Developer's click-through of T5:** "pretty okay", but (1) the Add Staff form sat on the left: now centered (`mx-auto`), and (2) staff must be **permission based**, with roles like salesman, agent, manager. That is T6, started straight away.
+- **T6 decisions (developer):** starting roles Manager, Storekeeper, Accountant, **Salesman**, Agent; Super Admin adds and renames roles himself.
+- **T6 code:** permission rule (TS + SQL), Permissions page, role picker on staff forms, a person's own switches, read-only staff list for `staff.view`.
+- **Commits:** `342471f` (T5 + centering), pushed as `himavolt3569-design`. **T6 not committed.**
+- **Design decisions:**
+  - The QR holds a **one-time login link** (Supabase `generateLink` magic link, no email sent), never the password. If the link can't be made, the password still works and the QR is left out.
+  - **Every request reads the profile**, so switching off works at the next click even though login tokens last an hour. Plus a Supabase ban and deleted sessions as extra locks.
+  - **Changes run as the logged-in Super Admin** (his own Supabase client, RLS-checked) wherever possible, so T7's log can name him. Only login work (create user, email, password, ban) uses the secret key.
+  - **Order of the 3 layers:** off for everyone beats everything; a person's own switch beats their role. (The old todo text said "role beats person"; that contradicted "Manager A ≠ Manager B" and was fixed.)
+  - Matching a person's switch to their role stores nothing of their own, so later role changes still reach them.
+  - **Nothing is deleted** in the permission tables: switches are rows that get updated; profiles can't be deleted (`on delete restrict`).
 
 **Earlier sessions (T1–T3):**
 - **BS dates:** our own small converter. It reads the month table from `nepali-date-converter` (MIT, kept up to date) and never uses local time. A test compares **every day from BS 2000 to 2090** with a second library.
@@ -218,6 +232,9 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | **T4: Playwright `getByRole("alert")` found two elements** | Next.js has its own hidden `role="alert"` route announcer. Look inside `main`. |
 | **T4: Node warned the scripts' module type was unknown** | Scripts are `.mts`, so Node runs them as ES modules with no warning. |
 | **T4: the menus opened in the wrong place** (developer's click-through) | They were `position: fixed` at one spot (top-16 right-4), which happened to sit under the account button. Popovers live in the browser's top layer, so they can't be placed relative to a parent with CSS. **Rule:** give every popover menu `onToggle={openUnderButton}`. |
+| **T6: "Could not embed because more than one relationship was found for 'profiles' and 'roles'"** | `roles.created_by` also points at `profiles`. Name the link: `roles!profiles_role_id_fkey(name)`. |
+| **T6: upsert would fail on column grants** | PostgREST's upsert updates every column it sends, including key columns without UPDATE rights. Every role gets a row per permission when made, so role switches are plain updates; person switches update, then insert if there was no row. |
+| **T6: a staff e2e test failed on its second run** | It looked for "Add photo", but the test staff already had a photo ("Change photo"). Tests that reuse the fixed test logins must work on any run. |
 | **T5: reading `.env.local` values was blocked by auto mode** | Correct: an AI shouldn't hold the test password. Drive logged-in checks through Playwright (the tests read the env themselves), e.g. a throwaway spec that saves screenshots. |
 | **T5: a page file can't export extra components** | Next.js type-checks page exports. Shared bits (e.g. `BackLink`) live in `staff-ui.tsx`. |
 | **T5: new `PageProps<"/settings/staff/[id]">` types errored in `tsc`** | Route types are generated by `next dev`/`next build`; run the build, not bare `tsc`. |
@@ -227,13 +244,14 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 Do these in order.
 
-1. **The developer clicks through T5** on `pnpm dev`: Settings → Staff → Add Staff, scan the QR with a phone (needs the Vercel site or the phone on the same Wi-Fi using the computer's address, since `localhost` doesn't work on a phone), switch off, unlock, reset. Then commit T5 and push.
-2. **Confirm the Vercel site opens** (section 2, "Vercel"). Ask for the `….vercel.app` address. The QR login only works from a phone on a real address like that.
+1. **The developer clicks through T6** on `pnpm dev`: Settings → Permissions (for everyone, a role, add a role), Settings → Staff → Add Staff (role picker), a staff member's own switches. Then, **with the developer's OK**, commit T6 (`feat: permissions with roles, global and per-person switches (T6)`) and push. Run `pnpm lint && pnpm test && pnpm build` first.
+2. **Confirm the Vercel site opens** (section 2, "Vercel"). Ask for the `….vercel.app` address. The staff QR login only works from a phone on a real address like that.
 3. **The developer creates Prem Sir's real login:** `pnpm admin:create --email <his email> --name "Prem Sir"`. An AI must not handle his password.
-4. **Then T6 (permissions) and T7 (audit log), and stop at Checkpoint B.**
-   - T6's `has_permission()` should build on `is_super_admin()` / `is_active_user()` from T5.
-   - T7: profile edits go through the logged-in Super Admin's own Supabase client (not the secret key) where possible, so `auth.uid()` names who did it. The server-only changes (create, email, password flag) need `created_by` / an explicit actor.
-5. **Still open:** the Nepali labels check (now including the Staff and password pages), the logo files, and C1b.
+4. **T7 (audit log + Deleted items), then stop at Checkpoint B.**
+   - Changes go through the logged-in Super Admin's own Supabase client where possible, so `auth.uid()` names who did it (switch tables also have `updated_by`). Server-only changes (create staff, email, password flag) use the secret key: give the trigger an explicit actor for those.
+   - From T8 on, every new table's RLS uses `has_permission('...')`, and pages use `can('...')` and hide menu items the person can't use.
+5. **Next.js 16.5.1 is out** (the dev overlay says 16.5.0 is stale). Upgrade only if the developer asks.
+6. **Still open:** the Nepali labels check (now including Staff, password and Permissions), the logo files, and C1b.
 
 ### How to work with this developer
 

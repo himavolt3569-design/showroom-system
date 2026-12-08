@@ -15,29 +15,48 @@ const STAFF_PATH = "/settings/staff";
 /** Long enough to mean "until switched back on" (Supabase Auth ban). */
 const BAN_FOREVER = "876000h";
 
-export type FormProblem = "badName" | "badEmail" | "badPhone" | "badPhoto" | "emailTaken" | "failed";
+export type FormProblem = "badName" | "badEmail" | "badPhone" | "badPhoto" | "badRole" | "emailTaken" | "failed";
 
 export type StaffFormState =
   | { status: "idle" }
-  | { status: "invalid"; problems: FormProblem[]; values: StaffInput }
+  | { status: "invalid"; problems: FormProblem[]; values: StaffInput & { roleId: string | null } }
   | { status: "saved"; at: number }
   | { status: "created"; handover: Handover };
 
-/** The form's fields, checked. Returns the problems instead when something is wrong. */
-function readForm(formData: FormData): { input: StaffInput; photo: File | null } | { problems: FormProblem[]; values: StaffInput } {
+type Values = StaffInput & { roleId: string | null };
+
+/**
+ * The form's fields, checked. Returns the problems instead when something is
+ * wrong. A role is needed unless `needsRole` is false (a Super Admin's profile).
+ */
+async function readForm(
+  formData: FormData,
+  needsRole: boolean,
+): Promise<{ input: StaffInput; roleId: string | null; photo: File | null } | { problems: FormProblem[]; values: Values }> {
   const check = checkStaff({ fullName: formData.get("fullName"), email: formData.get("email"), phone: formData.get("phone") });
   const file = formData.get("photo");
   const photo = file instanceof File && file.size > 0 ? file : null;
+  const roleText = String(formData.get("roleId") ?? "");
+  const roleId = needsRole && isUuid(roleText) && (await roleExists(roleText)) ? roleText : null;
+
   const problems: FormProblem[] = check.ok ? [] : [...check.problems];
+  if (needsRole && !roleId) problems.push("badRole");
   if (photo && !isAcceptablePhoto(photo)) problems.push("badPhoto");
-  return problems.length ? { problems, values: check.value } : { input: check.value, photo };
+  return problems.length ? { problems, values: { ...check.value, roleId: roleText || null } } : { input: check.value, roleId, photo };
+}
+
+async function roleExists(id: string): Promise<boolean> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("roles").select("id").eq("id", id).maybeSingle();
+  return Boolean(data);
 }
 
 export async function createStaff(_previous: StaffFormState, formData: FormData): Promise<StaffFormState> {
   const me = await requireSuperAdmin();
-  const form = readForm(formData);
+  const form = await readForm(formData, true);
   if ("problems" in form) return { status: "invalid", problems: form.problems, values: form.values };
-  const { input, photo } = form;
+  const { input, roleId, photo } = form;
+  const values = { ...input, roleId };
 
   const admin = createAdminClient();
   const password = makeTempPassword();
@@ -48,9 +67,9 @@ export async function createStaff(_previous: StaffFormState, formData: FormData)
     user_metadata: { full_name: input.fullName },
   });
   if (error) {
-    if (error.code === "email_exists") return { status: "invalid", problems: ["emailTaken"], values: input };
+    if (error.code === "email_exists") return { status: "invalid", problems: ["emailTaken"], values };
     console.error("createStaff: login", error.code, error.message);
-    return { status: "invalid", problems: ["failed"], values: input };
+    return { status: "invalid", problems: ["failed"], values };
   }
 
   const id = data.user.id;
@@ -60,6 +79,7 @@ export async function createStaff(_previous: StaffFormState, formData: FormData)
     email: input.email,
     phone: input.phone,
     role: "staff",
+    role_id: roleId,
     must_change_password: true,
     created_by: me.id,
   });
@@ -68,7 +88,7 @@ export async function createStaff(_previous: StaffFormState, formData: FormData)
     console.error("createStaff: profile", profileError.code, profileError.message);
     await admin.auth.admin.deleteUser(id);
     const taken = profileError.code === "23505";
-    return { status: "invalid", problems: [taken ? "emailTaken" : "failed"], values: input };
+    return { status: "invalid", problems: [taken ? "emailTaken" : "failed"], values };
   }
 
   if (photo) {
@@ -87,36 +107,41 @@ export async function createStaff(_previous: StaffFormState, formData: FormData)
 
 export async function updateStaff(id: string, _previous: StaffFormState, formData: FormData): Promise<StaffFormState> {
   await requireSuperAdmin();
-  const form = readForm(formData);
-  if ("problems" in form) return { status: "invalid", problems: form.problems, values: form.values };
-  const { input, photo } = form;
-
   const current = await getStaff(id);
-  if (!current) return { status: "invalid", problems: ["failed"], values: input };
+  const isStaff = current?.role !== "super_admin";
+  const form = await readForm(formData, isStaff);
+  if ("problems" in form) return { status: "invalid", problems: form.problems, values: form.values };
+  const { input, roleId, photo } = form;
+  const values = { ...input, roleId };
+  if (!current) return { status: "invalid", problems: ["failed"], values };
 
   const admin = createAdminClient();
   if (input.email !== current.email) {
     const { error } = await admin.auth.admin.updateUserById(id, { email: input.email, email_confirm: true });
     if (error) {
-      if (error.code === "email_exists") return { status: "invalid", problems: ["emailTaken"], values: input };
+      if (error.code === "email_exists") return { status: "invalid", problems: ["emailTaken"], values };
       console.error("updateStaff: email", error.code, error.message);
-      return { status: "invalid", problems: ["failed"], values: input };
+      return { status: "invalid", problems: ["failed"], values };
     }
     // Only the server may change the email column (it must match the login).
     const { error: emailError } = await admin.from("profiles").update({ email: input.email }).eq("id", id);
     if (emailError) {
       console.error("updateStaff: profile email", emailError.message);
-      return { status: "invalid", problems: ["failed"], values: input };
+      return { status: "invalid", problems: ["failed"], values };
     }
   }
 
-  const changes: { full_name: string; phone: string | null; photo_path?: string } = { full_name: input.fullName, phone: input.phone };
+  const changes: { full_name: string; phone: string | null; photo_path?: string; role_id?: string | null } = {
+    full_name: input.fullName,
+    phone: input.phone,
+  };
+  if (isStaff) changes.role_id = roleId;
   if (photo) {
     try {
       changes.photo_path = await uploadStaffPhoto(id, photo);
     } catch (problem) {
       console.error("updateStaff: photo", problem instanceof Error ? problem.message : problem);
-      return { status: "invalid", problems: ["badPhoto"], values: input };
+      return { status: "invalid", problems: ["badPhoto"], values };
     }
   }
 
@@ -125,7 +150,7 @@ export async function updateStaff(id: string, _previous: StaffFormState, formDat
   const { error } = await supabase.from("profiles").update(changes).eq("id", id);
   if (error) {
     console.error("updateStaff: profile", error.code, error.message);
-    return { status: "invalid", problems: ["failed"], values: input };
+    return { status: "invalid", problems: ["failed"], values };
   }
 
   revalidatePath(STAFF_PATH);

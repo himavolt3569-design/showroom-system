@@ -93,17 +93,20 @@ The plan and the reasons behind it are in [plan.md](plan.md). Work top to bottom
 
 ### T6. Permissions: global switches, role templates, per-person switches
 **What:**
-- **Tables:** `feature_switches`, `role_templates` and `person_permissions`.
-- **One SQL function:** `has_permission(user, key)` resolves the three layers in order. A global switch beats a role template, which beats a per-person switch, and Super Admin always has every permission.
-- **Use it everywhere:** RLS and the server code call it.
-- **A Permissions screen with toggles**, plus one Settings page for the main rules.
+- **Tables:** `permissions` (the list), `feature_switches`, `roles` + `role_permissions`, `person_permissions`, and `profiles.role_id`.
+- **One SQL function:** `has_permission(key)` (and `has_permission_for(user, key)`, server only) resolves the layers in this order: login off → no; Super Admin → yes; cost/profit → no; **switched off for everyone → no; the person's own switch; otherwise the role's switch.** (So a global switch beats everything, and a person's switch beats their role: Manager A ≠ Manager B.)
+- **Use it everywhere:** RLS and the server code call it (`src/lib/permissions.ts`: `can(key)`).
+- **A Permissions screen with toggles.**
 
-- [ ] Global off → nobody except Super Admin has the permission.
-- [ ] Manager A on and Manager B off for the same permission works.
-- [ ] Staff can never get "see cost / profit", even if they're switched on by mistake.
+- [x] Global off → nobody except Super Admin has the permission.
+- [x] Manager A on and Manager B off for the same permission works.
+- [x] Staff can never get "see cost / profit", even if they're switched on by mistake.
+- [x] Adding a staff member needs a role (developer, 2026-12-07: "salesman, agent, manager…").
 
-**Verify:** unit tests of `has_permission` for every combination.
-**Depends on:** T5. **Files:** `supabase/migrations/*_permissions.sql`, `src/lib/permissions.ts`, `src/app/(app)/settings/permissions/*`, `src/app/(app)/settings/page.tsx`. **Size:** M
+**Verify:** `src/lib/permission-rules.test.ts` tests every combination; `e2e/permissions.spec.ts` checks the same rule in the database and the Permissions page and a person's switches.
+**Depends on:** T5. **Files:** `supabase/migrations/20261207135401_permissions.sql`, `src/lib/permission-rules.ts` (+ test), `src/lib/permissions.ts`, `src/components/{switch-list.tsx,permission-groups.ts}`, `src/app/(app)/settings/permissions/*`, staff pages. **Size:** M
+**Decisions (developer, 2026-12-07):** starting roles Manager, Storekeeper, Accountant, Salesman, Agent; Super Admin adds and renames roles himself.
+**Moved on:** the "one Settings page for the main rules" (`/settings`) fills up as its rules arrive (supplier switch in T15, printers in T16). Hiding menu items a person has no permission for comes with the first real pages that use a permission (T8 onwards).
 
 ### T7. Audit log and Deleted items tab
 **What:**

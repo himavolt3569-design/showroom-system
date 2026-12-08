@@ -12,6 +12,8 @@ export type StaffMember = {
   email: string;
   phone: string | null;
   role: "super_admin" | "staff";
+  roleId: string | null;
+  roleName: string | null;
   isActive: boolean;
   mustChangePassword: boolean;
   switchedOffAt: string | null;
@@ -29,9 +31,12 @@ type Row = {
   must_change_password: boolean;
   switched_off_at: string | null;
   photo_path: string | null;
+  role_id: string | null;
+  role_ref: { name: string } | null;
 };
 
-const COLUMNS = "id, full_name, email, phone, role, is_active, must_change_password, switched_off_at, photo_path";
+const COLUMNS =
+  "id, full_name, email, phone, role, is_active, must_change_password, switched_off_at, photo_path, role_id, role_ref:roles!profiles_role_id_fkey(name)";
 export const PHOTO_BUCKET = "staff-photos";
 
 /**
@@ -88,6 +93,8 @@ async function withLocksAndPhotos(rows: Row[]): Promise<StaffMember[]> {
     email: r.email,
     phone: r.phone,
     role: r.role === "super_admin" ? "super_admin" : "staff",
+    roleId: r.role_id,
+    roleName: r.role_ref?.name ?? null,
     isActive: r.is_active,
     mustChangePassword: r.must_change_password,
     switchedOffAt: r.switched_off_at,

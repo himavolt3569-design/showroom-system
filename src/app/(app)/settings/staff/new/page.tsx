@@ -3,6 +3,7 @@ import { PageSkeleton } from "@/components/coming-soon";
 import { getCurrentUser } from "@/lib/auth";
 import { messagesFor } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
+import { loadPermissionSetup } from "@/lib/permissions";
 import { createStaff } from "../actions";
 import { StaffForm } from "../staff-form";
 import { BackLink, NoAccess } from "../staff-ui";
@@ -18,6 +19,7 @@ export default function NewStaffPage() {
 async function NewStaffContent() {
   const [me, lang] = await Promise.all([getCurrentUser(), getLang()]);
   const { staff: text } = messagesFor(lang);
+  const roles = me.role === "super_admin" ? (await loadPermissionSetup()).roles : [];
 
   return (
     <div className="mx-auto w-full max-w-3xl">
@@ -26,7 +28,7 @@ async function NewStaffContent() {
         <h1 className="text-title">{text.newTitle}</h1>
         <p className="text-body-sm text-text-muted">{text.newSubtitle}</p>
       </div>
-      {me.role === "super_admin" ? <StaffForm mode="new" action={createStaff} text={text} /> : <NoAccess text={text} />}
+      {me.role === "super_admin" ? <StaffForm mode="new" action={createStaff} roles={roles} text={text} /> : <NoAccess text={text} />}
     </div>
   );
 }

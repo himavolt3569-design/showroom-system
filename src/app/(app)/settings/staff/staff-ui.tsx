@@ -56,7 +56,7 @@ export function RoleLabel({ member, text }: { member: StaffMember; text: Text })
       {text.superAdmin}
     </span>
   ) : (
-    <span>{text.staff}</span>
+    <span className={member.roleName ? "" : "text-text-muted"}>{member.roleName ?? text.noRole}</span>
   );
 }
 

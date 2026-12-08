@@ -3,14 +3,16 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
 import { getCurrentUser } from "@/lib/auth";
-import { fill, messagesFor } from "@/lib/i18n";
+import { fill, messagesFor, type Messages } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
-import { listStaff } from "@/lib/staff";
+import { can } from "@/lib/permissions";
+import { listStaff, type StaffMember } from "@/lib/staff";
 import { NoAccess, RoleLabel, StaffPhoto, StatusBadge, heroButton } from "./staff-ui";
 
 // Staff (T5): Super Admin's list of office logins. Laid out like the mockup's
 // Product List: title and an orange Add button, then a table card. On a phone
-// the table becomes list cards (DESIGN-SYSTEM.md section 8).
+// the table becomes list cards (DESIGN-SYSTEM.md section 8). Staff with "See the
+// staff list" (T6) get the same list without the add and edit buttons.
 
 export default function StaffPage() {
   return (
@@ -23,6 +25,8 @@ export default function StaffPage() {
 async function StaffContent() {
   const [me, lang] = await Promise.all([getCurrentUser(), getLang()]);
   const { nav, staff: text } = messagesFor(lang);
+  const canManage = me.role === "super_admin";
+  const canSee = canManage || (await can("staff.view"));
 
   const header = (
     <div className="mt-2 mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -30,7 +34,7 @@ async function StaffContent() {
         <h1 className="text-title">{nav.staff}</h1>
         <p className="text-body-sm text-text-muted">{text.subtitle}</p>
       </div>
-      {me.role === "super_admin" && (
+      {canManage && (
         <Link href="/settings/staff/new" className={`${heroButton} max-md:hidden`}>
           <Plus size={20} strokeWidth={2} aria-hidden="true" />
           {text.add}
@@ -39,7 +43,7 @@ async function StaffContent() {
     </div>
   );
 
-  if (me.role !== "super_admin") {
+  if (!canSee) {
     return (
       <>
         {header}
@@ -73,7 +77,7 @@ async function StaffContent() {
                 <th className="px-2.5 py-2">{text.colPhone}</th>
                 <th className="px-2.5 py-2">{text.colRole}</th>
                 <th className="px-2.5 py-2">{text.colStatus}</th>
-                <th className="px-2.5 py-2">{text.colAction}</th>
+                {canManage && <th className="px-2.5 py-2">{text.colAction}</th>}
               </tr>
             </thead>
             <tbody className="text-body-sm">
@@ -85,7 +89,7 @@ async function StaffContent() {
                   <td className="px-2.5 py-1.5 whitespace-nowrap">{person.phone ?? "—"}</td>
                   <td className="px-2.5 py-1.5 whitespace-nowrap"><RoleLabel member={person} text={text} /></td>
                   <td className="px-2.5 py-1.5"><StatusBadge member={person} text={text} /></td>
-                  <td className="px-2.5 py-1.5">
+                  {canManage && <td className="px-2.5 py-1.5">
                     <Link
                       href={`/settings/staff/${person.id}`}
                       aria-label={fill(text.edit, { name: person.fullName })}
@@ -94,7 +98,7 @@ async function StaffContent() {
                     >
                       <Pencil size={19} strokeWidth={1.9} aria-hidden="true" />
                     </Link>
-                  </td>
+                  </td>}
                 </tr>
               ))}
             </tbody>
@@ -105,35 +109,49 @@ async function StaffContent() {
         <ul className="mt-2 flex flex-col md:hidden">
           {people.map((person) => (
             <li key={person.id} className="border-t border-divider first:border-t-0">
-              <Link
-                href={`/settings/staff/${person.id}`}
-                aria-label={fill(text.edit, { name: person.fullName })}
-                className="flex items-center gap-3 py-3"
-              >
-                <StaffPhoto member={person} size="sm" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-body font-medium">{person.fullName}</span>
-                  <span className="block truncate text-body-sm text-text-muted">{person.phone ?? person.email}</span>
-                  <span className="mt-1 flex flex-wrap items-center gap-2 text-caption">
-                    <StatusBadge member={person} text={text} />
-                    <RoleLabel member={person} text={text} />
-                  </span>
-                </span>
-                <ChevronRight size={20} strokeWidth={1.9} aria-hidden="true" className="shrink-0 text-text-muted" />
-              </Link>
+              {canManage ? (
+                <Link
+                  href={`/settings/staff/${person.id}`}
+                  aria-label={fill(text.edit, { name: person.fullName })}
+                  className="flex items-center gap-3 py-3"
+                >
+                  <PersonCard person={person} text={text} />
+                  <ChevronRight size={20} strokeWidth={1.9} aria-hidden="true" className="shrink-0 text-text-muted" />
+                </Link>
+              ) : (
+                <div className="flex items-center gap-3 py-3">
+                  <PersonCard person={person} text={text} />
+                </div>
+              )}
             </li>
           ))}
         </ul>
       </section>
 
       {/* Phone: the round orange + above the bottom tabs (DESIGN-SYSTEM.md section 8). */}
-      <Link
+      {canManage && <Link
         href="/settings/staff/new"
         aria-label={text.add}
         className="fixed right-4 bottom-20 z-20 flex size-14 items-center justify-center rounded-full bg-tangerine text-charcoal shadow-sheet md:hidden"
       >
         <Plus size={28} strokeWidth={2.2} aria-hidden="true" />
-      </Link>
+      </Link>}
+    </>
+  );
+}
+
+function PersonCard({ person, text }: { person: StaffMember; text: Messages["staff"] }) {
+  return (
+    <>
+      <StaffPhoto member={person} size="sm" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-body font-medium">{person.fullName}</span>
+        <span className="block truncate text-body-sm text-text-muted">{person.phone ?? person.email}</span>
+        <span className="mt-1 flex flex-wrap items-center gap-2 text-caption">
+          <StatusBadge member={person} text={text} />
+          <RoleLabel member={person} text={text} />
+        </span>
+      </span>
     </>
   );
 }
