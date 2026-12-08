@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { checkProduct, type ProductForm, type SizeForm } from "./product";
+
+const CAT = "11111111-1111-4111-8111-111111111111";
+const BRAND = "22222222-2222-4222-8222-222222222222";
+
+const size = (over: Partial<SizeForm> = {}): SizeForm => ({
+  size: "500ml", unit: "bottle", packSize: "1", mrp: "160", price: "150",
+  qtyPrices: [{ qty: "2", price: "280" }, { qty: "3", price: "400" }], barcode: "8901396393401", ...over,
+});
+const form = (over: Partial<ProductForm> = {}): ProductForm => ({
+  name: "  Harpic  Toilet Cleaner ", categoryId: CAT, subCategoryId: "", brandId: BRAND, description: "", commissionPct: "20",
+  sizes: [size(), size({ size: "1L", mrp: "300", price: "280", qtyPrices: [], barcode: "" })], ...over,
+});
+
+describe("checkProduct", () => {
+  it("turns a good form into what the database takes", () => {
+    const result = checkProduct(form(), { prices: true });
+    expect(result).toEqual({
+      ok: true,
+      payload: {
+        name: "Harpic Toilet Cleaner", category_id: CAT, sub_category_id: null, brand_id: BRAND, description: null, commission_pct: 20,
+        variants: [
+          { size: "500ml", unit: "bottle", pack_size: 1, mrp_paisa: 16000, price_paisa: 15000,
+            qty_prices: [{ qty: 2, price: 28000 }, { qty: 3, price: 40000 }], barcode: "8901396393401" },
+          { size: "1L", unit: "bottle", pack_size: 1, mrp_paisa: 30000, price_paisa: 28000, qty_prices: [], barcode: null },
+        ],
+      },
+    });
+  });
+
+  it("needs a name, a category and at least one size", () => {
+    expect(checkProduct(form({ name: " ", categoryId: "", sizes: [] }), { prices: true })).toMatchObject({
+      ok: false, problems: ["badName", "noCategory", "noSizes"],
+    });
+  });
+
+  it("refuses a selling price above MRP, or without an MRP", () => {
+    const result = checkProduct(form({ sizes: [size({ price: "170" }), size({ size: "1L", mrp: "", qtyPrices: [], barcode: "" })] }), { prices: true });
+    expect(result).toMatchObject({ ok: false, sizeProblems: [["priceAboveMrp"], ["priceNeedsMrp"]] });
+  });
+
+  it("checks set prices: 2 or more, not dearer than singles, not above MRP, no repeats", () => {
+    const sets = (qtyPrices: SizeForm["qtyPrices"]) => checkProduct(form({ sizes: [size({ qtyPrices })] }), { prices: true });
+    expect(sets([{ qty: "1", price: "100" }])).toMatchObject({ sizeProblems: [["badQtyPrice"]] });
+    expect(sets([{ qty: "2", price: "301" }])).toMatchObject({ sizeProblems: [["setDearer"]] });
+    expect(sets([{ qty: "2", price: "280" }, { qty: "2", price: "270" }])).toMatchObject({ sizeProblems: [["sameSetQty"]] });
+    // Empty rows are skipped.
+    expect(sets([{ qty: "", price: "" }]).ok).toBe(true);
+  });
+
+  it("refuses the same size or barcode twice", () => {
+    const result = checkProduct(form({ sizes: [size(), size({ size: " 500ML " })] }), { prices: true });
+    expect(result).toMatchObject({ ok: false, sizeProblems: [[], ["sameSize", "sameBarcode"]] });
+  });
+
+  it("gives a dozen 12 and needs a pack size for a carton", () => {
+    const ok = checkProduct(form({ sizes: [size({ unit: "dozen", packSize: "5", barcode: "" })] }), { prices: true });
+    expect(ok.ok && ok.payload.variants[0].pack_size).toBe(12);
+    const bad = checkProduct(form({ sizes: [size({ unit: "carton", packSize: "0" })] }), { prices: true });
+    expect(bad).toMatchObject({ sizeProblems: [["badPackSize"]] });
+  });
+
+  it("ignores prices for someone who can't change them", () => {
+    const result = checkProduct(form({ commissionPct: "500", sizes: [size({ mrp: "x", price: "999" })] }), { prices: false });
+    expect(result.ok && result.payload).toMatchObject({
+      commission_pct: null,
+      variants: [{ mrp_paisa: null, price_paisa: null, qty_prices: [] }],
+    });
+  });
+
+  it("refuses a commission over 100%", () => {
+    expect(checkProduct(form({ commissionPct: "120" }), { prices: true })).toMatchObject({ problems: ["badCommission"] });
+  });
+});

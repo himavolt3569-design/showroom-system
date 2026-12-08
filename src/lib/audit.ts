@@ -25,19 +25,21 @@ type LogDbRow = {
   new_values: Record<string, unknown> | null;
 };
 
-/** id → name, for people, roles and the catalog (deleted ones too). */
+/** id → name, for people, roles and the catalog: categories, brands, products, sizes (deleted ones too). */
 export type Names = { people: Map<string, string>; roles: Map<string, string>; catalog: Map<string, string> };
 
 export async function loadNames(): Promise<Names> {
   const admin = createAdminClient();
-  const [people, roles, categories, subs, brands] = await Promise.all([
+  const [people, roles, categories, subs, brands, products, sizes] = await Promise.all([
     admin.from("profiles").select("id, full_name"),
     admin.from("roles").select("id, name"),
     admin.from("categories").select("id, name"),
     admin.from("sub_categories").select("id, name, category_id"),
     admin.from("brands").select("id, name"),
+    admin.from("products").select("id, code, name"),
+    admin.from("product_variants").select("id, code, size, product_id"),
   ]);
-  for (const result of [people, roles, categories, subs, brands]) {
+  for (const result of [people, roles, categories, subs, brands, products, sizes]) {
     if (result.error) throw new Error(`Couldn't read names for the log: ${result.error.message}`);
   }
   const catalog = new Map<string, string>();
@@ -46,6 +48,14 @@ export async function loadNames(): Promise<Names> {
     catalog.set(s.id, `${catalog.get(s.category_id) ?? "—"} › ${s.name}`);
   }
   for (const b of brands.data as { id: string; name: string }[]) catalog.set(b.id, b.name);
+  const productNames = new Map<string, string>();
+  for (const p of products.data as { id: string; code: string; name: string }[]) {
+    productNames.set(p.id, p.name);
+    catalog.set(p.id, `${p.code} · ${p.name}`);
+  }
+  for (const v of sizes.data as { id: string; code: string; size: string | null; product_id: string }[]) {
+    catalog.set(v.id, `${productNames.get(v.product_id) ?? "—"} › ${v.size ?? v.code}`);
+  }
   return {
     people: new Map((people.data as { id: string; full_name: string }[]).map((p) => [p.id, p.full_name])),
     roles: new Map((roles.data as { id: string; name: string }[]).map((r) => [r.id, r.name])),

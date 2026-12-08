@@ -1,0 +1,154 @@
+import "server-only";
+import type { QtyPrice, Unit } from "./product-rules";
+import { photoUrl, type PhotoCredit } from "./photo-search";
+import { createClient } from "./supabase/server";
+
+// Reading products and their sizes (T9). Runs as the logged-in person, so RLS
+// decides: "See products" or "Add and edit products" (T6). Only live rows;
+// deleted ones are under Settings → Records → Deleted items.
+
+export type ProductSize = {
+  id: string;
+  code: string;
+  size: string | null;
+  unit: Unit;
+  packSize: number;
+  mrp: number | null;
+  price: number | null;
+  qtyPrices: QtyPrice[];
+  barcode: string | null;
+};
+
+export type Product = {
+  id: string;
+  code: string;
+  name: string;
+  categoryId: string;
+  categoryName: string;
+  subCategoryId: string | null;
+  subCategoryName: string | null;
+  brandId: string | null;
+  brandName: string | null;
+  description: string | null;
+  commissionPct: number | null;
+  /** Public link to its photo, or null. */
+  photoUrl: string | null;
+  /** Where an online photo came from; null for an upload or no photo. */
+  photoCredit: PhotoCredit | null;
+  sizes: ProductSize[];
+};
+
+type SizeRow = {
+  id: string; code: string; size: string | null; unit: Unit; pack_size: number; mrp_paisa: number | null;
+  price_paisa: number | null; qty_prices: QtyPrice[]; barcode: string | null; sort: number;
+};
+type ProductRow = {
+  id: string; code: string; name: string; category_id: string; sub_category_id: string | null; brand_id: string | null;
+  description: string | null; commission_pct: number | string | null; photo_path: string | null; photo_credit: PhotoCredit | null;
+  categories: { name: string } | null; sub_categories: { name: string } | null; brands: { name: string } | null;
+  product_variants: SizeRow[];
+};
+
+const COLUMNS = `id, code, name, category_id, sub_category_id, brand_id, description, commission_pct, photo_path, photo_credit,
+  categories(name), sub_categories(name), brands(name),
+  product_variants(id, code, size, unit, pack_size, mrp_paisa, price_paisa, qty_prices, barcode, sort)`;
+
+function toProduct(row: ProductRow): Product {
+  return {
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    categoryId: row.category_id,
+    categoryName: row.categories?.name ?? "—",
+    subCategoryId: row.sub_category_id,
+    subCategoryName: row.sub_categories?.name ?? null,
+    brandId: row.brand_id,
+    brandName: row.brands?.name ?? null,
+    description: row.description,
+    commissionPct: row.commission_pct === null ? null : Number(row.commission_pct),
+    photoUrl: photoUrl(row.photo_path, "products"),
+    photoCredit: row.photo_credit,
+    sizes: [...row.product_variants]
+      .sort((a, b) => a.sort - b.sort)
+      .map((v) => ({
+        id: v.id, code: v.code, size: v.size, unit: v.unit, packSize: v.pack_size,
+        mrp: v.mrp_paisa === null ? null : Number(v.mrp_paisa),
+        price: v.price_paisa === null ? null : Number(v.price_paisa),
+        qtyPrices: v.qty_prices, barcode: v.barcode,
+      })),
+  };
+}
+
+/** Every live product with its live sizes, A–Z. */
+export async function loadProducts(): Promise<Product[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("products")
+    .select(COLUMNS)
+    .is("deleted_at", null)
+    .is("product_variants.deleted_at", null)
+    .order("name");
+  if (error) throw new Error(`Couldn't read products: ${error.message}`);
+  return (data as unknown as ProductRow[]).map(toProduct);
+}
+
+export async function loadProduct(id: string): Promise<Product | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("products")
+    .select(COLUMNS)
+    .eq("id", id)
+    .is("deleted_at", null)
+    .is("product_variants.deleted_at", null)
+    .maybeSingle();
+  if (error) throw new Error(`Couldn't read the product: ${error.message}`);
+  return data ? toProduct(data as unknown as ProductRow) : null;
+}
+
+/** Live products per category, sub-category and brand (one map, ids don't clash). */
+export async function productCounts(): Promise<Map<string, number>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("products").select("category_id, sub_category_id, brand_id").is("deleted_at", null);
+  if (error) throw new Error(`Couldn't count products: ${error.message}`);
+  const counts = new Map<string, number>();
+  const add = (id: string | null) => {
+    if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+  };
+  for (const p of data as { category_id: string; sub_category_id: string | null; brand_id: string | null }[]) {
+    add(p.category_id);
+    add(p.sub_category_id);
+    add(p.brand_id);
+  }
+  return counts;
+}
+
+/** Lowest and highest selling price of a product's sizes, in paisa; null when none is priced. */
+export function priceRange(product: Pick<Product, "sizes">): { low: number; high: number } | null {
+  const prices = product.sizes.map((s) => s.price).filter((p): p is number => p !== null);
+  if (!prices.length) return null;
+  return { low: Math.min(...prices), high: Math.max(...prices) };
+}
+
+/** A row of the Product List: plain values only, so it can go to the browser. */
+export type ListedProduct = {
+  id: string;
+  code: string;
+  name: string;
+  categoryName: string;
+  brandName: string | null;
+  sizeCount: number;
+  photoUrl: string | null;
+  /** Lowest and highest selling price, in paisa; null when no size is priced. */
+  low: number | null;
+  high: number | null;
+};
+
+export function listed(products: Product[]): ListedProduct[] {
+  return products.map((p) => {
+    const range = priceRange(p);
+    return {
+      id: p.id, code: p.code, name: p.name, categoryName: p.categoryName, brandName: p.brandName,
+      sizeCount: p.sizes.length, photoUrl: p.photoUrl, low: range?.low ?? null, high: range?.high ?? null,
+    };
+  });
+}

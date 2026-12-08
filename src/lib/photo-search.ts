@@ -3,7 +3,7 @@ import { autoPhoto, FREE_LICENSES, photoQueries, rankPhotos, type OnlinePhoto } 
 import { createAdminClient } from "./supabase/admin";
 import { supabaseUrl } from "./supabase/env";
 
-// Free photos for categories (T8, developer's request): searched on Openverse
+// Free photos for categories (T8) and products (developer's request): searched on Openverse
 // (openverse.org, run by WordPress), only CC0 and public-domain photos, so
 // they can be used in the app without credit or payment. No key is needed
 // (1,000 searches a day). Openverse is slow (often 10–15 seconds) and
@@ -16,8 +16,12 @@ const API = "https://api.openverse.org/v1/images/";
 // Openverse asks apps to say who they are. A generic name: no personal details.
 const HEADERS = { "User-Agent": "PasalPal/1.0 (shop category photos)", Accept: "application/json" };
 const TIMEOUT_MS = 20_000;
-export const PHOTO_BUCKET = "category-photos";
 export const PHOTO_MAX_BYTES = 1_048_576;
+
+/** What a photo belongs to: its table and its public bucket. */
+export type PhotoOwner = "categories" | "products";
+const BUCKETS: Record<PhotoOwner, string> = { categories: "category-photos", products: "product-photos" };
+export const isPhotoOwner = (value: unknown): value is PhotoOwner => value === "categories" || value === "products";
 const PHOTO_TYPES = new Map([["image/jpeg", "jpg"], ["image/png", "png"], ["image/webp", "webp"]]);
 
 type ApiPhoto = {
@@ -150,13 +154,15 @@ async function download(url: string): Promise<{ bytes: ArrayBuffer; type: string
 export type PhotoCredit = { title: string; creator: string; license: string; source: string; url: string };
 
 /**
- * Saves a photo for a category: the file goes into our bucket under a new
- * name (old files are kept), the row gets its path and credit. `onlyIfEmpty`:
- * don't replace a photo someone chose in the meantime (the automatic search).
+ * Saves a photo for a category or product: the file goes into its bucket under
+ * a new name (old files are kept), the row gets its path and credit.
+ * `onlyIfEmpty`: don't replace a photo someone chose in the meantime (the
+ * automatic search).
  */
 export async function savePhoto(
+  owner: PhotoOwner,
   actorId: string,
-  categoryId: string,
+  id: string,
   file: { bytes: ArrayBuffer | Blob; type: string },
   credit: PhotoCredit | null,
   onlyIfEmpty = false,
@@ -164,38 +170,38 @@ export async function savePhoto(
   const ext = PHOTO_TYPES.get(file.type);
   if (!ext) return false;
   const admin = createAdminClient(actorId);
-  const path = `${categoryId}/${Date.now()}.${ext}`;
-  const upload = await admin.storage.from(PHOTO_BUCKET).upload(path, file.bytes, { contentType: file.type, upsert: false });
+  const path = `${id}/${Date.now()}.${ext}`;
+  const upload = await admin.storage.from(BUCKETS[owner]).upload(path, file.bytes, { contentType: file.type, upsert: false });
   if (upload.error) {
     console.error("savePhoto: upload", upload.error.message);
     return false;
   }
-  let update = admin.from("categories").update({ photo_path: path, photo_credit: credit }).eq("id", categoryId).is("deleted_at", null);
+  let update = admin.from(owner).update({ photo_path: path, photo_credit: credit }).eq("id", id).is("deleted_at", null);
   if (onlyIfEmpty) update = update.is("photo_path", null);
   const { data, error } = await update.select("id");
   if (error) console.error("savePhoto: row", error.message);
   return !error && Boolean(data?.length);
 }
 
-/** Copies a chosen online photo into our storage for a category. */
-export async function saveOnlinePhoto(actorId: string, categoryId: string, photoId: string, onlyIfEmpty = false): Promise<boolean> {
+/** Copies a chosen online photo into our storage for a category or product. */
+export async function saveOnlinePhoto(owner: PhotoOwner, actorId: string, id: string, photoId: string, onlyIfEmpty = false): Promise<boolean> {
   const photo = await photoDetails(photoId);
   if (!photo) return false;
-  return saveFound(actorId, categoryId, photo, onlyIfEmpty);
+  return saveFound(owner, actorId, id, photo, onlyIfEmpty);
 }
 
-async function saveFound(actorId: string, categoryId: string, photo: OnlinePhoto, onlyIfEmpty: boolean): Promise<boolean> {
+async function saveFound(owner: PhotoOwner, actorId: string, id: string, photo: OnlinePhoto, onlyIfEmpty: boolean): Promise<boolean> {
   const file = await download(photo.thumb);
   if (!file) return false;
   const credit = { title: photo.title, creator: photo.creator, license: photo.license, source: photo.source, url: photo.url };
-  return savePhoto(actorId, categoryId, file, credit, onlyIfEmpty);
+  return savePhoto(owner, actorId, id, file, credit, onlyIfEmpty);
 }
 
 /** Finds and saves a photo for a category that has none (runs after the page has answered). */
 export async function fillPhoto(actorId: string, categoryId: string, name: string): Promise<boolean> {
   try {
     const photo = await findPhotoFor(name);
-    return photo ? await saveFound(actorId, categoryId, photo, true) : false;
+    return photo ? await saveFound("categories", actorId, categoryId, photo, true) : false;
   } catch (error) {
     console.error("fillPhoto:", name, error instanceof Error ? error.message : error);
     return false;
@@ -203,7 +209,7 @@ export async function fillPhoto(actorId: string, categoryId: string, name: strin
 }
 
 /** The public link to a saved photo. */
-export function photoUrl(path: string | null): string | null {
+export function photoUrl(path: string | null, owner: PhotoOwner = "categories"): string | null {
   if (!path) return null;
-  return `${supabaseUrl()}/storage/v1/object/public/${PHOTO_BUCKET}/${path.split("/").map(encodeURIComponent).join("/")}`;
+  return `${supabaseUrl()}/storage/v1/object/public/${BUCKETS[owner]}/${path.split("/").map(encodeURIComponent).join("/")}`;
 }

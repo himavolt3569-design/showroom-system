@@ -1,9 +1,9 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-08, after **T8 was built** (categories, sub-categories, brands, type-or-pick box) **plus the developer's first changes to it** (category photos, number cards on top as filters). T1–T7 are committed and pushed (T7 = `2136c4c`). **T8 is approved by the developer and committed** (the commit after `ec96f16`; **not pushed yet**). Both its migrations are pushed to Supabase (with the developer's OK).
+- **Written:** 2026-12-08, after **T9 was built** (products, sizes, units, prices, quantity prices) **plus the developer's first changes** (product photos, themed dropdowns that nothing covers). T1–T8 are committed and pushed (T8 = `115d3f8`). **T9 is approved, committed and pushed** (the commit "feat: products, sizes, quantity prices, product photos and themed dropdowns (T9)", right after `115d3f8`). Both its migrations are pushed to Supabase (with the developer's OK).
 - **The build order changed** (client's request, 2026-12-08): after T7, work in the order at the top of [tasks/todo.md](../tasks/todo.md). The showroom counter (T23) and staff sales dashboards (T24) moved up from Phase 3; purchase bills (T15) moved up.
 - **For:** the next session, human or AI. Read this first, then:
-  1. [tasks/todo.md](../tasks/todo.md), the work to do (T1–T7 are ticked; follow the build order at its top)
+  1. [tasks/todo.md](../tasks/todo.md), the work to do (T1–T9 are ticked; follow the build order at its top)
   2. [tasks/plan.md](../tasks/plan.md), why it's done that way
   3. [SPEC-draft.md](SPEC-draft.md), the rules
   4. [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), the look
@@ -83,7 +83,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   - **Tests:** 79 unit tests (8 new in `audit-rules.test.ts`); `e2e/records.spec.ts` (3). Full e2e: 13 pass. The e2e reuses one role, **"E2E Test Role"**, left in Deleted items; remove it at T22 with the test logins.
   - **Checked by screenshots** (laptop and phone): log, Deleted items, Delete role button.
 
-- [x] **T8** (2026-12-08, approved by the developer: "Looks good, commit"; committed, not pushed yet): categories, sub-categories and brands.
+- [x] **T8** (2026-12-08, approved by the developer: "Looks good, commit"; committed and pushed as `115d3f8`): categories, sub-categories and brands.
   - **Database:** migration `20261208052507_catalog.sql` (pushed with the developer's OK, after a PGlite test run of all 6 migrations with 23 rule checks). Tables `categories` (name, `is_main` = big tile, sort), `sub_categories` (one level, under a category), `brands`. Names are tidied (`tidy_name()`: trimmed, single spaces) and unique among live rows **ignoring letter case** (`lower(name)` partial indexes). `pick_or_add_category(name)`, `pick_or_add_sub_category(category, name)`, `pick_or_add_brand(name)` return `{id, name, added}`: the live row with that name, or a new one (safe if two people add the same name at once). The first 10 categories become tiles by themselves. T7 pattern on all 3 (soft delete, `audit_row('all','id')`, `deleted_items` view). A category with live sub-categories can't be deleted (`category_in_use`); a sub-category can't be live under a deleted category (`category_deleted`). RLS: read with `products.view` or `products.edit`; add/rename/delete with `products.edit`.
   - **Type-or-pick box** `src/components/type-or-pick.tsx` (ARIA combobox): type to filter; a name that exists in any letter case is picked, never copied; otherwise the last choice is "Add “…”". ↓/↑, Enter, Escape. Enter picks the highlighted choice (the first match), so to add "Rice" when "Rice Bran" exists, arrow down to "Add". Optional `name` prop sends the picked id with a form (for T9's product form). Rules in `src/lib/catalog-rules.ts` (+ 10 tests).
   - **Pages:** `/inventory/categories` copies the Product Categories mockup: title, **Brands** button, orange **Add Category** (round ＋ on a phone) that opens the type-or-pick box; up to 10 big tiles (photo area is a green placeholder until photo upload in T10); "All Categories" searchable list (instead of the mockup's checkbox filters, for 100+ categories) beside the Product List (empty until T9/T10); 4 coloured number cards (Total Products, Total Categories real; Stock Value and Low Stock say "Comes with Stock"). `/inventory/categories/[id]`: rename, "Show as a big tile" switch, sub-categories (type-or-pick, rename, delete), Delete category. `/inventory/categories/brands`: one find-or-add box and the list with rename/delete. View-only staff see everything read-only.
@@ -100,6 +100,24 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
     - **Photo card** on each category page: the photo with its credit and link, **Find photos online** (searches at once with the name's words; 18 results, best first; tap one to use it), **Upload from device** (made ≤800px WebP in the browser), **Remove photo** (old files stay in storage). Categories page: tiles and list rows show photos; editors see "N categories have no photo yet. [Find photos]" (up to 10 at a time, in the background).
     - **Number cards moved to the top** and became filters: **Total Categories** → every category as a photo tile with a search box (`?show=all`); **Total Products** → the product list (`?show=products`); tap again to go back. The active card has a ring and a tick. Stock Value and Low Stock stay plain until Stock (T13), then become filters too. On small phones the cards hide their icons so the labels fit.
     - **Tests:** 102 unit tests (photo rules: 9); `e2e/catalog.spec.ts` now also uploads a photo from the device and checks the card filters (4 tests). The online search is checked by hand only (it depends on Openverse). Full e2e: 17 pass.
+
+- [x] **T9** (2026-12-08, approved by the developer: "we are pretty much good to go"; committed and pushed): products and their sizes.
+  - **Database:** migration `20261208063746_products.sql` (pushed with the developer's OK, after a PGlite run of all 8 migrations with 30 rule checks). `products` (code **P0001…** from a sequence, name, category, optional sub-category and brand, description, `commission_pct` = default agent commission, % of MRP). `product_variants` = sizes (code **P0001-1…**, size label or null for "one size", unit, pack size, `mrp_paisa`, `price_paisa`, `qty_prices` jsonb, maker's `barcode`, sort). Money in whole paisa. Rules in the database: price ≤ MRP; price needs MRP; set prices: 2–1000 pieces, ≤ MRP × qty, no repeated qty, max 10; dozen = 12; size names unique per product, barcodes unique among live sizes (letter case ignored for sizes); sub-category must belong to the category; nothing points at a deleted category/brand. **`save_product(p jsonb)`** saves a product and all its sizes in one go as the caller; sizes left off the form are soft-deleted.
+  - **Prices need "Change prices" (`prices.edit`)**, checked in the database (`may_set_prices()`; the secret key may too). Without it, a person with "Add and edit products" can add products and sizes; prices stay empty and the price fields are locked with a note. By default only Super Admin has it (client question 13's default).
+  - **Delete rules grew:** a category, sub-category or brand with live products can't be deleted (`category_in_use`, `sub_category_in_use`, `brand_in_use`). Products and sizes are in Deleted items; restoring a size of a deleted product, or a product whose category is deleted, is refused ("What it belongs to is deleted…").
+  - **Price by quantity:** `bestPrice(qty, unitPrice, sets, mrp)` in `src/lib/product-rules.ts` (dynamic programming, so 6 with sets of 4 and 3 gives 3 + 3, not 4 + 1 + 1; ties prefer bigger sets; capped at MRP × qty). The form shows "Rs 140 each" per set and a live example ("5 pieces cost Rs 680 (3 + 2)"). A set dearer than buying singly is refused. Still waiting on client question 11.
+  - **Pages:** `/inventory/products` (list with search by name, code or brand; mockup columns; stock says "—" until T13; status "Priced" / "No price yet"), `/inventory/products/new` and `/inventory/products/[id]`: two cards like the Add Staff form: **Product details** (name, category / sub-category / brand as type-or-pick boxes that can add new ones, code shown after saving, description, commission %) and **Sizes and prices** (a card per size: size, sold by, pieces inside for packet/box/carton/dozen, MRP, selling price with "% off MRP", maker's barcode, price by quantity; Add another size / Remove). Delete product at the bottom. See-only staff get a read-only view. The Categories page's Product List and Total Products card are real now; categories, sub-categories and brands show real product counts.
+  - **Type-or-pick box:** new `onClear` (emptying an optional box clears it) and `disabled`; in a form, text that wasn't chosen goes back to the picked name when you leave the box.
+  - **Change log:** products and sizes are named in log lines ("P0001 · Harpic", "Harpic › 500ml"); MRP and prices show as Rs, set prices as "2 for Rs 280".
+  - **Tests:** 124 unit tests (22 new: `product-rules.test.ts`, `validation/product.test.ts`); `e2e/products.spec.ts` (3: add Harpic with 2 sizes and set prices, price above MRP refused; remove a size, add one and save twice (only one copy), category shows the count, delete → Deleted items; see-only staff read-only, edit-without-prices gets locked fields and prices stay). Full e2e: 20 pass.
+  - **Checked by screenshots** at 1440px and phone width (the form, size card, quantity rows).
+  - **Code gaps:** a save that fails in the database still uses up a product number (P0001, then P0003). The form checks first, so this is rare. Harmless; say so if Prem Sir asks.
+  - **Developer's changes after the first look (2026-12-08): "Add the product image (online/web search + own product through device). Also fix the dropdown" → "All, match the style and theme, make sure nothing is overlapping dropdown".**
+    - **Product photos.** Migration `20261208071209_product_photos.sql` (pushed with OK): `products.photo_path`, `products.photo_credit`, public bucket `product-photos` (1 MB, images; only the server uploads, as the person). Same machinery as category photos: **Find photos online** (Openverse, CC0/public domain only, starts from the product name) or **Upload from device** (made ≤800px WebP in the browser), **Remove photo** (old file kept). On the **Add** form the chosen photo is shown at once and saved right after the product ("The photo is saved together with the product."); if that photo step fails the product is still added and the page says so. On the **edit** page every choice saves at once. Photos show in the Product List (Products and Categories pages) and on the read-only view. No automatic photo for products (branded items rarely have free photos; a wrong one is worse than none).
+    - **Shared code:** `src/components/photo-picker.tsx` (`PhotoPicker`, `shrinkPhoto`) is the photo card for both; the category `PhotoCard` is now a thin wrapper. Actions moved to `src/app/(app)/inventory/photo-actions.ts` and take an owner (`"categories"` / `"products"`): `searchOnlinePhotos`, `chooseOnlinePhoto`, `uploadPhoto`, `removePhoto`, `fillMissingPhotos`. `savePhoto`, `saveOnlinePhoto` and `photoUrl` in `photo-search.ts` take the owner too.
+    - **Dropdowns.** New `src/components/select.tsx` (`Select`): PasalPal-styled dropdown (white box, chevron, green-tint highlight, tick on the chosen one; keyboard ↓/↑, Home/End, Enter/Space, Escape, type a letter to jump; `name` sends it with a form). It replaced all 3 grey browser dropdowns: product **Sold by**, staff **Role**, Records **Person** filter. Every dropdown list (these and the type-or-pick boxes) now opens in the browser's **top layer** (`popover="manual"`, placed by `src/components/floating.ts` `openBeside()`), so the bottom tabs, the round ＋, the top bar and pop-ups can't cover it; it opens below its box, or **above it when there's more room there**, and follows on scroll. Checked on phone: near the bottom, the Sold by list flips up over the form.
+    - **Size from sub-categories** (developer, 2026-12-08: Prem Sir may add sizes such as 100 ml, 1 liter, 500 ml, 50 ml as sub-categories). Under each **Size** box, once a category is chosen: a small **"Pick from ‹category› sub-categories (N)"** button opens that category's sub-categories as chips, **smallest first** (`compareSizes` in `product-rules.ts`: 50 ml, 100 ml, 500 ml, 1 liter; grams before kilos; anything else A–Z). Tapping one fills the size **and sets Sold by from its name** (developer's fix: `unitFromSize` in `product-rules.ts`: "500 ml" → ml, "1 liter"/"1L" → Litre, "2kg" → Kg, "250 g" → Gram, "Carton of 24" → Carton with 24 inside, "Dozen" → 12; a name that says nothing leaves Sold by as it was); one already used by another size is greyed out. Typing the size by hand and choosing **Sold by** still work as before. The size is saved as text (a copy of the name), not linked to the sub-category, and picking it doesn't set the product's own sub-category. With no sub-categories, a tip says they can be added there. The product e2e adds "1L" as a sub-category and picks it as the second size.
+    - **Tests:** the product e2e now uploads a photo on the Add form (preview, then saved as .webp, shown in the list), removes it on the edit page, and checks the Sold by list is in the top layer. Staff and permissions e2e use the new Role dropdown. Full e2e: 20 pass. The online photo search was checked by hand ("Rice": results in ~10 s, picking one works).
 
 **Vercel:** https://showroomsystem.vercel.app/ works (checked 2026-12-08: login page opens, `/api/health` reaches the database). Still open: which Vercel account is the final home, and whether **pasalpal.com** is bought (T22).
 
@@ -190,13 +208,22 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `e2e/records.spec.ts` | T7 Playwright tests |
 | `supabase/migrations/20261208052507_catalog.sql` | T8: categories, sub-categories, brands, pick-or-add functions |
 | `src/lib/catalog-rules.ts` (+ test), `src/lib/catalog.ts` | T8: name rules (tidy, compare, match) and reading categories/brands |
-| `src/components/type-or-pick.tsx` | T8: the reusable type-or-pick box |
+| `src/components/type-or-pick.tsx` | T8: the reusable type-or-pick box (list in the top layer since T9) |
+| `src/components/select.tsx`, `src/components/floating.ts` | T9: the themed dropdown; placing dropdown lists in the top layer (below or above their box) |
+| `src/components/photo-picker.tsx` | T9: the photo card for categories and products (online search, upload, remove) |
+| `supabase/migrations/20261208071209_product_photos.sql` | T9: product photo columns and the `product-photos` bucket |
 | `src/app/(app)/inventory/categories/*` | T8: Categories page, `[id]/` (one category), `brands/`, `actions.ts`, `catalog-ui.tsx` |
 | `src/components/shell/gate.tsx` | T8: hides a menu link without its permission |
 | `supabase/migrations/20261208060552_category_photos.sql` | T8: category photo columns and the `category-photos` bucket |
 | `src/lib/photo-rules.ts` (+ test), `src/lib/photo-search.ts` | T8: search words and ranking for photos; Openverse search, saving a photo |
-| `src/app/(app)/inventory/categories/photo-actions.ts`, `[id]/photo-card.tsx` | T8: photo search/choose/upload/remove, and the Photo card |
+| `src/app/(app)/inventory/photo-actions.ts`, `categories/[id]/photo-card.tsx` | Photo search/choose/upload/remove for categories and products (moved up from `categories/` in T9), and the category Photo card |
 | `e2e/catalog.spec.ts` | T8 Playwright tests |
+| `supabase/migrations/20261208063746_products.sql` | T9: products, sizes, `save_product()`, price permission, delete rules |
+| `src/lib/product-rules.ts` (+ test) | T9: units, `bestPrice`, `rsToPaisa` / `paisaToText`, `discountPct` |
+| `src/lib/validation/product.ts` (+ test) | T9: product form checks → `save_product` payload; `emptySize()` |
+| `src/lib/products.ts` | T9: reading products, `productCounts()`, `listed()` for the Product List |
+| `src/app/(app)/inventory/products/*` | T9: list `page.tsx`, `new/`, `[id]/` (+ `delete-product.tsx`), `actions.ts`, `product-form.tsx`, `product-table.tsx`, `product-ui.tsx` |
+| `e2e/products.spec.ts` | T9 Playwright tests |
 | `src/components/coming-soon.tsx` | Page header, loading skeleton, "Coming soon" card |
 | `src/lib/format.ts` (+ test) | Rs with lakh/crore |
 | `src/lib/nepali-date.ts` (+ test) | BS ↔ AD, Nepal date, fiscal year |
@@ -216,7 +243,17 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 ## 4. What changed
 
-**This session (T8), 2026-12-08:**
+**This session (T9), 2026-12-08:**
+- Read the handoff and docs, then built T9 (above). One question to the developer: OK to push the products migration (yes).
+- **Design decisions (mine, easy to change at the click-through):**
+  - There's no product form in the mockups, so the form copies the **Add Staff form** (centered white cards, labels above fields, one green Save).
+  - **Discount is not stored:** each size stores MRP and selling price; the discount is shown as "% off MRP". One less number to keep in step.
+  - **Commission %** sits on the product (spec: default % per product). Per-agent % is Phase 2.
+  - **Prices need "Change prices"**, which no role has by default, so only Prem Sir sets prices unless he switches it on.
+  - The Products page is a plain list for now; T10 makes it the mockup's photo grid with filters.
+  - Removing a size on the form deletes it (to Deleted items) when saved. Stock (T13) will have to refuse removing a size that has stock.
+
+**Earlier this day (T8), 2026-12-08:**
 - Read the handoff and docs, then built T8 (above). One question to the developer: OK to push the catalog migration (yes).
 - **Design decisions (mine, easy to change at the click-through):**
   - Brands have their own page, reached from a **Brands** button on the Categories page (the mockup has no place for brands, and the menu stays as it is).
@@ -294,22 +331,22 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | **T8: Openverse is slow and often answers 504** | Measured 8–16 s per search, about 4 in 10 failing. Built around it (parallel sources, time limits, one retry, a day's memory, background search, photos copied to our bucket). If it gets worse, a **Pexels** key (free, the developer signs up) would be faster and better; `photo-search.ts` is the one place to change. |
 | **T8: first automatic photos were wrong for some names** | Matching on tags picked a robot vacuum for "Toilet Cleaner" and a fashion photo for "Stationery"; other sources gave 1909 adverts. Now only StockSnap photos whose title says every word are picked by themselves. |
 | **T8: logging in as test staff without the temporary-password dance** | `e2e/catalog.spec.ts` sets `must_change_password=false` with the secret key and opens a one-time `generateLink` login (like the QR). Reuse `logInAsStaff()` for staff-side checks. |
+| **T9: the edit form lost "Saved." and could add a new size twice** | After saving, the page reloaded the form (its key held the size ids), and sizes added on the edit page didn't learn their new ids. Now `saveProduct` returns each size's id and code in form order, the form keeps its state (key = product id), and the e2e saves twice to prove one copy. |
+| **T9: the T8 catalog e2e failed on the photo check** | The online photo for "cleaning" is cached now, so the automatic photo (.jpg) lands before the test's upload (.webp) replaces it; the test read the database too early. It now waits for the .webp. Also its "can't delete" text changed (now mentions products). |
+| **T9: PGlite needs `auth.users.raw_user_meta_data`** | Add it to the stub. The harness is in the scratchpad (gone after a reboot): stubs for roles, `auth.uid()` / `auth.jwt()` from `set_config`, `auth.users`, `auth.sessions`, `storage.buckets`, plus Supabase's default grants on `public`. |
+| **T9: another `next dev` was already running on port 3000** | `preview_start` refused (one dev server per folder). The e2e ran against it with `E2E_BASE_URL=http://localhost:3000`. |
 | **Vercel: the site "didn't open" after adding env vars** (fixed: it works now) | Not confirmed yet. Most likely the deployment was made before the vars existed (`NEXT_PUBLIC_` values are built in, so a redeploy is needed). A missing var makes every page fail in the proxy (500). The `E2E_ADMIN_*` vars don't belong on Vercel. |
 
 ## 6. Next step
 
 Do these in order.
 
-1. **Push T8** to GitHub as `himavolt3569-design`, once the developer says so (T8 is committed and approved).
-2. **The developer creates Prem Sir's real login:** `pnpm admin:create --email <his email> --name "Prem Sir"`. An AI must not handle his password. (Checkpoint B's first box is him using it.)
-3. **Send Prem Sir [client-questions-2026-12-08.md](client-questions-2026-12-08.md).** Don't wait for answers; they matter from T9 on.
-4. **T9 (products, sizes, units, prices, quantity prices).** Use `TypeOrPick` with `name=` for category, sub-category and brand on the product form, with `pickOrAdd*` from `inventory/categories/actions.ts`. Count products in `src/lib/catalog.ts`, and refuse deleting a category/sub-category/brand that has live products (extend `category_delete_check()` and add checks for the other two). Every new table, as before:
-   - gets `deleted_at` / `deleted_by` + `stamp_deleted()`, the `audit_row('all', 'id')` trigger (`'super_admin'` for cost tables), and a line in the `deleted_items` view (add the table to `RESTORABLE` in `records/actions.ts` and its name to `records.tables` in the messages);
-   - uses `has_permission('...')` in RLS and `can('...')` in pages, and hides menu items the person can't use;
-   - filters `deleted_at is null` everywhere it lists live rows.
-   - Secret-key writes pass `createAdminClient(me.id)`.
+1. **T9 is done** (approved, committed and pushed).
+2. **The developer creates Prem Sir's real login:** `pnpm admin:create --email <his email> --name "Prem Sir"`. An AI must not handle his password.
+3. **Send Prem Sir [client-questions-2026-12-08.md](client-questions-2026-12-08.md)** if not sent yet. Question 11 (set prices vs per-piece drop) and 13 (who changes prices) now affect built code.
+4. **T10 (product list screens).** Product photos are already done (in T9, developer's request). Left: the mockup's photo grid on `/inventory/products` and photos in `ProductTable` (`src/app/(app)/inventory/products/product-table.tsx`, used on both Products and Categories pages); search by name, code or brand already works client-side; add the category filter and status badges. Every new table follows the T7/T8 pattern (see T9's migration as the latest example).
 5. **Next.js 16.5.1 is out** (the dev overlay says 16.5.0 is stale). Upgrade only if the developer asks.
-6. **Still open:** the Nepali labels check (now including Records and Categories), the logo files, and C1b.
+6. **Still open:** the Nepali labels check (now including Records, Categories and Products), the logo files, and C1b.
 
 ### How to work with this developer
 

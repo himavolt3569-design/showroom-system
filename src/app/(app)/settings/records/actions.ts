@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 export type RestoreResult = { ok: true } | { ok: false; reason: "nameTaken" | "parentDeleted" | "failed" };
 
 /** The tables whose deleted rows can be brought back. Grows with each new table. */
-const RESTORABLE = new Set(["roles", "categories", "sub_categories", "brands"]);
+const RESTORABLE = new Set(["roles", "categories", "sub_categories", "brands", "products", "product_variants"]);
 
 export async function restoreItem(table: string, id: string): Promise<RestoreResult> {
   await requireSuperAdmin();
@@ -27,8 +27,11 @@ export async function restoreItem(table: string, id: string): Promise<RestoreRes
   if (error) {
     // A live row already has this name (names are unique among live rows).
     if (error.code === "23505") return { ok: false, reason: "nameTaken" };
-    // A sub-category whose category is still deleted.
-    if (error.message.includes("category_deleted")) return { ok: false, reason: "parentDeleted" };
+    // What it belongs to is still deleted: a sub-category's category, a
+    // product's category, sub-category or brand, a size's product.
+    if (/category_deleted|sub_category_mismatch|brand_deleted|product_deleted/.test(error.message)) {
+      return { ok: false, reason: "parentDeleted" };
+    }
     console.error("restoreItem:", error.code, error.message);
     return { ok: false, reason: "failed" };
   }

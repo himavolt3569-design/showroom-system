@@ -9,7 +9,7 @@ import { nameKey, type NamedOption } from "@/lib/catalog-rules";
 import { fill, type Messages } from "@/lib/i18n";
 import { heroButton, secondaryButton } from "../../settings/staff/staff-ui";
 import { pickOrAddCategory, type ChangeResult, type PickResult, type Problem } from "./actions";
-import { fillMissingPhotos } from "./photo-actions";
+import { fillMissingPhotos } from "../photo-actions";
 
 // Client pieces of the Categories and Brands pages (T8).
 

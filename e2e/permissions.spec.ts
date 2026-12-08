@@ -107,7 +107,7 @@ test("Super Admin changes a role's switch and one person's switch", async ({ pag
   // One person: switch "Count stock" off for the test staff only, then back to the role.
   await page.goto("/settings/staff");
   await page.getByRole("row").filter({ hasText: staffEmail }).getByRole("link", { name: `Edit ${staffName}` }).click();
-  await expect(page.getByLabel("Role")).toHaveValue(await id("roles", "name", "Storekeeper"));
+  await expect(page.getByRole("combobox", { name: "Role" })).toHaveText("Storekeeper");
   const count = page.getByRole("switch", { name: "Count stock" });
   await expect(count).toHaveAttribute("aria-checked", "true");
   await count.click();

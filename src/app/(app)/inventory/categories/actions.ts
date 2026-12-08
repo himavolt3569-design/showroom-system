@@ -27,7 +27,8 @@ function done<T extends object>(value: T): T & { ok: true } {
 function problem(where: string, error: { code?: string; message: string }): { ok: false; reason: Problem } {
   if (error.code === "23505") return { ok: false, reason: "nameTaken" };
   if (error.code === "42501") return { ok: false, reason: "notAllowed" };
-  if (error.message.includes("category_in_use")) return { ok: false, reason: "inUse" };
+  // category_in_use, sub_category_in_use, brand_in_use: it still has sub-categories or products.
+  if (error.message.includes("_in_use")) return { ok: false, reason: "inUse" };
   if (error.message.includes("category_deleted")) return { ok: false, reason: "categoryGone" };
   if (error.message.includes("bad_name")) return { ok: false, reason: "badName" };
   console.error(`${where}:`, error.code, error.message);

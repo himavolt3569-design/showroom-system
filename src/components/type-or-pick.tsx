@@ -1,9 +1,10 @@
 "use client";
 
 import { Check, LoaderCircle, Plus, Search } from "lucide-react";
-import { useId, useRef, useState, useTransition, type KeyboardEvent } from "react";
+import { useId, useLayoutEffect, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import { fill } from "@/lib/i18n";
 import { matchOptions, validName, type NamedOption } from "@/lib/catalog-rules";
+import { LIST_CLASS, openBeside, optionClass } from "./floating";
 
 /**
  * The type-or-pick box (T8, spec Q10): type to find a category, sub-category or
@@ -36,6 +37,9 @@ type Props<T extends NamedOption> = {
   onPick: (option: T) => void;
   /** Adds a new one; returns it, or null when it couldn't (the caller says why). Leave out to only pick. */
   onAdd?: (name: string) => Promise<T | null>;
+  /** With `value`: the person emptied the box (an optional field, e.g. brand). */
+  onClear?: () => void;
+  disabled?: boolean;
   /** Small grey line under a choice, e.g. "3 sub-categories". */
   hint?: (option: T) => string | undefined;
   limit?: number;
@@ -43,11 +47,12 @@ type Props<T extends NamedOption> = {
 };
 
 export function TypeOrPick<T extends NamedOption>({
-  label, options, text, placeholder, value, name, onPick, onAdd, hint, limit = 8, autoFocus,
+  label, options, text, placeholder, value, name, onPick, onAdd, onClear, disabled, hint, limit = 8, autoFocus,
 }: Props<T>) {
   const id = useId();
   const listId = `${id}-list`;
   const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   const [typed, setTyped] = useState(value?.name ?? "");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -57,6 +62,16 @@ export function TypeOrPick<T extends NamedOption>({
   const showAdd = Boolean(onAdd) && canAdd;
   const count = matches.length + (showAdd ? 1 : 0);
   const current = Math.min(active, Math.max(count - 1, 0));
+  const shown = open && (count > 0 || Boolean(typed.trim()));
+
+  // The list opens in the top layer, so nothing on the page covers it.
+  useLayoutEffect(() => {
+    if (!shown || !input.current || !list.current) return;
+    return openBeside(input.current, list.current);
+  }, [shown]);
+  useLayoutEffect(() => {
+    if (shown && count) document.getElementById(optionId(current))?.scrollIntoView({ block: "nearest" });
+  });
 
   function choose(option: T) {
     setOpen(false);
@@ -100,9 +115,10 @@ export function TypeOrPick<T extends NamedOption>({
     }
   }
 
-  const optionId = (index: number) => `${id}-option-${index}`;
-  const row = (on: boolean) =>
-    `flex min-h-11 cursor-pointer items-center gap-2.5 rounded-control px-3 py-2 text-body-sm ${on ? "bg-green-tint text-green" : "text-charcoal"}`;
+  function optionId(index: number) {
+    return `${id}-option-${index}`;
+  }
+  const row = optionClass;
 
   return (
     <div className="relative">
@@ -122,14 +138,19 @@ export function TypeOrPick<T extends NamedOption>({
           maxLength={60}
           value={typed}
           placeholder={placeholder}
-          disabled={adding}
+          disabled={adding || disabled}
           onChange={(event) => {
             setTyped(event.target.value);
             setActive(0);
             setOpen(true);
+            if (!event.target.value.trim() && value && onClear) onClear();
           }}
           onFocus={() => setOpen(true)}
-          onBlur={() => setOpen(false)}
+          onBlur={() => {
+            setOpen(false);
+            // A form field shows what is picked; text that wasn't chosen goes away.
+            if (value !== undefined && !adding) setTyped(value?.name ?? "");
+          }}
           onKeyDown={onKeyDown}
           className="h-11 w-full rounded-control border border-input-border bg-surface pr-10 pl-10 text-body-sm disabled:opacity-70"
         />
@@ -138,11 +159,12 @@ export function TypeOrPick<T extends NamedOption>({
       {name && <input type="hidden" name={name} value={value?.id ?? ""} />}
 
       <ul
+        ref={list}
         id={listId}
         role="listbox"
         aria-label={label}
-        hidden={!open || (!count && !typed.trim())}
-        className="absolute inset-x-0 top-full z-30 mt-1 max-h-80 overflow-y-auto rounded-card border border-divider bg-surface p-1.5 shadow-sheet"
+        popover="manual"
+        className={LIST_CLASS}
       >
         {matches.map((option, index) => {
           const isExact = option === exact;

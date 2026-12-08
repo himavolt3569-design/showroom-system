@@ -45,6 +45,8 @@ async function logInAsStaff(browser: Browser): Promise<Page> {
 /** Soft-deletes leftovers of an earlier run, so each run starts with new names. */
 async function clearTestRows() {
   const now = new Date().toISOString();
+  // Products first: categories and brands that have live products can't be deleted (T9).
+  await db.from("products").update({ deleted_at: now }).ilike("name", "E2E %").is("deleted_at", null);
   await db.from("sub_categories").update({ deleted_at: now }).ilike("name", "E2E %").is("deleted_at", null);
   await db.from("categories").update({ deleted_at: now }).ilike("name", "E2E %").is("deleted_at", null);
   await db.from("brands").update({ deleted_at: now }).ilike("name", "E2E %").is("deleted_at", null);
@@ -125,14 +127,16 @@ test("Add Category opens an existing one, adds a new one, and sub-categories wor
   });
   await page.getByLabel("Upload from device", { exact: true }).setInputFiles({ name: "shelf.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
   const photo = page.getByRole("img", { name: category });
-  await expect(photo).toHaveAttribute("src", /\/storage\/v1\/object\/public\/category-photos\//);
+  // The automatic online photo (a .jpg) may already be there when the search
+  // answer is cached, so wait for the uploaded one (.webp) to replace it.
+  await expect(photo).toHaveAttribute("src", /\/storage\/v1\/object\/public\/category-photos\/.+\.webp$/);
   const { data: saved } = await db.from("categories").select("photo_path, photo_credit").ilike("name", category).is("deleted_at", null).single<{ photo_path: string; photo_credit: unknown }>();
   expect(saved?.photo_path).toMatch(/\.webp$/);
   expect(saved?.photo_credit).toBeNull();
 
   // With a sub-category, the category can't be deleted.
   await page.reload();
-  await expect(page.getByText("Delete its sub-categories first.")).toBeVisible();
+  await expect(page.getByText("Delete its sub-categories and products first.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Delete category" })).toHaveCount(0);
 
   await page.getByRole("button", { name: `Delete ${sub}` }).click();

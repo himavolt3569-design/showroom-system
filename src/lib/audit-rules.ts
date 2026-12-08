@@ -19,11 +19,11 @@ export type Change = { field: string; from: unknown; to: unknown };
 /** Never shown: keys, stamps, and fields the action itself already says. */
 const HIDDEN = new Set([
   "id", "created_at", "created_by", "updated_at", "updated_by", "deleted_at", "deleted_by",
-  "switched_off_at", "switched_off_by", "role", "photo_credit",
+  "switched_off_at", "switched_off_by", "role", "photo_credit", "ordinal",
 ]);
 
 /** Starting values not worth listing when something is added. */
-const DEFAULTS_ON_ADD = new Set(["is_active", "must_change_password", "sort"]);
+const DEFAULTS_ON_ADD = new Set(["is_active", "must_change_password", "sort", "pack_size"]);
 
 /** The fields that changed, old → new, without the noise. */
 export function changesOf(row: AuditRow): Change[] {
@@ -33,9 +33,11 @@ export function changesOf(row: AuditRow): Change[] {
   const fields = [...new Set([...Object.keys(from), ...Object.keys(to)])];
   return fields
     .filter((field) => !HIDDEN.has(field) && !(field in row.rowKey))
-    .filter((field) => row.action !== "insert" || (to[field] !== null && to[field] !== undefined && !DEFAULTS_ON_ADD.has(field)))
+    .filter((field) => row.action !== "insert" || (to[field] !== null && to[field] !== undefined && !DEFAULTS_ON_ADD.has(field) && !isEmptyList(to[field])))
     .map((field) => ({ field, from: from[field] ?? null, to: to[field] ?? null }));
 }
+
+const isEmptyList = (value: unknown) => Array.isArray(value) && value.length === 0;
 
 export type Entry = { rows: AuditRow[] };
 

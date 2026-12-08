@@ -6,15 +6,16 @@ import { loadCategories, tileCategories, type Category } from "@/lib/catalog";
 import { messagesFor, type Messages } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
+import { listed as listedProducts, loadProducts, type ListedProduct } from "@/lib/products";
 import { secondaryButton } from "../../settings/staff/staff-ui";
+import { ProductTable } from "../products/product-table";
 import { AddCategory, CategoryList, CategoryTiles, FindMissingPhotos, type ListedCategory } from "./catalog-ui";
 
 // Product Categories (T8), laid out like the approved mockup, with the
 // developer's changes (2026-12-08): the 4 number cards sit at the top and work
 // as filters (Total Categories → every category as a photo tile, with search;
 // Total Products → the product list), and categories have photos.
-// Products arrive with T9 and stock with T13; those parts say so instead of
-// showing made-up numbers.
+// Stock arrives with T13; those parts say so instead of showing made-up numbers.
 
 type Text = Messages["catalog"];
 type Show = "all" | "products" | undefined;
@@ -54,11 +55,12 @@ async function CategoriesContent({ searchParams }: Pick<PageProps<"/inventory/ca
     );
   }
 
-  const categories = await loadCategories();
+  const [categories, products] = await Promise.all([loadCategories(), loadProducts()]);
+  const productRows = listedProducts(products);
   const listed = (list: Category[]): ListedCategory[] =>
     list.map(({ id, name, subCount, productCount, photoUrl }) => ({ id, name, subCount, productCount, photoUrl }));
   const tiles = tileCategories(categories);
-  const productTotal = categories.reduce((sum, c) => sum + c.productCount, 0);
+  const productTotal = products.length;
   const withoutPhoto = categories.filter((c) => !c.photoUrl).length;
 
   return (
@@ -95,7 +97,7 @@ async function CategoriesContent({ searchParams }: Pick<PageProps<"/inventory/ca
         </section>
       ) : show === "products" ? (
         <div className="mt-4">
-          <ProductList text={text} />
+          <ProductList products={productRows} text={text} />
         </div>
       ) : (
         <>
@@ -116,7 +118,7 @@ async function CategoriesContent({ searchParams }: Pick<PageProps<"/inventory/ca
               </h2>
               <CategoryList categories={listed(categories)} text={text} />
             </section>
-            <ProductList text={text} />
+            <ProductList products={productRows} text={text} />
           </div>
         </>
       )}
@@ -124,30 +126,15 @@ async function CategoriesContent({ searchParams }: Pick<PageProps<"/inventory/ca
   );
 }
 
-/** The product list card. Empty until products exist (T9, T10). */
-function ProductList({ text }: { text: Text }) {
+/** The product list card (T9). Photos, stock and filters come with T10 and T13. */
+function ProductList({ products, text }: { products: ListedProduct[]; text: Text }) {
   return (
     <section className="rounded-card bg-surface px-4 py-3.5 shadow-card">
       <h2 className="flex items-center gap-2 text-heading">
         <Package size={22} strokeWidth={1.9} aria-hidden="true" className="text-green" />
-        {text.productList}
+        <Link href="/inventory/products" className="hover:text-green hover:underline">{text.productList}</Link>
       </h2>
-      <div className="mt-2.5 overflow-x-auto max-md:hidden">
-        <table className="w-full border-collapse text-left">
-          <thead>
-            <tr className="bg-surface-muted text-label font-semibold whitespace-nowrap">
-              <th className="px-3.5 py-2">{text.colImage}</th>
-              <th className="px-2.5 py-2">{text.colProduct}</th>
-              <th className="px-2.5 py-2">{text.colCategory}</th>
-              <th className="px-2.5 py-2">{text.colStock}</th>
-              <th className="px-2.5 py-2">{text.colPrice}</th>
-              <th className="px-2.5 py-2">{text.colStatus}</th>
-              <th className="px-2.5 py-2">{text.colAction}</th>
-            </tr>
-          </thead>
-        </table>
-      </div>
-      <p className="mt-3 text-body-sm text-text-muted">{text.noProducts}</p>
+      <ProductTable products={products} text={text} searchLabel={text.searchProducts} />
     </section>
   );
 }

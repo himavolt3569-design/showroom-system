@@ -159,16 +159,18 @@ Open client questions for this are in [docs/client-questions-2026-12-08.md](../d
 - A default commission % (of MRP).
 - The add and edit product form (the mockup's form layout).
 
-- [ ] Harpic 500ml / 600ml / 1L can each have their own price under one product.
-- [ ] Units cover piece, carton and dozen, plus litre/ml/kg, with a pack size.
-- [ ] **Price by quantity** (client, 2026-12-08): each size can have optional set prices, e.g. 1 piece Rs 150, 2 for Rs 280, 3 for Rs 400. `bestPrice(qty, sets)` picks the cheapest mix for the customer (5 → 3 + 2 = Rs 680), in whole paisa, never above MRP × qty (tested). Waiting on client question 11: set prices (default) or a per-piece price that drops after N.
-- [ ] A size can store the barcode already printed on it (e.g. Harpic's own), as well as our own code (client question 10).
+- [x] Harpic 500ml / 600ml / 1L can each have their own price under one product.
+- [x] Units cover piece, carton and dozen, plus litre/ml/kg, with a pack size.
+- [x] **Price by quantity** (client, 2026-12-08): each size can have optional set prices, e.g. 1 piece Rs 150, 2 for Rs 280, 3 for Rs 400. `bestPrice(qty, sets)` picks the cheapest mix for the customer (5 → 3 + 2 = Rs 680), in whole paisa, never above MRP × qty (tested). Waiting on client question 11: set prices (default) or a per-piece price that drops after N.
+- [x] A size can store the barcode already printed on it (e.g. Harpic's own), as well as our own code (client question 10).
+
+**Done 2026-12-08** (approved, committed and pushed): migration `20261208063746_products.sql` (pushed with OK), `src/lib/product-rules.ts` (`bestPrice`, money parsing), `src/lib/validation/product.ts`, pages `/inventory/products`, `/new`, `/[id]`. Prices and commission need "Change prices" (`prices.edit`). Developer's additions: product photos (online search + upload, migration `20261208071209_product_photos.sql`) and themed dropdowns in the top layer (`Select`). See HANDOFF.md.
 
 **Depends on:** T8. **Files:** `supabase/migrations/*_products.sql`, `src/app/(app)/inventory/products/new/*`, `src/lib/validation/product.ts`. **Size:** M
 
 ### T10. Product photos and the product list screens
 **What:**
-- Photo upload to Supabase Storage, resized and limited to images.
+- ~~Photo upload to Supabase Storage, resized and limited to images.~~ Done early in T9 (developer's request): online search + upload.
 - The Inventory screen's product grid and the Product List table, with search, category filter and status badges.
 
 - [ ] A photo shows within a second on a slow connection (thumbnail size).

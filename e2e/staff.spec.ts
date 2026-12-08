@@ -42,7 +42,8 @@ async function freshTempPassword(page: Page): Promise<string> {
     await page.getByLabel("Full name").fill(staffName);
     await page.getByLabel("Email").fill(staffEmail);
     await page.getByLabel(/^Phone/).fill("9841234567");
-    await page.getByLabel("Role").selectOption({ label: "Storekeeper" });
+    await page.getByRole("combobox", { name: "Role" }).click();
+    await page.getByRole("option", { name: "Storekeeper" }).click();
     await page.getByRole("button", { name: "Add staff member" }).click();
     await expect(page.getByRole("heading", { name: `${staffName} can log in now` })).toBeVisible();
   } else {

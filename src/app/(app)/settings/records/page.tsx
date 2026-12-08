@@ -2,9 +2,11 @@ import { History, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
+import { Select } from "@/components/select";
 import { getCurrentUser } from "@/lib/auth";
 import { loadDeleted, loadLog, loadNames, LOG_LIMIT, type LogFilter, type Names } from "@/lib/audit";
 import { changesOf, groupEntries, type AuditRow, type Entry } from "@/lib/audit-rules";
+import { formatRs } from "@/lib/format";
 import { fill, messagesFor, type Lang, type Messages } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { adToBs, formatBs, nepalDate } from "@/lib/nepali-date";
@@ -106,14 +108,21 @@ function Filters({ tab, filter, names, text }: { tab: string; filter: LogFilter;
   return (
     <form method="get" className="grid grid-cols-2 gap-3 border-b border-divider pb-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
       {tab === "deleted" && <input type="hidden" name="tab" value="deleted" />}
-      <label className="col-span-2 text-label lg:col-span-1">
-        {text.person}
-        <select name="person" defaultValue={filter.person ?? ""} className={`${field} mt-1`}>
-          <option value="">{text.everyone}</option>
-          {people.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-          <option value="system">{text.system}</option>
-        </select>
-      </label>
+      <div className="col-span-2 lg:col-span-1">
+        <label htmlFor="records-person" className="text-label">{text.person}</label>
+        <Select
+          id="records-person"
+          name="person"
+          size="sm"
+          className="mt-1"
+          defaultValue={filter.person ?? ""}
+          options={[
+            { value: "", label: text.everyone },
+            ...people.map(([id, name]) => ({ value: id, label: name })),
+            { value: "system", label: text.system },
+          ]}
+        />
+      </div>
       <label className="text-label">
         {text.from}
         <input type="date" name="from" defaultValue={filter.from} className={`${field} mt-1`} />
@@ -233,6 +242,8 @@ function rowLabel(entry: Entry, names: Names, messages: Messages): string {
     case "categories":
     case "sub_categories":
     case "brands":
+    case "products":
+    case "product_variants":
       return names.catalog.get(id(key.id)) ?? String(row.newValues?.name ?? row.oldValues?.name ?? "—");
     default:
       return JSON.stringify(key);
@@ -249,7 +260,13 @@ function showValue(field: string, value: unknown, names: Names, text: Text): str
   if (field === "must_change_password" || field === "is_main") return value ? text.yes : text.no;
   if (value === null || value === undefined || value === "") return text.empty;
   if (field === "role_id") return names.roles.get(String(value)) ?? "—";
-  if (field === "category_id") return names.catalog.get(String(value)) ?? "—";
+  if (["category_id", "sub_category_id", "brand_id", "product_id"].includes(field)) return names.catalog.get(String(value)) ?? "—";
+  if (field === "mrp_paisa" || field === "price_paisa") return formatRs(Number(value) / 100);
+  if (field === "commission_pct") return `${value}%`;
+  if (field === "qty_prices") {
+    const sets = Array.isArray(value) ? (value as { qty: number; price: number }[]) : [];
+    return sets.length ? sets.map((s) => fill(text.setPrice, { qty: s.qty, price: formatRs(s.price / 100) })).join(", ") : text.empty;
+  }
   if (field === "photo_path") return text.newPhoto;
   return String(value);
 }

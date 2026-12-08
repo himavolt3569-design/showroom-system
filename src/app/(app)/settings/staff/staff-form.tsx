@@ -3,6 +3,7 @@
 import { Camera, CircleAlert, CircleCheck } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useId, useRef, useState } from "react";
+import { Select } from "@/components/select";
 import type { Messages } from "@/lib/i18n";
 import { HandoverCard } from "./handover-card";
 import type { FormProblem, StaffFormState } from "./actions";
@@ -90,19 +91,14 @@ function StaffFormRound({ mode, action, values, photoUrl, roles, text, onAnother
           {roles && (
             <div className="flex flex-col gap-1.5">
               <label htmlFor={field("role")} className="text-label">{text.role}</label>
-              <select
+              <Select
                 id={field("role")}
                 name="roleId"
-                required
                 defaultValue={shown?.roleId ?? ""}
-                aria-invalid={has("badRole") || undefined}
-                className={`${input} appearance-auto`}
-              >
-                <option value="" disabled>{text.pickRole}</option>
-                {roles.map((role) => (
-                  <option key={role.id} value={role.id}>{role.name}</option>
-                ))}
-              </select>
+                placeholder={text.pickRole}
+                options={roles.map((role) => ({ value: role.id, label: role.name }))}
+                invalid={has("badRole")}
+              />
             </div>
           )}
 
