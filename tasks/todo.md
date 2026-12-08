@@ -141,10 +141,16 @@ Open client questions for this are in [docs/client-questions-2026-12-08.md](../d
 - A reusable type-or-pick box that creates a new value when nothing matches.
 - The Product Categories page with tiles, as in the mockup.
 
-- [ ] Typing a new brand in the box adds it. Typing an existing one picks it, ignoring letter case.
-- [ ] Copes with 100+ categories: search, with tiles for the main ones only.
+- [x] Typing a new brand in the box adds it. Typing an existing one picks it, ignoring letter case.
+- [x] Copes with 100+ categories: search, with tiles for the main ones only.
+- [x] Menu items hide for people without the permission (Products and Categories need "See products" or "Add and edit products").
 
-**Depends on:** T7. **Files:** `supabase/migrations/*_catalog.sql`, `src/components/combobox.tsx`, `src/app/(app)/inventory/categories/*`. **Size:** M
+**Verify:** `src/lib/catalog-rules.test.ts`; `e2e/catalog.spec.ts` (add/pick ignoring case, delete rules, Deleted items, view-only staff, hidden menu item). Approved by the developer and committed (2026-12-08).
+**Depends on:** T7. **Files:** `supabase/migrations/20261208052507_catalog.sql`, `src/components/type-or-pick.tsx`, `src/lib/{catalog,catalog-rules}.ts`, `src/app/(app)/inventory/categories/*` (incl. `[id]/`, `brands/`), `src/components/shell/gate.tsx`. **Size:** M
+- [x] **Category photos** (developer, 2026-12-08): a free online photo (Openverse, CC0/public domain) is found by itself when a category is added, if one clearly fits; pick another, upload from the device, or remove it.
+- [x] **Number cards on top, as filters** (developer, 2026-12-08): Total Categories shows every category as photo tiles with search; Total Products shows the product list.
+
+**Later:** product counts and "can't delete while products use it" (T9); Stock Value and Low Stock cards become filters with Stock (T13).
 
 ### T9. Products and sizes (variants), units, prices, discount, commission %
 **What:**

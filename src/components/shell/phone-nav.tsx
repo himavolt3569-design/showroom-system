@@ -6,20 +6,21 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { Ellipsis, X } from "lucide-react";
 import type { Lang, Messages } from "@/lib/i18n";
+import { Gate } from "./gate";
 import { ALL_LINKS, TAB_KEYS, activeHref, findLink } from "./nav";
 import { LanguageSwitch } from "./language-switch";
 import { NotificationsBell } from "./top-bar";
 import { SideMenu } from "./side-menu";
 import type { ShellUser } from "./user";
 
-type Props = { nav: Messages["nav"]; shell: Messages["shell"]; lang: Lang; user: Promise<ShellUser> };
+type Props = { nav: Messages["nav"]; shell: Messages["shell"]; lang: Lang; user: Promise<ShellUser>; allowed: Promise<string[]> };
 
 /**
  * Phone layout (under 768px, DESIGN-SYSTEM.md section 8): an ivory top bar with
  * the logo icon, screen title and bell; white bottom tabs; and the green side
  * menu sliding out from "More".
  */
-export function PhoneNav({ nav, shell, lang, user }: Props) {
+export function PhoneNav({ nav, shell, lang, user, allowed }: Props) {
   const pathname = usePathname();
   const active = activeHref(pathname);
   const current = ALL_LINKS.find((link) => link.href === active);
@@ -41,28 +42,29 @@ export function PhoneNav({ nav, shell, lang, user }: Props) {
 
       <nav
         aria-label={nav.mainMenu}
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-divider bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 flex border-t border-divider bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         {TAB_KEYS.map((key) => {
           const link = findLink(key);
           const on = link.href === active;
           return (
-            <Link
-              key={key}
-              href={link.href}
-              aria-current={on ? "page" : undefined}
-              className={`flex h-16 flex-col items-center justify-center gap-1 text-caption ${on ? "font-semibold text-green" : "font-normal text-text-muted"}`}
-            >
-              <link.icon size={24} strokeWidth={on ? 2.2 : 1.9} aria-hidden="true" />
-              <span className="max-w-full truncate px-1">{key === "dashboard" ? nav.home : nav[key]}</span>
-            </Link>
+            <Gate key={key} link={link} allowed={allowed}>
+              <Link
+                href={link.href}
+                aria-current={on ? "page" : undefined}
+                className={`flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-caption ${on ? "font-semibold text-green" : "font-normal text-text-muted"}`}
+              >
+                <link.icon size={24} strokeWidth={on ? 2.2 : 1.9} aria-hidden="true" />
+                <span className="max-w-full truncate px-1">{key === "dashboard" ? nav.home : nav[key]}</span>
+              </Link>
+            </Gate>
           );
         })}
         <button
           type="button"
           onClick={() => drawer.current?.showModal()}
           aria-haspopup="dialog"
-          className="flex h-16 flex-col items-center justify-center gap-1 text-caption font-normal text-text-muted"
+          className="flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-caption font-normal text-text-muted"
         >
           <Ellipsis size={24} strokeWidth={1.9} aria-hidden="true" />
           {nav.more}
@@ -83,7 +85,7 @@ export function PhoneNav({ nav, shell, lang, user }: Props) {
         >
           <X size={24} strokeWidth={1.9} aria-hidden="true" />
         </button>
-        <SideMenu nav={nav} shell={shell} user={user} variant="drawer" />
+        <SideMenu nav={nav} shell={shell} user={user} allowed={allowed} variant="drawer" />
       </dialog>
     </>
   );

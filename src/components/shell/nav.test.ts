@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeHref } from "./nav";
+import { activeHref, canSeeLink, findLink } from "./nav";
 
 describe("activeHref", () => {
   it("picks the exact page", () => {
@@ -23,5 +23,25 @@ describe("activeHref", () => {
 
   it("doesn't match a page that only starts with the same letters", () => {
     expect(activeHref("/salesman")).toBeUndefined();
+  });
+});
+
+describe("canSeeLink", () => {
+  it("hides Products and Categories without a products permission", () => {
+    expect(canSeeLink(findLink("categories"), ["stock.view"])).toBe(false);
+    expect(canSeeLink(findLink("products"), [])).toBe(false);
+  });
+
+  it("shows them with either See products or Edit products", () => {
+    expect(canSeeLink(findLink("categories"), ["products.view"])).toBe(true);
+    expect(canSeeLink(findLink("categories"), ["products.edit"])).toBe(true);
+  });
+
+  it("keeps links without a permission for everyone", () => {
+    expect(canSeeLink(findLink("dashboard"), [])).toBe(true);
+  });
+
+  it("keeps the Categories item lit on its brand and category pages", () => {
+    expect(activeHref("/inventory/categories/brands")).toBe("/inventory/categories");
   });
 });

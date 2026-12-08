@@ -1,9 +1,9 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-08, at **Checkpoint B** (end of T7: change log and Deleted items). T1–T7 are committed and pushed (T7 = `2136c4c`, new build order = `0358fe1`). The developer approved Checkpoint B.
+- **Written:** 2026-12-08, after **T8 was built** (categories, sub-categories, brands, type-or-pick box) **plus the developer's first changes to it** (category photos, number cards on top as filters). T1–T7 are committed and pushed (T7 = `2136c4c`). **T8 is approved by the developer and committed** (the commit after `ec96f16`; **not pushed yet**). Both its migrations are pushed to Supabase (with the developer's OK).
 - **The build order changed** (client's request, 2026-12-08): after T7, work in the order at the top of [tasks/todo.md](../tasks/todo.md). The showroom counter (T23) and staff sales dashboards (T24) moved up from Phase 3; purchase bills (T15) moved up.
 - **For:** the next session, human or AI. Read this first, then:
-  1. [tasks/todo.md](../tasks/todo.md), the work to do (T1–T6 are ticked)
+  1. [tasks/todo.md](../tasks/todo.md), the work to do (T1–T7 are ticked; follow the build order at its top)
   2. [tasks/plan.md](../tasks/plan.md), why it's done that way
   3. [SPEC-draft.md](SPEC-draft.md), the rules
   4. [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), the look
@@ -82,6 +82,24 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   - **Page** `/settings/records`: tabs Change log / Deleted items, filter by person (incl. System) and AD dates (Nepal days), latest 200. Rows added together (a new role's switches) show as one line. Restore button (Super Admin).
   - **Tests:** 79 unit tests (8 new in `audit-rules.test.ts`); `e2e/records.spec.ts` (3). Full e2e: 13 pass. The e2e reuses one role, **"E2E Test Role"**, left in Deleted items; remove it at T22 with the test logins.
   - **Checked by screenshots** (laptop and phone): log, Deleted items, Delete role button.
+
+- [x] **T8** (2026-12-08, approved by the developer: "Looks good, commit"; committed, not pushed yet): categories, sub-categories and brands.
+  - **Database:** migration `20261208052507_catalog.sql` (pushed with the developer's OK, after a PGlite test run of all 6 migrations with 23 rule checks). Tables `categories` (name, `is_main` = big tile, sort), `sub_categories` (one level, under a category), `brands`. Names are tidied (`tidy_name()`: trimmed, single spaces) and unique among live rows **ignoring letter case** (`lower(name)` partial indexes). `pick_or_add_category(name)`, `pick_or_add_sub_category(category, name)`, `pick_or_add_brand(name)` return `{id, name, added}`: the live row with that name, or a new one (safe if two people add the same name at once). The first 10 categories become tiles by themselves. T7 pattern on all 3 (soft delete, `audit_row('all','id')`, `deleted_items` view). A category with live sub-categories can't be deleted (`category_in_use`); a sub-category can't be live under a deleted category (`category_deleted`). RLS: read with `products.view` or `products.edit`; add/rename/delete with `products.edit`.
+  - **Type-or-pick box** `src/components/type-or-pick.tsx` (ARIA combobox): type to filter; a name that exists in any letter case is picked, never copied; otherwise the last choice is "Add “…”". ↓/↑, Enter, Escape. Enter picks the highlighted choice (the first match), so to add "Rice" when "Rice Bran" exists, arrow down to "Add". Optional `name` prop sends the picked id with a form (for T9's product form). Rules in `src/lib/catalog-rules.ts` (+ 10 tests).
+  - **Pages:** `/inventory/categories` copies the Product Categories mockup: title, **Brands** button, orange **Add Category** (round ＋ on a phone) that opens the type-or-pick box; up to 10 big tiles (photo area is a green placeholder until photo upload in T10); "All Categories" searchable list (instead of the mockup's checkbox filters, for 100+ categories) beside the Product List (empty until T9/T10); 4 coloured number cards (Total Products, Total Categories real; Stock Value and Low Stock say "Comes with Stock"). `/inventory/categories/[id]`: rename, "Show as a big tile" switch, sub-categories (type-or-pick, rename, delete), Delete category. `/inventory/categories/brands`: one find-or-add box and the list with rename/delete. View-only staff see everything read-only.
+  - **Menu items now hide** for people who can't use them: Products and Categories need `products.view` or `products.edit` (`permissions` on the link in `nav.ts`, `Gate` in `src/components/shell/gate.tsx`). Only gated links wait for the permissions; the rest of the menu shows at once. The phone's bottom tabs are a flex row now, so a hidden tab leaves no gap.
+  - **Records:** the 3 tables can be restored from Deleted items (restoring a sub-category whose category is deleted says so). Log lines name the category/brand.
+  - **Product counts are 0** everywhere until T9 adds products (`productCount` in `src/lib/catalog.ts`; T9 must count them and also refuse deleting a category, sub-category or brand that has products).
+  - **Tests:** 93 unit tests; `e2e/catalog.spec.ts` (3: brand add/pick ignoring case; Add Category opens existing/adds new, sub-categories, delete rules, Deleted items; Storekeeper is read-only and loses the menu item when "See products" is off). Full e2e: 16 pass. Test rows are named "E2E …" and end in Deleted items; remove them at T22 with the test logins.
+  - **Checked by screenshots** at 1440, 820 and 390px (laptop, tablet, phone).
+  - Live categories **"Noodles"** and **"toilet cleaner"** were made by the developer while trying it. Left alone ("toilet cleaner" got a robot-vacuum photo under the first, looser photo rule; change it in its Photo card).
+  - **Developer's changes after the first look (2026-12-08):**
+    - **Category photos.** The developer chose **real free photos from online** (over Fluent 3D emoji or animated emoji). Migration `20261208060552_category_photos.sql` (pushed with OK): `categories.photo_path`, `categories.photo_credit` (title, creator, licence, source, link), public bucket `category-photos` (1 MB, images; only the server uploads, as the person, so the log names them).
+    - **Source: Openverse** (`api.openverse.org`, no key, 1,000 searches/day), **CC0 and public domain only**, so no payment or credit is needed. Measured: searches take 8–16 s and about 4 in 10 answer 504. So: StockSnap and all sources are searched at once, each call has a 20 s limit, a failed search is tried once more, good answers are remembered for a day (per server instance), and the chosen photo's 600px copy (~20 KB) is **copied into our bucket**, so nothing depends on Openverse afterwards.
+    - **Automatic photo:** adding a category starts a search after the page has answered (`after()`; about 10–30 s). `src/lib/photo-rules.ts` turns the name into search words (drops "category", "items"…; ~45 Nepali/romanised shop words such as chamal → rice, kirana → grocery, चाउचाउ → instant noodles), then picks a photo **only if it is from StockSnap and its title says every word** ("Basket Groceries" for grocery). Otherwise no photo: tags are loose ("Robot Vacuum" is tagged cleaner) and other public-domain sources are often old scanned adverts. Tested with 8 names: 6 got good photos; Stationery and Toilet Cleaner got none, which is the intended result.
+    - **Photo card** on each category page: the photo with its credit and link, **Find photos online** (searches at once with the name's words; 18 results, best first; tap one to use it), **Upload from device** (made ≤800px WebP in the browser), **Remove photo** (old files stay in storage). Categories page: tiles and list rows show photos; editors see "N categories have no photo yet. [Find photos]" (up to 10 at a time, in the background).
+    - **Number cards moved to the top** and became filters: **Total Categories** → every category as a photo tile with a search box (`?show=all`); **Total Products** → the product list (`?show=products`); tap again to go back. The active card has a ring and a tick. Stock Value and Low Stock stay plain until Stock (T13), then become filters too. On small phones the cards hide their icons so the labels fit.
+    - **Tests:** 102 unit tests (photo rules: 9); `e2e/catalog.spec.ts` now also uploads a photo from the device and checks the card filters (4 tests). The online search is checked by hand only (it depends on Openverse). Full e2e: 17 pass.
 
 **Vercel:** https://showroomsystem.vercel.app/ works (checked 2026-12-08: login page opens, `/api/health` reaches the database). Still open: which Vercel account is the final home, and whether **pasalpal.com** is bought (T22).
 
@@ -170,6 +188,15 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `src/lib/audit-rules.ts` (+ test), `src/lib/audit.ts` | T7: which fields a log line shows, grouping, Nepal-day ranges; reading the log, names and deleted items |
 | `src/app/(app)/settings/records/*` | T7 Records page (log + Deleted items), restore action and button |
 | `e2e/records.spec.ts` | T7 Playwright tests |
+| `supabase/migrations/20261208052507_catalog.sql` | T8: categories, sub-categories, brands, pick-or-add functions |
+| `src/lib/catalog-rules.ts` (+ test), `src/lib/catalog.ts` | T8: name rules (tidy, compare, match) and reading categories/brands |
+| `src/components/type-or-pick.tsx` | T8: the reusable type-or-pick box |
+| `src/app/(app)/inventory/categories/*` | T8: Categories page, `[id]/` (one category), `brands/`, `actions.ts`, `catalog-ui.tsx` |
+| `src/components/shell/gate.tsx` | T8: hides a menu link without its permission |
+| `supabase/migrations/20261208060552_category_photos.sql` | T8: category photo columns and the `category-photos` bucket |
+| `src/lib/photo-rules.ts` (+ test), `src/lib/photo-search.ts` | T8: search words and ranking for photos; Openverse search, saving a photo |
+| `src/app/(app)/inventory/categories/photo-actions.ts`, `[id]/photo-card.tsx` | T8: photo search/choose/upload/remove, and the Photo card |
+| `e2e/catalog.spec.ts` | T8 Playwright tests |
 | `src/components/coming-soon.tsx` | Page header, loading skeleton, "Coming soon" card |
 | `src/lib/format.ts` (+ test) | Rs with lakh/crore |
 | `src/lib/nepali-date.ts` (+ test) | BS ↔ AD, Nepal date, fiscal year |
@@ -189,7 +216,17 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 ## 4. What changed
 
-**This session (T6 commit, new order, T7), 2026-12-08:**
+**This session (T8), 2026-12-08:**
+- Read the handoff and docs, then built T8 (above). One question to the developer: OK to push the catalog migration (yes).
+- **Design decisions (mine, easy to change at the click-through):**
+  - Brands have their own page, reached from a **Brands** button on the Categories page (the mockup has no place for brands, and the menu stays as it is).
+  - Add Category is a type-or-pick box, so typing an existing name opens it instead of making a copy.
+  - The mockup's "Category Filters" checkboxes became a searchable "All Categories" list; filters return with the product list (T10).
+  - Category photos wait for T10's photo upload.
+  - Sub-categories are one level deep (spec: Category → Sub-category → Product).
+- **Developer's changes after a first look:** photos for categories ("animated but clean… copyright-free… upload from the device too"), and the number cards at the top as clickable filters. Asked which photos: offered Fluent 3D emoji (recommended), real photos, or animated emoji; **the developer chose real photos.** Then asked OK to push the photo migration (yes).
+
+**Earlier this day (T6 commit, new order, T7), 2026-12-08:**
 - **Client feedback** (relayed by the developer): (1) each staff member's sales dashboard (day, week, month); (2) next he wants sales, purchase / item entry, categories, POS and barcodes; (3) Harpic bought as 1, 2 or 3 pieces at different prices. **Developer approved a new order:** T7 → T8–T13 → T15 → T16–T17 → **T23 showroom counter (internet only)** → **T24 staff sales dashboard** → T14, T18–T22. Quantity prices are in T9 (default: set prices, cheapest mix for the customer, in paisa). Plan, todo and spec updated (not yet committed).
 - **T6 committed and pushed** (`37d171c`) after the developer's OK. Vercel site confirmed working.
 - **T7 built** (above). Migration pushed with the developer's OK.
@@ -201,7 +238,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 - **Developer's click-through of T5:** "pretty okay", but (1) the Add Staff form sat on the left: now centered (`mx-auto`), and (2) staff must be **permission based**, with roles like salesman, agent, manager. That is T6, started straight away.
 - **T6 decisions (developer):** starting roles Manager, Storekeeper, Accountant, **Salesman**, Agent; Super Admin adds and renames roles himself.
 - **T6 code:** permission rule (TS + SQL), Permissions page, role picker on staff forms, a person's own switches, read-only staff list for `staff.view`.
-- **Commits:** `342471f` (T5 + centering), pushed as `himavolt3569-design`. **T6 not committed.**
+- **Commits:** `342471f` (T5 + centering), pushed as `himavolt3569-design`. T6 was committed later, after the click-through (`37d171c`).
 - **Design decisions:**
   - The QR holds a **one-time login link** (Supabase `generateLink` magic link, no email sent), never the password. If the link can't be made, the password still works and the QR is left out.
   - **Every request reads the profile**, so switching off works at the next click even though login tokens last an hour. Plus a Supabase ban and deleted sessions as extra locks.
@@ -253,22 +290,26 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | **T5: new `PageProps<"/settings/staff/[id]">` types errored in `tsc`** | Route types are generated by `next dev`/`next build`; run the build, not bare `tsc`. |
 | **T7: the Permissions page broke ("column roles.deleted_at does not exist")** | The new code ran before its migration was pushed. Expected; fixed by the push. **Rule:** when code and a migration land together, push the migration (with OK) before clicking through. |
 | **T7: Docker isn't running here, so `supabase start` can't test SQL** | Test migrations on PGlite instead: in the scratchpad, `npm i @electric-sql/pglite@0.3`, stub `auth.uid()`, `auth.jwt()`, the 3 roles, `auth.users`, `auth.sessions` and `storage.buckets`, then run every migration in order. Caught nothing this time, but takes a minute. |
+| **T8: Playwright `getByRole("status")` found two elements** | The top bar's "All Systems Online" is a status too. Look inside `main` (same as the alert rule from T4). |
+| **T8: Openverse is slow and often answers 504** | Measured 8–16 s per search, about 4 in 10 failing. Built around it (parallel sources, time limits, one retry, a day's memory, background search, photos copied to our bucket). If it gets worse, a **Pexels** key (free, the developer signs up) would be faster and better; `photo-search.ts` is the one place to change. |
+| **T8: first automatic photos were wrong for some names** | Matching on tags picked a robot vacuum for "Toilet Cleaner" and a fashion photo for "Stationery"; other sources gave 1909 adverts. Now only StockSnap photos whose title says every word are picked by themselves. |
+| **T8: logging in as test staff without the temporary-password dance** | `e2e/catalog.spec.ts` sets `must_change_password=false` with the secret key and opens a one-time `generateLink` login (like the QR). Reuse `logInAsStaff()` for staff-side checks. |
 | **Vercel: the site "didn't open" after adding env vars** (fixed: it works now) | Not confirmed yet. Most likely the deployment was made before the vars existed (`NEXT_PUBLIC_` values are built in, so a redeploy is needed). A missing var makes every page fail in the proxy (500). The `E2E_ADMIN_*` vars don't belong on Vercel. |
 
 ## 6. Next step
 
 Do these in order.
 
-1. **Checkpoint B is done** (T7 approved, committed and pushed).
+1. **Push T8** to GitHub as `himavolt3569-design`, once the developer says so (T8 is committed and approved).
 2. **The developer creates Prem Sir's real login:** `pnpm admin:create --email <his email> --name "Prem Sir"`. An AI must not handle his password. (Checkpoint B's first box is him using it.)
 3. **Send Prem Sir [client-questions-2026-12-08.md](client-questions-2026-12-08.md).** Don't wait for answers; they matter from T9 on.
-4. **T8 (categories, brands, type-or-pick box).** From T8 on, every new table:
+4. **T9 (products, sizes, units, prices, quantity prices).** Use `TypeOrPick` with `name=` for category, sub-category and brand on the product form, with `pickOrAdd*` from `inventory/categories/actions.ts`. Count products in `src/lib/catalog.ts`, and refuse deleting a category/sub-category/brand that has live products (extend `category_delete_check()` and add checks for the other two). Every new table, as before:
    - gets `deleted_at` / `deleted_by` + `stamp_deleted()`, the `audit_row('all', 'id')` trigger (`'super_admin'` for cost tables), and a line in the `deleted_items` view (add the table to `RESTORABLE` in `records/actions.ts` and its name to `records.tables` in the messages);
    - uses `has_permission('...')` in RLS and `can('...')` in pages, and hides menu items the person can't use;
    - filters `deleted_at is null` everywhere it lists live rows.
    - Secret-key writes pass `createAdminClient(me.id)`.
 5. **Next.js 16.5.1 is out** (the dev overlay says 16.5.0 is stale). Upgrade only if the developer asks.
-6. **Still open:** the Nepali labels check (now including Records), the logo files, and C1b.
+6. **Still open:** the Nepali labels check (now including Records and Categories), the logo files, and C1b.
 
 ### How to work with this developer
 

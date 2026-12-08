@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { getCurrentUser } from "@/lib/auth";
 import { messagesFor, type Messages } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
+import { getMyPermissions } from "@/lib/permissions";
 import type { ShellUser } from "./user";
 import { PhoneNav } from "./phone-nav";
 import { SideMenu } from "./side-menu";
@@ -17,6 +18,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
   // Not awaited: the person's name streams into the menu and top bar, so the
   // page itself never waits for it (Next.js guide: authentication-with-cache-components.md).
   const user = shellUser(shell);
+  const allowed = menuPermissions();
 
   return (
     <div lang={lang} className="min-h-dvh md:flex">
@@ -26,10 +28,10 @@ export async function AppShell({ children }: { children: ReactNode }) {
       >
         {shell.skipToContent}
       </a>
-      <SideMenu nav={nav} shell={shell} user={user} variant="responsive" />
+      <SideMenu nav={nav} shell={shell} user={user} allowed={allowed} variant="responsive" />
       <div className="min-w-0 flex-1">
         <TopBar shell={shell} lang={lang} user={user} />
-        <PhoneNav nav={nav} shell={shell} lang={lang} user={user} />
+        <PhoneNav nav={nav} shell={shell} lang={lang} user={user} allowed={allowed} />
         <main id="content" className="px-4 pt-2 pb-24 md:px-5 md:pt-3 md:pb-6 lg:pr-4.5">
           {children}
         </main>
@@ -53,4 +55,9 @@ export function AppShellFallback() {
       <div className="fixed inset-x-0 bottom-0 h-16 border-t border-divider bg-surface md:hidden" />
     </div>
   );
+}
+
+/** What the person may do, for hiding menu items they can't use (T8). */
+async function menuPermissions(): Promise<string[]> {
+  return [...(await getMyPermissions())];
 }

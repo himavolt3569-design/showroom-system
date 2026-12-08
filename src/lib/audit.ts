@@ -25,20 +25,31 @@ type LogDbRow = {
   new_values: Record<string, unknown> | null;
 };
 
-/** id → name, for people and roles (deleted roles too). */
-export type Names = { people: Map<string, string>; roles: Map<string, string> };
+/** id → name, for people, roles and the catalog (deleted ones too). */
+export type Names = { people: Map<string, string>; roles: Map<string, string>; catalog: Map<string, string> };
 
 export async function loadNames(): Promise<Names> {
   const admin = createAdminClient();
-  const [people, roles] = await Promise.all([
+  const [people, roles, categories, subs, brands] = await Promise.all([
     admin.from("profiles").select("id, full_name"),
     admin.from("roles").select("id, name"),
+    admin.from("categories").select("id, name"),
+    admin.from("sub_categories").select("id, name, category_id"),
+    admin.from("brands").select("id, name"),
   ]);
-  if (people.error) throw new Error(`Couldn't read names: ${people.error.message}`);
-  if (roles.error) throw new Error(`Couldn't read role names: ${roles.error.message}`);
+  for (const result of [people, roles, categories, subs, brands]) {
+    if (result.error) throw new Error(`Couldn't read names for the log: ${result.error.message}`);
+  }
+  const catalog = new Map<string, string>();
+  for (const c of categories.data as { id: string; name: string }[]) catalog.set(c.id, c.name);
+  for (const s of subs.data as { id: string; name: string; category_id: string }[]) {
+    catalog.set(s.id, `${catalog.get(s.category_id) ?? "—"} › ${s.name}`);
+  }
+  for (const b of brands.data as { id: string; name: string }[]) catalog.set(b.id, b.name);
   return {
     people: new Map((people.data as { id: string; full_name: string }[]).map((p) => [p.id, p.full_name])),
     roles: new Map((roles.data as { id: string; name: string }[]).map((r) => [r.id, r.name])),
+    catalog,
   };
 }
 

@@ -4,15 +4,19 @@ import {
   Store, Tags, Truck, UserCog, Users, type LucideIcon,
 } from "lucide-react";
 import type { Messages } from "@/lib/i18n";
+import type { PermissionKey } from "@/lib/permission-rules";
 
 export type NavKey = keyof Messages["nav"];
 
 /** 1: built in Phase 1 (this phase); 2 and 3: later phases (docs/SPEC-draft.md section 7). */
 export type Phase = 1 | 2 | 3;
 
-export type NavLink = { key: NavKey; href: string; icon: LucideIcon; phase: Phase };
+/** `permissions`: shown only to people with at least one of them (Super Admin has all). */
+export type NavLink = { key: NavKey; href: string; icon: LucideIcon; phase: Phase; permissions?: readonly PermissionKey[] };
 export type NavGroup = { key: NavKey; icon: LucideIcon; children: NavLink[] };
 export type NavItem = NavLink | NavGroup;
+
+const PRODUCTS = ["products.view", "products.edit"] as const;
 
 /**
  * The side menu, in the order of the approved Dashboard mockup (AURA layout).
@@ -27,8 +31,8 @@ export const NAV: NavItem[] = [
     key: "inventory",
     icon: Package,
     children: [
-      { key: "products", href: "/inventory/products", icon: Boxes, phase: 1 },
-      { key: "categories", href: "/inventory/categories", icon: Tags, phase: 1 },
+      { key: "products", href: "/inventory/products", icon: Boxes, phase: 1, permissions: PRODUCTS },
+      { key: "categories", href: "/inventory/categories", icon: Tags, phase: 1, permissions: PRODUCTS },
       { key: "stock", href: "/inventory/stock", icon: Package, phase: 1 },
       { key: "transfers", href: "/inventory/transfers", icon: ArrowLeftRight, phase: 2 },
       { key: "expiry", href: "/inventory/expiry", icon: CalendarClock, phase: 1 },
@@ -83,4 +87,9 @@ export function activeHref(pathname: string): string | undefined {
     if (matches && (!best || href.length > best.length)) best = href;
   }
   return best;
+}
+
+/** Whether a menu link shows for someone with these permissions. */
+export function canSeeLink(link: NavLink, allowed: readonly string[]): boolean {
+  return !link.permissions || link.permissions.some((key) => allowed.includes(key));
 }

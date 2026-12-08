@@ -18,7 +18,7 @@ export function RestoreButton({ table, id, label, text }: { table: string; id: s
       setMessage(
         result.ok
           ? { good: true, text: fill(text.restored, { name: label }) }
-          : { good: false, text: result.reason === "nameTaken" ? text.nameTaken : text.failed },
+          : { good: false, text: result.reason === "nameTaken" ? text.nameTaken : result.reason === "parentDeleted" ? text.parentDeleted : text.failed },
       );
     });
   }

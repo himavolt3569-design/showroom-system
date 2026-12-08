@@ -19,7 +19,7 @@ export type Change = { field: string; from: unknown; to: unknown };
 /** Never shown: keys, stamps, and fields the action itself already says. */
 const HIDDEN = new Set([
   "id", "created_at", "created_by", "updated_at", "updated_by", "deleted_at", "deleted_by",
-  "switched_off_at", "switched_off_by", "role",
+  "switched_off_at", "switched_off_by", "role", "photo_credit",
 ]);
 
 /** Starting values not worth listing when something is added. */

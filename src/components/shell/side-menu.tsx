@@ -7,6 +7,7 @@ import { Suspense, use, useState } from "react";
 import { ChevronDown, CirclePlay, Headset, LogOut } from "lucide-react";
 import { logout } from "@/lib/auth-actions";
 import type { Messages } from "@/lib/i18n";
+import { Gate } from "./gate";
 import { NAV, activeHref, isGroup, type NavGroup, type NavLink } from "./nav";
 import { Avatar, type ShellUser } from "./user";
 
@@ -15,6 +16,8 @@ type Props = {
   shell: Messages["shell"];
   /** The logged-in person, still on its way: only their spot at the bottom waits for it. */
   user: Promise<ShellUser>;
+  /** The person's permissions, still on their way: hides menu items they can't use. */
+  allowed: Promise<string[]>;
   /** "responsive": icon rail on a tablet, full menu on a laptop. "drawer": always full (phone). */
   variant: "responsive" | "drawer";
 };
@@ -28,7 +31,7 @@ const row = `${item} h-10 px-3.5 text-nav`;
 const state = (on: boolean) =>
   on ? "bg-white font-semibold text-green" : "text-on-green-muted hover:bg-white/10 hover:text-white";
 
-export function SideMenu({ nav, shell, user, variant }: Props) {
+export function SideMenu({ nav, shell, user, allowed, variant }: Props) {
   const pathname = usePathname();
   const active = activeHref(pathname);
   const drawer = variant === "drawer";
@@ -55,18 +58,19 @@ export function SideMenu({ nav, shell, user, variant }: Props) {
       <nav aria-label={nav.mainMenu} className="mt-5.5 flex flex-col gap-0.5">
         {NAV.map((entry) =>
           isGroup(entry) ? (
-            <MenuGroup key={entry.key} group={entry} nav={nav} active={active} rail={rail} drawer={drawer} />
+            <MenuGroup key={entry.key} group={entry} nav={nav} active={active} rail={rail} drawer={drawer} allowed={allowed} />
           ) : (
-            <Link
-              key={entry.key}
-              href={entry.href}
-              aria-current={entry.href === active ? "page" : undefined}
-              title={drawer ? undefined : nav[entry.key]}
-              className={`${row} ${rail} ${state(entry.href === active)}`}
-            >
-              <entry.icon {...ICON} />
-              <span className={label}>{nav[entry.key]}</span>
-            </Link>
+            <Gate key={entry.key} link={entry} allowed={allowed}>
+              <Link
+                href={entry.href}
+                aria-current={entry.href === active ? "page" : undefined}
+                title={drawer ? undefined : nav[entry.key]}
+                className={`${row} ${rail} ${state(entry.href === active)}`}
+              >
+                <entry.icon {...ICON} />
+                <span className={label}>{nav[entry.key]}</span>
+              </Link>
+            </Gate>
           ),
         )}
       </nav>
@@ -133,9 +137,10 @@ type GroupProps = {
   active: string | undefined;
   rail: string;
   drawer: boolean;
+  allowed: Promise<string[]>;
 };
 
-function MenuGroup({ group, nav, active, rail, drawer }: GroupProps) {
+function MenuGroup({ group, nav, active, rail, drawer, allowed }: GroupProps) {
   const holdsActive = group.children.some((child) => child.href === active);
   // Opens by itself when one of its pages is shown; a tap opens or closes it.
   const [toggled, setToggled] = useState<boolean | null>(null);
@@ -170,9 +175,11 @@ function MenuGroup({ group, nav, active, rail, drawer }: GroupProps) {
       {open && (
         <ul id={listId} className={`${drawer ? "" : "hidden lg:flex"} flex-col gap-0.5`}>
           {group.children.map((child) => (
-            <li key={child.key}>
-              <SubLink link={child} name={nav[child.key]} current={child.href === active} />
-            </li>
+            <Gate key={child.key} link={child} allowed={allowed}>
+              <li>
+                <SubLink link={child} name={nav[child.key]} current={child.href === active} />
+              </li>
+            </Gate>
           ))}
         </ul>
       )}

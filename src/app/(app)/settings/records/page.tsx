@@ -230,6 +230,10 @@ function rowLabel(entry: Entry, names: Names, messages: Messages): string {
       return `${personName} · ${many ?? permissionLabel(key.permission_key, messages)}`;
     case "feature_switches":
       return many ?? permissionLabel(key.permission_key, messages);
+    case "categories":
+    case "sub_categories":
+    case "brands":
+      return names.catalog.get(id(key.id)) ?? String(row.newValues?.name ?? row.oldValues?.name ?? "—");
     default:
       return JSON.stringify(key);
   }
@@ -242,9 +246,10 @@ function fieldLabel(field: string, text: Text): string {
 function showValue(field: string, value: unknown, names: Names, text: Text): string {
   if (field === "allowed") return value === null ? text.followRole : value ? text.on : text.off;
   if (field === "is_on" || field === "is_active") return value ? text.on : text.off;
-  if (field === "must_change_password") return value ? text.yes : text.no;
+  if (field === "must_change_password" || field === "is_main") return value ? text.yes : text.no;
   if (value === null || value === undefined || value === "") return text.empty;
   if (field === "role_id") return names.roles.get(String(value)) ?? "—";
+  if (field === "category_id") return names.catalog.get(String(value)) ?? "—";
   if (field === "photo_path") return text.newPhoto;
   return String(value);
 }
