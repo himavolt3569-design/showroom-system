@@ -26,7 +26,7 @@ export async function choosePassword(_previous: PasswordState, formData: FormDat
   }
 
   // Only the server may clear the first-login flag.
-  const { error: flagError } = await createAdminClient()
+  const { error: flagError } = await createAdminClient(me.id)
     .from("profiles")
     .update({ must_change_password: false })
     .eq("id", me.id);

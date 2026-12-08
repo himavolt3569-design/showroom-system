@@ -47,7 +47,7 @@ async function readForm(
 
 async function roleExists(id: string): Promise<boolean> {
   const supabase = await createClient();
-  const { data } = await supabase.from("roles").select("id").eq("id", id).maybeSingle();
+  const { data } = await supabase.from("roles").select("id").eq("id", id).is("deleted_at", null).maybeSingle();
   return Boolean(data);
 }
 
@@ -58,7 +58,7 @@ export async function createStaff(_previous: StaffFormState, formData: FormData)
   const { input, roleId, photo } = form;
   const values = { ...input, roleId };
 
-  const admin = createAdminClient();
+  const admin = createAdminClient(me.id);
   const password = makeTempPassword();
   const { data, error } = await admin.auth.admin.createUser({
     email: input.email,
@@ -106,7 +106,7 @@ export async function createStaff(_previous: StaffFormState, formData: FormData)
 }
 
 export async function updateStaff(id: string, _previous: StaffFormState, formData: FormData): Promise<StaffFormState> {
-  await requireSuperAdmin();
+  const me = await requireSuperAdmin();
   const current = await getStaff(id);
   const isStaff = current?.role !== "super_admin";
   const form = await readForm(formData, isStaff);
@@ -115,7 +115,7 @@ export async function updateStaff(id: string, _previous: StaffFormState, formDat
   const values = { ...input, roleId };
   if (!current) return { status: "invalid", problems: ["failed"], values };
 
-  const admin = createAdminClient();
+  const admin = createAdminClient(me.id);
   if (input.email !== current.email) {
     const { error } = await admin.auth.admin.updateUserById(id, { email: input.email, email_confirm: true });
     if (error) {
@@ -192,7 +192,7 @@ export async function setLoginOn(id: string, turnOn: boolean): Promise<LoginActi
     return { ok: false };
   }
 
-  const admin = createAdminClient();
+  const admin = createAdminClient(me.id);
   const { error: banError } = await admin.auth.admin.updateUserById(id, { ban_duration: turnOn ? "none" : BAN_FOREVER });
   if (banError) console.error("setLoginOn: ban", banError.code, banError.message);
   if (!turnOn) {
@@ -208,7 +208,7 @@ export async function setLoginOn(id: string, turnOn: boolean): Promise<LoginActi
 export async function unlockStaff(id: string): Promise<LoginActionResult> {
   const found = await staffTarget(id);
   if (!found) return { ok: false };
-  const { error } = await createAdminClient().rpc("unlock_login", { p_email: found.target.email, p_unlocked_by: found.me.id });
+  const { error } = await createAdminClient(found.me.id).rpc("unlock_login", { p_email: found.target.email, p_unlocked_by: found.me.id });
   if (error) {
     console.error("unlockStaff:", error.message);
     return { ok: false };
@@ -227,7 +227,7 @@ export async function resetStaffPassword(id: string): Promise<LoginActionResult>
   if (!found) return { ok: false };
   const { me, target } = found;
 
-  const admin = createAdminClient();
+  const admin = createAdminClient(me.id);
   const password = makeTempPassword();
   const { error } = await admin.auth.admin.updateUserById(id, { password });
   if (error) {

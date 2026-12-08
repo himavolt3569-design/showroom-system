@@ -10,7 +10,7 @@ import { getLang } from "@/lib/i18n-server";
 import { isSuperAdminOnly } from "@/lib/permission-rules";
 import { loadPermissionSetup } from "@/lib/permissions";
 import { setGlobalSwitch, setRoleSwitch } from "./actions";
-import { AddRoleForm, RenameRoleForm } from "./role-forms";
+import { AddRoleForm, DeleteRoleButton, RenameRoleForm } from "./role-forms";
 
 // Permissions (T6): the roles on the left, the switches on the right. "For
 // everyone" is layer 1; each role is layer 2. Layer 3 (one person) is on that
@@ -115,6 +115,11 @@ async function PermissionsContent({ searchParams }: Pick<PageProps<"/settings/pe
               failedText={text.failed}
             />
           </div>
+          {!showEveryone && (
+            <div className="mt-2 border-t border-divider pt-1">
+              <DeleteRoleButton key={role.id} roleId={role.id} name={role.name} staffCount={role.staffCount} text={text} />
+            </div>
+          )}
         </section>
       </div>
     </>

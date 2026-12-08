@@ -228,6 +228,72 @@
       "cash.collect": "Collect cash",
       "cost.view": "See cost prices",
       "profit.view": "See profit"
-    }
+    },
+    "deleteRole": "Delete role",
+    "deleteRoleTitle": "Delete {role}?",
+    "deleteRoleText": "It moves to Deleted items (Settings → Records). You can restore it from there.",
+    "roleInUse": "To delete this role, first move its {count} staff to another role.",
+    "cancel": "Cancel",
+    "roleInUseNow": "Someone has this role now. Move them to another role first."
+  },
+  "records": {
+    "subtitle": "Every change: who, when, and what it was before. Deleted things wait here to be restored.",
+    "tabLog": "Change log",
+    "tabDeleted": "Deleted items",
+    "noAccess": "Only Super Admin, or staff allowed to see the change log, can open this page.",
+    "deletedOnlySuperAdmin": "Only Super Admin can see and restore deleted items.",
+    "person": "Person",
+    "everyone": "Everyone",
+    "system": "System",
+    "from": "From",
+    "to": "To",
+    "show": "Show",
+    "clear": "Clear",
+    "noEntries": "No changes for these filters.",
+    "noDeleted": "Nothing has been deleted.",
+    "more": "Showing the latest {count}. Choose dates to see older ones.",
+    "when": "When",
+    "who": "Who",
+    "what": "What",
+    "actions": {
+      "insert": "added",
+      "update": "changed",
+      "delete": "deleted",
+      "restore": "restored"
+    },
+    "tables": {
+      "profiles": "Staff",
+      "roles": "Role",
+      "role_permissions": "Role switch",
+      "person_permissions": "Person's switch",
+      "feature_switches": "Switch for everyone"
+    },
+    "manySwitches": "{count} switches",
+    "fields": {
+      "full_name": "Name",
+      "email": "Email",
+      "phone": "Phone",
+      "photo_path": "Photo",
+      "role_id": "Role",
+      "is_active": "Login",
+      "must_change_password": "Must choose a password",
+      "name": "Name",
+      "sort": "Order",
+      "allowed": "Switch",
+      "is_on": "Switch"
+    },
+    "on": "On",
+    "off": "Off",
+    "yes": "Yes",
+    "no": "No",
+    "followRole": "Follow role",
+    "empty": "empty",
+    "newPhoto": "new photo",
+    "deletedBy": "Deleted by {name}",
+    "restore": "Restore",
+    "restoring": "Restoring…",
+    "restored": "{name} is back.",
+    "nameTaken": "A role with this name exists now. Rename that one first, then restore.",
+    "failed": "Couldn't restore. Check the internet and try again."
   }
 }

@@ -35,7 +35,7 @@ export type PermissionSetup = {
 export async function loadPermissionSetup(): Promise<PermissionSetup> {
   const supabase = await createClient();
   const [roles, switches, roleRows, profiles] = await Promise.all([
-    supabase.from("roles").select("id, name, sort").order("sort").order("name"),
+    supabase.from("roles").select("id, name, sort").is("deleted_at", null).order("sort").order("name"),
     supabase.from("feature_switches").select("permission_key, is_on"),
     supabase.from("role_permissions").select("role_id, permission_key, allowed"),
     supabase.from("profiles").select("role_id").not("role_id", "is", null),

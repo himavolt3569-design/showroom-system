@@ -1,0 +1,97 @@
+import "server-only";
+import type { AuditAction, AuditRow } from "./audit-rules";
+import { nepalDayRange } from "./audit-rules";
+import { createAdminClient } from "./supabase/admin";
+import { createClient } from "./supabase/server";
+
+// Reading the change log and the Deleted items (T7). The rows are read as the
+// logged-in person, so RLS decides what they may see. Names for the ids in those
+// rows are looked up with the secret key, because staff with "See the change
+// log" can't read every profile.
+
+/** How many log rows one page shows. */
+export const LOG_LIMIT = 200;
+
+export type LogFilter = { person?: string; from?: string; to?: string };
+
+type LogDbRow = {
+  id: number;
+  at: string;
+  actor_id: string | null;
+  table_name: string;
+  row_key: Record<string, unknown>;
+  action: AuditAction;
+  old_values: Record<string, unknown> | null;
+  new_values: Record<string, unknown> | null;
+};
+
+/** id → name, for people and roles (deleted roles too). */
+export type Names = { people: Map<string, string>; roles: Map<string, string> };
+
+export async function loadNames(): Promise<Names> {
+  const admin = createAdminClient();
+  const [people, roles] = await Promise.all([
+    admin.from("profiles").select("id, full_name"),
+    admin.from("roles").select("id, name"),
+  ]);
+  if (people.error) throw new Error(`Couldn't read names: ${people.error.message}`);
+  if (roles.error) throw new Error(`Couldn't read role names: ${roles.error.message}`);
+  return {
+    people: new Map((people.data as { id: string; full_name: string }[]).map((p) => [p.id, p.full_name])),
+    roles: new Map((roles.data as { id: string; name: string }[]).map((r) => [r.id, r.name])),
+  };
+}
+
+export async function loadLog(filter: LogFilter): Promise<{ rows: AuditRow[]; more: boolean }> {
+  const supabase = await createClient();
+  const range = nepalDayRange(filter.from, filter.to);
+  let query = supabase
+    .from("audit_log")
+    .select("id, at, actor_id, table_name, row_key, action, old_values, new_values")
+    .order("id", { ascending: false })
+    .limit(LOG_LIMIT + 1);
+  if (filter.person === "system") query = query.is("actor_id", null);
+  else if (filter.person) query = query.eq("actor_id", filter.person);
+  if (range.from) query = query.gte("at", range.from);
+  if (range.to) query = query.lt("at", range.to);
+
+  const { data, error } = await query;
+  if (error) throw new Error(`Couldn't read the change log: ${error.message}`);
+  const rows = (data as LogDbRow[]).map((r) => ({
+    id: r.id,
+    at: r.at,
+    actorId: r.actor_id,
+    table: r.table_name,
+    rowKey: r.row_key,
+    action: r.action,
+    oldValues: r.old_values,
+    newValues: r.new_values,
+  }));
+  return { rows: rows.slice(0, LOG_LIMIT), more: rows.length > LOG_LIMIT };
+}
+
+export type DeletedItem = { table: string; id: string; label: string; deletedAt: string; deletedBy: string | null };
+
+export async function loadDeleted(filter: LogFilter): Promise<DeletedItem[]> {
+  const supabase = await createClient();
+  const range = nepalDayRange(filter.from, filter.to);
+  let query = supabase
+    .from("deleted_items")
+    .select("table_name, row_id, label, deleted_at, deleted_by")
+    .order("deleted_at", { ascending: false })
+    .limit(LOG_LIMIT);
+  if (filter.person === "system") query = query.is("deleted_by", null);
+  else if (filter.person) query = query.eq("deleted_by", filter.person);
+  if (range.from) query = query.gte("deleted_at", range.from);
+  if (range.to) query = query.lt("deleted_at", range.to);
+
+  const { data, error } = await query;
+  if (error) throw new Error(`Couldn't read the deleted items: ${error.message}`);
+  return (data as { table_name: string; row_id: string; label: string; deleted_at: string; deleted_by: string | null }[]).map((r) => ({
+    table: r.table_name,
+    id: r.row_id,
+    label: r.label,
+    deletedAt: r.deleted_at,
+    deletedBy: r.deleted_by,
+  }));
+}

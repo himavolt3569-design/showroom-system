@@ -120,14 +120,16 @@ Open client questions for this are in [docs/client-questions-2026-12-08.md](../d
 - **No real deletes:** the `deleted_at` / `deleted_by` pattern replaces deleting.
 - **Deleted items tab** (Super Admin): filter by person and date, and restore.
 
-- [ ] Editing a staff member's phone shows the old → new value in the log.
-- [ ] Deleting moves the item to Deleted items, and Restore brings it back.
+- [x] Editing a staff member's phone shows the old → new value in the log.
+- [x] Deleting moves the item to Deleted items, and Restore brings it back. (Roles are the first deletable thing; only when nobody has the role.)
 
-**Depends on:** T6. **Files:** `supabase/migrations/*_audit.sql`, `src/app/(app)/settings/records/*` (2 files). **Size:** M
+**Verify:** `src/lib/audit-rules.test.ts`; `e2e/records.spec.ts` (log can't be changed even with the secret key; phone old → new with who; delete → Deleted items → Restore).
+**Depends on:** T6. **Files:** `supabase/migrations/20261208050612_audit.sql`, `src/lib/{audit,audit-rules}.ts`, `src/app/(app)/settings/records/*`, `src/lib/supabase/admin.ts` (actor header), Delete role on the Permissions page. **Size:** M
+**Later:** the date filter uses AD dates; a BS date picker comes with T21.
 
 ### Checkpoint B
-- [ ] Prem Sir logs in, adds a staff member, limits them, and sees every change in the log.
-- [ ] Smoke test passes. Review, then commit.
+- [ ] Prem Sir logs in, adds a staff member, limits them, and sees every change in the log. (Waits for his real login.)
+- [x] Smoke test passes. Reviewed by the developer and committed (2026-12-08).
 
 ---
 

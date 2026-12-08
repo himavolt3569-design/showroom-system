@@ -1,0 +1,276 @@
+import { History, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Suspense } from "react";
+import { PageSkeleton } from "@/components/coming-soon";
+import { getCurrentUser } from "@/lib/auth";
+import { loadDeleted, loadLog, loadNames, LOG_LIMIT, type LogFilter, type Names } from "@/lib/audit";
+import { changesOf, groupEntries, type AuditRow, type Entry } from "@/lib/audit-rules";
+import { fill, messagesFor, type Lang, type Messages } from "@/lib/i18n";
+import { getLang } from "@/lib/i18n-server";
+import { adToBs, formatBs, nepalDate } from "@/lib/nepali-date";
+import { isPermissionKey } from "@/lib/permission-rules";
+import { can } from "@/lib/permissions";
+import { isUuid } from "@/lib/staff";
+import { primaryButton } from "../staff/staff-ui";
+import { RestoreButton } from "./restore-button";
+
+// Records (T7): the change log (who changed what, old → new) and the Deleted
+// items tab. Super Admin sees both; staff with "See the change log" see the log.
+// Filters are a plain GET form, so a filtered view can be bookmarked or shared.
+
+export default function RecordsPage({ searchParams }: PageProps<"/settings/records">) {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <RecordsContent searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+type Text = Messages["records"];
+
+const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) || undefined;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+async function RecordsContent({ searchParams }: Pick<PageProps<"/settings/records">, "searchParams">) {
+  const [me, lang, params] = await Promise.all([getCurrentUser(), getLang(), searchParams]);
+  const messages = messagesFor(lang);
+  const { nav, records: text } = messages;
+  const isSuperAdmin = me.role === "super_admin";
+  const canSeeLog = isSuperAdmin || (await can("records.view"));
+  const tab = one(params.tab) === "deleted" ? "deleted" : "log";
+
+  const person = one(params.person);
+  const from = one(params.from);
+  const to = one(params.to);
+  const filter: LogFilter = {
+    person: person === "system" || (person && isUuid(person)) ? person : undefined,
+    from: from && DAY.test(from) ? from : undefined,
+    to: to && DAY.test(to) ? to : undefined,
+  };
+
+  const header = (
+    <div className="mt-2 mb-4">
+      <h1 className="text-title">{nav.records}</h1>
+      <p className="text-body-sm text-text-muted">{text.subtitle}</p>
+    </div>
+  );
+
+  if (!canSeeLog || (tab === "deleted" && !isSuperAdmin)) {
+    return (
+      <>
+        {header}
+        <section className="rounded-card bg-surface p-6 shadow-card">
+          <p className="text-body text-text-muted">{canSeeLog ? text.deletedOnlySuperAdmin : text.noAccess}</p>
+        </section>
+      </>
+    );
+  }
+
+  const names = await loadNames();
+  const tabClass = (active: boolean) =>
+    `inline-flex h-10 items-center gap-2 rounded-control px-4 text-body-sm font-semibold ${active ? "bg-green text-white" : "text-green hover:bg-green-tint"}`;
+
+  return (
+    <>
+      {header}
+
+      {isSuperAdmin && (
+        <nav aria-label={nav.records} className="mb-4 flex gap-2">
+          <Link href="/settings/records" aria-current={tab === "log" ? "page" : undefined} className={tabClass(tab === "log")}>
+            <History size={18} strokeWidth={1.9} aria-hidden="true" />
+            {text.tabLog}
+          </Link>
+          <Link href="/settings/records?tab=deleted" aria-current={tab === "deleted" ? "page" : undefined} className={tabClass(tab === "deleted")}>
+            <Trash2 size={18} strokeWidth={1.9} aria-hidden="true" />
+            {text.tabDeleted}
+          </Link>
+        </nav>
+      )}
+
+      <section className="rounded-card bg-surface px-4 py-3.5 shadow-card md:px-5">
+        <Filters tab={tab} filter={filter} names={names} text={text} />
+        {tab === "log" ? (
+          <LogList filter={filter} names={names} lang={lang} messages={messages} />
+        ) : (
+          <DeletedList filter={filter} names={names} lang={lang} messages={messages} />
+        )}
+      </section>
+    </>
+  );
+}
+
+const field = "h-11 w-full rounded-control border border-input-border bg-surface px-3 text-body-sm";
+
+function Filters({ tab, filter, names, text }: { tab: string; filter: LogFilter; names: Names; text: Text }) {
+  const people = [...names.people].sort((a, b) => a[1].localeCompare(b[1]));
+  return (
+    <form method="get" className="grid grid-cols-2 gap-3 border-b border-divider pb-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+      {tab === "deleted" && <input type="hidden" name="tab" value="deleted" />}
+      <label className="col-span-2 text-label lg:col-span-1">
+        {text.person}
+        <select name="person" defaultValue={filter.person ?? ""} className={`${field} mt-1`}>
+          <option value="">{text.everyone}</option>
+          {people.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          <option value="system">{text.system}</option>
+        </select>
+      </label>
+      <label className="text-label">
+        {text.from}
+        <input type="date" name="from" defaultValue={filter.from} className={`${field} mt-1`} />
+      </label>
+      <label className="text-label">
+        {text.to}
+        <input type="date" name="to" defaultValue={filter.to} className={`${field} mt-1`} />
+      </label>
+      <div className="col-span-2 flex items-end gap-2 lg:col-span-1">
+        <button type="submit" className={`${primaryButton} flex-1 lg:flex-none`}>{text.show}</button>
+        <Link href={tab === "deleted" ? "/settings/records?tab=deleted" : "/settings/records"} className="inline-flex h-12 items-center px-3 text-body-sm font-semibold text-green hover:underline md:h-10">
+          {text.clear}
+        </Link>
+      </div>
+    </form>
+  );
+}
+
+/** "21 Mangsir 2083, 10:45" in Nepal time. */
+function when(iso: string, lang: Lang): string {
+  const instant = new Date(iso);
+  const nepal = new Date(instant.getTime() + (5 * 60 + 45) * 60_000);
+  const time = `${String(nepal.getUTCHours()).padStart(2, "0")}:${String(nepal.getUTCMinutes()).padStart(2, "0")}`;
+  return `${formatBs(adToBs(nepalDate(instant)), lang)}, ${time}`;
+}
+
+type ListProps = { filter: LogFilter; names: Names; lang: Lang; messages: Messages };
+
+async function LogList({ filter, names, lang, messages }: ListProps) {
+  const { records: text } = messages;
+  const { rows, more } = await loadLog(filter);
+  const entries = groupEntries(rows);
+
+  if (!entries.length) return <p className="py-6 text-body-sm text-text-muted">{text.noEntries}</p>;
+
+  return (
+    <>
+      <div className="grid grid-cols-[11rem_10rem_minmax(0,1fr)] gap-4 border-b border-divider px-1 py-2 text-label font-semibold max-md:hidden">
+        <span>{text.when}</span>
+        <span>{text.who}</span>
+        <span>{text.what}</span>
+      </div>
+      <ol>
+        {entries.map((entry) => (
+          <LogEntry key={entry.rows[0].id} entry={entry} names={names} lang={lang} messages={messages} />
+        ))}
+      </ol>
+      {more && <p className="pt-3 text-caption text-text-muted">{fill(text.more, { count: LOG_LIMIT })}</p>}
+    </>
+  );
+}
+
+function LogEntry({ entry, names, lang, messages }: { entry: Entry; names: Names; lang: Lang; messages: Messages }) {
+  const { records: text } = messages;
+  const row = entry.rows[0];
+  const who = row.actorId ? (names.people.get(row.actorId) ?? "—") : text.system;
+  const changes = entry.rows.length === 1 ? changesOf(row) : [];
+  const table = row.table in text.tables ? text.tables[row.table as keyof Text["tables"]] : row.table;
+
+  return (
+    <li className="grid gap-1 border-b border-divider px-1 py-3 last:border-b-0 md:grid-cols-[11rem_10rem_minmax(0,1fr)] md:gap-4">
+      <span className="text-caption text-text-muted md:text-body-sm">{when(row.at, lang)}</span>
+      <span className="text-body-sm font-medium">{who}</span>
+      <span className="min-w-0 text-body-sm">
+        <span className="block">
+          <span className="text-text-muted">{text.actions[row.action]} · {table}: </span>
+          <span className="font-medium">{rowLabel(entry, names, messages)}</span>
+        </span>
+        {changes.length > 0 && (
+          <ul className="mt-1 flex flex-col gap-0.5">
+            {changes.map((c) => (
+              <li key={c.field} className="break-words">
+                <span className="text-text-muted">{fieldLabel(c.field, text)}: </span>
+                {/* A new photo has no readable "before"; just say it changed. */}
+                {row.action === "insert" || (c.field === "photo_path" && c.to) ? (
+                  <span>{showValue(c.field, c.to, names, text)}</span>
+                ) : (
+                  <>
+                    <span className="text-text-muted line-through decoration-1">{showValue(c.field, c.from, names, text)}</span>
+                    <span aria-hidden="true"> → </span>
+                    <span className="sr-only"> to </span>
+                    <span className="font-medium">{showValue(c.field, c.to, names, text)}</span>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </span>
+    </li>
+  );
+}
+
+function permissionLabel(key: unknown, messages: Messages): string {
+  return isPermissionKey(key) ? messages.permissions.keys[key] : String(key ?? "");
+}
+
+/** Which thing a log line is about, in words. */
+function rowLabel(entry: Entry, names: Names, messages: Messages): string {
+  const row: AuditRow = entry.rows[0];
+  const key = row.rowKey;
+  const id = (v: unknown) => (typeof v === "string" ? v : "");
+  const roleName = names.roles.get(id(key.role_id)) ?? "—";
+  const personName = names.people.get(id(key.profile_id)) ?? "—";
+  const many = entry.rows.length > 1 ? fill(messages.records.manySwitches, { count: entry.rows.length }) : null;
+  switch (row.table) {
+    case "profiles":
+      return names.people.get(id(key.id)) ?? String(row.newValues?.full_name ?? row.oldValues?.full_name ?? "—");
+    case "roles":
+      return names.roles.get(id(key.id)) ?? String(row.newValues?.name ?? "—");
+    case "role_permissions":
+      return `${roleName} · ${many ?? permissionLabel(key.permission_key, messages)}`;
+    case "person_permissions":
+      return `${personName} · ${many ?? permissionLabel(key.permission_key, messages)}`;
+    case "feature_switches":
+      return many ?? permissionLabel(key.permission_key, messages);
+    default:
+      return JSON.stringify(key);
+  }
+}
+
+function fieldLabel(field: string, text: Text): string {
+  return field in text.fields ? text.fields[field as keyof Text["fields"]] : field;
+}
+
+function showValue(field: string, value: unknown, names: Names, text: Text): string {
+  if (field === "allowed") return value === null ? text.followRole : value ? text.on : text.off;
+  if (field === "is_on" || field === "is_active") return value ? text.on : text.off;
+  if (field === "must_change_password") return value ? text.yes : text.no;
+  if (value === null || value === undefined || value === "") return text.empty;
+  if (field === "role_id") return names.roles.get(String(value)) ?? "—";
+  if (field === "photo_path") return text.newPhoto;
+  return String(value);
+}
+
+async function DeletedList({ filter, names, lang, messages }: ListProps) {
+  const { records: text } = messages;
+  const items = await loadDeleted(filter);
+  if (!items.length) return <p className="py-6 text-body-sm text-text-muted">{text.noDeleted}</p>;
+
+  return (
+    <ul>
+      {items.map((item) => {
+        const table = item.table in text.tables ? text.tables[item.table as keyof Text["tables"]] : item.table;
+        const by = item.deletedBy ? (names.people.get(item.deletedBy) ?? "—") : text.system;
+        return (
+          <li key={`${item.table}:${item.id}`} className="flex flex-wrap items-center gap-3 border-b border-divider px-1 py-3 last:border-b-0">
+            <span className="min-w-0 flex-1">
+              <span className="block text-body font-medium">{item.label}</span>
+              <span className="block text-caption text-text-muted">
+                {table} · {fill(text.deletedBy, { name: by })} · {when(item.deletedAt, lang)}
+              </span>
+            </span>
+            <RestoreButton table={item.table} id={item.id} label={item.label} text={text} />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

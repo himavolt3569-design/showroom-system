@@ -130,7 +130,7 @@ export async function renameRole(roleId: string, _previous: RoleFormState, formD
   if (!isUuid(roleId)) return { status: "failed" };
 
   const supabase = await createClient();
-  const { error } = await supabase.from("roles").update({ name }).eq("id", roleId);
+  const { error } = await supabase.from("roles").update({ name }).eq("id", roleId).is("deleted_at", null);
   if (error) {
     if (error.code === "23505") return { status: "roleTaken" };
     console.error("renameRole:", error.message);
@@ -138,6 +138,34 @@ export async function renameRole(roleId: string, _previous: RoleFormState, formD
   }
   revalidatePath("/settings", "layout");
   return { status: "saved", at: Date.now() };
+}
+
+export type DeleteRoleResult = { ok: true } | { ok: false; reason: "inUse" | "failed" };
+
+/**
+ * Deletes a role nobody has (T7): it moves to Settings → Records → Deleted
+ * items, where it can be restored. The database refuses while staff have it.
+ */
+export async function deleteRole(roleId: string): Promise<DeleteRoleResult> {
+  await requireSuperAdmin();
+  if (!isUuid(roleId)) return { ok: false, reason: "failed" };
+
+  const supabase = await createClient();
+  // The database stamps the real time and who did it.
+  const { data, error } = await supabase
+    .from("roles")
+    .update({ deleted_at: new Date().toISOString() })
+    .eq("id", roleId)
+    .is("deleted_at", null)
+    .select("id");
+  if (error) {
+    if (error.message.includes("role_in_use")) return { ok: false, reason: "inUse" };
+    console.error("deleteRole:", error.code, error.message);
+    return { ok: false, reason: "failed" };
+  }
+  if (!data?.length) return { ok: false, reason: "failed" };
+  revalidatePath("/settings", "layout");
+  return { ok: true };
 }
 
 /** Layer 3 back to "follow the role". */

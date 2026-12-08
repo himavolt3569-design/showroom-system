@@ -1,6 +1,7 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-08, at the end of the T5 + T6 session (office staff, permissions). T1–T5 are committed and pushed (T5 = `342471f`). **T6 is built, tested and its migration is live, but the code is not committed yet**: it waits for the developer's click-through and OK.
+- **Written:** 2026-12-08, at **Checkpoint B** (end of T7: change log and Deleted items). T1–T7 are committed and pushed (T7 = `5dcb819`, new build order = `0358fe1`). The developer approved Checkpoint B.
+- **The build order changed** (client's request, 2026-12-08): after T7, work in the order at the top of [tasks/todo.md](../tasks/todo.md). The showroom counter (T23) and staff sales dashboards (T24) moved up from Phase 3; purchase bills (T15) moved up.
 - **For:** the next session, human or AI. Read this first, then:
   1. [tasks/todo.md](../tasks/todo.md), the work to do (T1–T6 are ticked)
   2. [tasks/plan.md](../tasks/plan.md), why it's done that way
@@ -29,7 +30,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 ## 2. Where things stand
 
-**Done** (T1–T5 committed and pushed to `main`; T6 built but not committed):
+**Done** (T1–T7 committed and pushed to `main`):
 
 - [x] **T1** (`4c5f81a`): the app.
   - Next.js 16.5 at the repo root, with TypeScript, Tailwind 4, ESLint, Vitest and pnpm.
@@ -67,23 +68,26 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   - **Tests:** 61 unit tests; `e2e/staff.spec.ts` (3 tests, laptop). All e2e pass. Test-only staff login **`e2e-staff@pasalpal.test`** ("E2E Test Staff") now exists; remove at T22 with the test admin.
   - `scripts/create-super-admin.mts` now also makes the profile (role `super_admin`).
 
-- [x] **T6** (built, **not committed**): permissions. The developer asked for "permission based" staff with roles like salesman, agent, manager.
+- [x] **T6** (`37d171c`, pushed): permissions. The developer clicked through it ("OK"). The developer asked for "permission based" staff with roles like salesman, agent, manager.
   - **Database:** migration `20261207135401_permissions.sql` (pushed with OK). `permissions` (22 keys; `cost.view`, `profit.view` are Super Admin-only), `feature_switches` (for everyone), `roles` (Manager, Storekeeper, Accountant, Salesman, Agent, plus his own), `role_permissions`, `person_permissions` (null = follow role), `profiles.role_id`. `has_permission(key)`, `my_permissions()`, server-only `has_permission_for(user, key)`. Nothing deleted: switches are rows that get updated. Staff with `staff.view` can read the staff list (RLS).
   - **Order:** login off → no; Super Admin → yes; cost/profit → no; off for everyone → no; person's own switch; role's switch. Same rule in `src/lib/permission-rules.ts` (`resolvePermission`), tested for every combination.
   - **Pages:** `/settings/permissions`: "For everyone" and each role on the left, switches on the right, add/rename role. Staff add/edit has a **Role** picker (required); the edit page has the person's own switches ("From role: X" / "Changed for this person" + "Use role"). Staff list shows the role name; staff with "See the staff list" get it read-only.
   - **Tests:** 71 unit tests; `e2e/permissions.spec.ts` (DB rule + page). All e2e pass (laptop: login 3, staff 3, permissions 2; phone: login 2).
   - **Checked by screenshots** (laptop and phone): Permissions page, staff edit page with switches, centered Add Staff form with the Role picker.
 
-**Vercel (in progress, by the developer):**
-- The developer deployed to Vercel and added the env vars there. First the site "didn't open"; the 3 Supabase names were correct.
-- Advice given: mark `SUPABASE_SECRET_KEY` as **Sensitive**, **delete** `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PASSWORD` from Vercel (tests only), then **redeploy without the build cache** (`NEXT_PUBLIC_` values are built in).
-- The developer said "done". **Not yet confirmed that the site opens.** Ask for the `….vercel.app` address and check it in the browser pane.
-- Still open: which Vercel account is the final home, and whether **pasalpal.com** is bought (T22).
+- [x] **T7** (`5dcb819`, pushed): change log and Deleted items. Approved at Checkpoint B.
+  - **Database:** migration `20261208050612_audit.sql` (pushed with the developer's OK, after a test run of all 5 migrations on PGlite). `audit_log` (who, when, table, row key, action insert/update/delete/restore, old → new of only the changed fields, `super_admin_only`). One trigger `audit_row('all'|'super_admin', key columns…)` on profiles, roles, role_permissions, person_permissions, feature_switches. **Append-only:** update, delete and truncate are refused for everyone, the secret key included. RLS: Super Admin reads all; staff with `records.view` read the non-private rows.
+  - **Who:** `audit_actor()` = `auth.uid()`; for secret-key work, the header `x-pasalpal-actor` (trusted only from the secret key). `createAdminClient(me.id)` sends it. Checked: a password reset shows the admin, choosing a password shows the staff member. Scripts = "System".
+  - **Soft delete:** `deleted_at` / `deleted_by` (stamped by `stamp_deleted()`). Roles first: Delete role on the Permissions page (only when nobody has it; DB refuses `role_in_use`), nobody can be given a deleted role (`role_deleted`), role names are unique among live roles only. View `deleted_items` (security invoker).
+  - **Page** `/settings/records`: tabs Change log / Deleted items, filter by person (incl. System) and AD dates (Nepal days), latest 200. Rows added together (a new role's switches) show as one line. Restore button (Super Admin).
+  - **Tests:** 79 unit tests (8 new in `audit-rules.test.ts`); `e2e/records.spec.ts` (3). Full e2e: 13 pass. The e2e reuses one role, **"E2E Test Role"**, left in Deleted items; remove it at T22 with the test logins.
+  - **Checked by screenshots** (laptop and phone): log, Deleted items, Delete role button.
+
+**Vercel:** https://showroomsystem.vercel.app/ works (checked 2026-12-08: login page opens, `/api/health` reaches the database). Still open: which Vercel account is the final home, and whether **pasalpal.com** is bought (T22).
 
 **Not done:**
 - [ ] **Prem Sir's real login:** the developer runs `pnpm admin:create --email <his email> --name "Prem Sir"` and picks the password. An AI must not handle his password.
-- [ ] **Developer click-through of T6**, then commit (and push).
-- [ ] T7 (audit log and Deleted items), then Checkpoint B.
+- [ ] Prem Sir's answers to [client-questions-2026-12-08.md](client-questions-2026-12-08.md) (counter, staff dashboard, purchase entry, barcodes, Harpic quantity prices). Use the "if unsure" answers until then.
 
 **Answered by the developer (2026-12-07):**
 - **Menu layout:** keep it as it is. Later (the last phase), Super Admin should be able to change the menu himself. Recorded in SPEC section 7, Phase 3.
@@ -124,6 +128,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | [docs/DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) | Tokens, type and components. Section 6 now records that Poppins has no equal-width digits. |
 | [docs/designs/](designs/) | The AURA images, the logo sheet (transparent PNG) and `REVIEW.md` |
 | [docs/client-answers-*.md](client-answers-2026-12-07.md) | The client's answers, including C1 and C2 |
+| [docs/client-questions-2026-12-08.md](client-questions-2026-12-08.md) | 13 questions for Prem Sir about his 2026-12-08 requests, each with an "if unsure" default |
 | [AGENTS.md](../AGENTS.md) | Written by Next.js: read its bundled docs before coding |
 
 **The app:**
@@ -162,6 +167,9 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `src/app/(app)/settings/permissions/*` | T6 Permissions page, its actions and role forms |
 | `src/components/switch-list.tsx`, `permission-groups.ts` | On/off switch rows (optimistic), grouped permission rows |
 | `e2e/permissions.spec.ts` | T6 Playwright tests |
+| `src/lib/audit-rules.ts` (+ test), `src/lib/audit.ts` | T7: which fields a log line shows, grouping, Nepal-day ranges; reading the log, names and deleted items |
+| `src/app/(app)/settings/records/*` | T7 Records page (log + Deleted items), restore action and button |
+| `e2e/records.spec.ts` | T7 Playwright tests |
 | `src/components/coming-soon.tsx` | Page header, loading skeleton, "Coming soon" card |
 | `src/lib/format.ts` (+ test) | Rs with lakh/crore |
 | `src/lib/nepali-date.ts` (+ test) | BS ↔ AD, Nepal date, fiscal year |
@@ -170,7 +178,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `src/lib/supabase/{client,server,admin,proxy,env}.ts` | Supabase connections and the session refresh |
 | `src/proxy.ts` | Next.js 16's middleware: refreshes the login session |
 | `src/types/sbmdkl-nepali-date-converter.d.ts` | Types for the test-only second date converter |
-| `supabase/config.jsonc`, `supabase/migrations/` | CLI config (sign-up off locally too) and migrations: health check, auth lockout (T4), profiles (T5), permissions (T6). All 4 are pushed. |
+| `supabase/config.jsonc`, `supabase/migrations/` | CLI config (sign-up off locally too) and migrations: health check, auth lockout (T4), profiles (T5), permissions (T6), audit (T7). All 5 are pushed. |
 | `.env.example` | The variable names, no values |
 
 **Outside the repo:**
@@ -181,7 +189,12 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 ## 4. What changed
 
-**This session (T5 and T6), 2026-12-07 to 08:**
+**This session (T6 commit, new order, T7), 2026-12-08:**
+- **Client feedback** (relayed by the developer): (1) each staff member's sales dashboard (day, week, month); (2) next he wants sales, purchase / item entry, categories, POS and barcodes; (3) Harpic bought as 1, 2 or 3 pieces at different prices. **Developer approved a new order:** T7 → T8–T13 → T15 → T16–T17 → **T23 showroom counter (internet only)** → **T24 staff sales dashboard** → T14, T18–T22. Quantity prices are in T9 (default: set prices, cheapest mix for the customer, in paisa). Plan, todo and spec updated (not yet committed).
+- **T6 committed and pushed** (`37d171c`) after the developer's OK. Vercel site confirmed working.
+- **T7 built** (above). Migration pushed with the developer's OK.
+
+**Earlier (T5 and T6), 2026-12-07 to 08:**
 - **Read the handoff, then built T5 (office staff).** Asked the developer 2 things: OK to push the profiles migration (yes), and how first passwords work. Answer: an easy temporary password shown once, staff choose their own at first login, **and staff can log in by scanning a QR code** right away.
 - **Database:** `20261207132734_profiles.sql` and `20261207135401_permissions.sql`, each pushed after a dry run and the developer's OK.
 - **T5 code:** staff list / add / edit pages, temporary password + QR handover, switch off/on, unlock, reset password, choose-your-password page, `/auth/confirm` (QR) and `/auth/switched-off`, profile check in `getCurrentUser()`, login shows "switched off", Super Admin script makes a profile. Added `qrcode`.
@@ -238,20 +251,24 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | **T5: reading `.env.local` values was blocked by auto mode** | Correct: an AI shouldn't hold the test password. Drive logged-in checks through Playwright (the tests read the env themselves), e.g. a throwaway spec that saves screenshots. |
 | **T5: a page file can't export extra components** | Next.js type-checks page exports. Shared bits (e.g. `BackLink`) live in `staff-ui.tsx`. |
 | **T5: new `PageProps<"/settings/staff/[id]">` types errored in `tsc`** | Route types are generated by `next dev`/`next build`; run the build, not bare `tsc`. |
-| **Vercel: the site "didn't open" after adding env vars** | Not confirmed yet. Most likely the deployment was made before the vars existed (`NEXT_PUBLIC_` values are built in, so a redeploy is needed). A missing var makes every page fail in the proxy (500). The `E2E_ADMIN_*` vars don't belong on Vercel. |
+| **T7: the Permissions page broke ("column roles.deleted_at does not exist")** | The new code ran before its migration was pushed. Expected; fixed by the push. **Rule:** when code and a migration land together, push the migration (with OK) before clicking through. |
+| **T7: Docker isn't running here, so `supabase start` can't test SQL** | Test migrations on PGlite instead: in the scratchpad, `npm i @electric-sql/pglite@0.3`, stub `auth.uid()`, `auth.jwt()`, the 3 roles, `auth.users`, `auth.sessions` and `storage.buckets`, then run every migration in order. Caught nothing this time, but takes a minute. |
+| **Vercel: the site "didn't open" after adding env vars** (fixed: it works now) | Not confirmed yet. Most likely the deployment was made before the vars existed (`NEXT_PUBLIC_` values are built in, so a redeploy is needed). A missing var makes every page fail in the proxy (500). The `E2E_ADMIN_*` vars don't belong on Vercel. |
 
 ## 6. Next step
 
 Do these in order.
 
-1. **The developer clicks through T6** on `pnpm dev`: Settings → Permissions (for everyone, a role, add a role), Settings → Staff → Add Staff (role picker), a staff member's own switches. Then, **with the developer's OK**, commit T6 (`feat: permissions with roles, global and per-person switches (T6)`) and push. Run `pnpm lint && pnpm test && pnpm build` first.
-2. **Confirm the Vercel site opens** (section 2, "Vercel"). Ask for the `….vercel.app` address. The staff QR login only works from a phone on a real address like that.
-3. **The developer creates Prem Sir's real login:** `pnpm admin:create --email <his email> --name "Prem Sir"`. An AI must not handle his password.
-4. **T7 (audit log + Deleted items), then stop at Checkpoint B.**
-   - Changes go through the logged-in Super Admin's own Supabase client where possible, so `auth.uid()` names who did it (switch tables also have `updated_by`). Server-only changes (create staff, email, password flag) use the secret key: give the trigger an explicit actor for those.
-   - From T8 on, every new table's RLS uses `has_permission('...')`, and pages use `can('...')` and hide menu items the person can't use.
+1. **Checkpoint B is done** (T7 approved, committed and pushed).
+2. **The developer creates Prem Sir's real login:** `pnpm admin:create --email <his email> --name "Prem Sir"`. An AI must not handle his password. (Checkpoint B's first box is him using it.)
+3. **Send Prem Sir [client-questions-2026-12-08.md](client-questions-2026-12-08.md).** Don't wait for answers; they matter from T9 on.
+4. **T8 (categories, brands, type-or-pick box).** From T8 on, every new table:
+   - gets `deleted_at` / `deleted_by` + `stamp_deleted()`, the `audit_row('all', 'id')` trigger (`'super_admin'` for cost tables), and a line in the `deleted_items` view (add the table to `RESTORABLE` in `records/actions.ts` and its name to `records.tables` in the messages);
+   - uses `has_permission('...')` in RLS and `can('...')` in pages, and hides menu items the person can't use;
+   - filters `deleted_at is null` everywhere it lists live rows.
+   - Secret-key writes pass `createAdminClient(me.id)`.
 5. **Next.js 16.5.1 is out** (the dev overlay says 16.5.0 is stale). Upgrade only if the developer asks.
-6. **Still open:** the Nepali labels check (now including Staff, password and Permissions), the logo files, and C1b.
+6. **Still open:** the Nepali labels check (now including Records), the logo files, and C1b.
 
 ### How to work with this developer
 
