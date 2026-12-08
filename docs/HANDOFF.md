@@ -1,6 +1,6 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-08, at **Checkpoint B** (end of T7: change log and Deleted items). T1–T7 are committed and pushed (T7 = `5dcb819`, new build order = `0358fe1`). The developer approved Checkpoint B.
+- **Written:** 2026-12-08, at **Checkpoint B** (end of T7: change log and Deleted items). T1–T7 are committed and pushed (T7 = `2136c4c`, new build order = `0358fe1`). The developer approved Checkpoint B.
 - **The build order changed** (client's request, 2026-12-08): after T7, work in the order at the top of [tasks/todo.md](../tasks/todo.md). The showroom counter (T23) and staff sales dashboards (T24) moved up from Phase 3; purchase bills (T15) moved up.
 - **For:** the next session, human or AI. Read this first, then:
   1. [tasks/todo.md](../tasks/todo.md), the work to do (T1–T6 are ticked)
@@ -75,7 +75,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   - **Tests:** 71 unit tests; `e2e/permissions.spec.ts` (DB rule + page). All e2e pass (laptop: login 3, staff 3, permissions 2; phone: login 2).
   - **Checked by screenshots** (laptop and phone): Permissions page, staff edit page with switches, centered Add Staff form with the Role picker.
 
-- [x] **T7** (`5dcb819`, pushed): change log and Deleted items. Approved at Checkpoint B.
+- [x] **T7** (`2136c4c`, pushed): change log and Deleted items. Approved at Checkpoint B.
   - **Database:** migration `20261208050612_audit.sql` (pushed with the developer's OK, after a test run of all 5 migrations on PGlite). `audit_log` (who, when, table, row key, action insert/update/delete/restore, old → new of only the changed fields, `super_admin_only`). One trigger `audit_row('all'|'super_admin', key columns…)` on profiles, roles, role_permissions, person_permissions, feature_switches. **Append-only:** update, delete and truncate are refused for everyone, the secret key included. RLS: Super Admin reads all; staff with `records.view` read the non-private rows.
   - **Who:** `audit_actor()` = `auth.uid()`; for secret-key work, the header `x-pasalpal-actor` (trusted only from the secret key). `createAdminClient(me.id)` sends it. Checked: a password reset shows the admin, choosing a password shows the staff member. Scripts = "System".
   - **Soft delete:** `deleted_at` / `deleted_by` (stamped by `stamp_deleted()`). Roles first: Delete role on the Permissions page (only when nobody has it; DB refuses `role_in_use`), nobody can be given a deleted role (`role_deleted`), role names are unique among live roles only. View `deleted_items` (security invoker).
