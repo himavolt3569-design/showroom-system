@@ -1,12 +1,11 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-09, after **T12** (batches with expiry and warranty, and the Expiry Alerts page) was built and checked.
+- **Written:** 2026-12-09, after **T12** (batches with expiry and warranty, and the Expiry Alerts page) was approved.
 - **State right now:**
-  - **T12's migration is pushed** to the database (developer's OK, 2026-12-09).
-  - **T12's code is NOT committed.** It sits in the working tree (files listed in section 2), waiting for the developer to click through it. **Don't throw it away and don't commit it without the developer's OK.**
-  - T1–T11 are committed and pushed to GitHub `main` (last commit `4c6852a`, T11).
+  - **T1–T12 are committed and pushed** to GitHub `main` (T12 = `faef268`), and every migration is pushed to the database. **Checkpoint C is done.**
+  - **Next: T13**, the stock ledger (section 6).
 - **For:** the next session, human or AI, starting with no memory of this one. Read this first, then:
-  1. [tasks/todo.md](../tasks/todo.md): the work to do. **Follow the build order at its top** (T1–T11 are ticked).
+  1. [tasks/todo.md](../tasks/todo.md): the work to do. **Follow the build order at its top** (T1–T12 are ticked).
   2. [tasks/plan.md](../tasks/plan.md): why it's built that way.
   3. [docs/SPEC-draft.md](SPEC-draft.md): the business rules.
   4. [docs/DESIGN-SYSTEM.md](DESIGN-SYSTEM.md): the look.
@@ -49,9 +48,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | T9 | `7f77006` | Products and sizes: add/edit/delete, MRP and selling price, quantity prices, product photos, themed dropdowns. Details below. |
 | T10 | `e310e3b` | Products page as the Inventory mockup: photo grid, category list, filters in the address, List view. Details below. |
 | T11 | `4c6852a` | Cost price per size and profit on cost, Prem Sir only. Details below. |
-| **T12** | **not committed** | **Batches (batch number, expiry, warranty, own code), warning days per product, Batches card, Expiry Alerts page.** Migration pushed; code in the working tree. Details below. |
-
-**T12's uncommitted files** (`git status`): new `supabase/migrations/20261209052242_batches.sql`, `src/lib/expiry.ts` + `expiry.test.ts`, `src/lib/batches.ts`, `src/lib/validation/batch.ts` + `batch.test.ts`, `src/components/expiry-badge.tsx`, `src/app/(app)/inventory/expiry/page.tsx`, `src/app/(app)/inventory/products/batch-actions.ts`, `src/app/(app)/inventory/products/[id]/batches-card.tsx`, `e2e/batches.spec.ts`; changed `src/app/(app)/inventory/products/{product-form.tsx, new/page.tsx, [id]/page.tsx}`, `src/app/(app)/settings/records/{actions.ts, page.tsx}`, `src/components/shell/nav.ts`, `src/lib/audit.ts`, `src/lib/products.ts`, `src/lib/validation/product.ts` + `.test.ts`, `src/messages/en.json`, `ne.json`, `tasks/todo.md`, `docs/HANDOFF.md`. Suggested commit message: `feat: batches with expiry and warranty, and Expiry Alerts (T12)`.
+| T12 | `faef268` | **Batches (batch number, expiry, warranty, own code), warning days per product, Batches card, Expiry Alerts page.** Details below. |
 
 **T9 in short (what T11–T13 build on):**
 - **Tables:** `products` (code **P0001…**, name, category, optional sub-category and brand, description, `commission_pct` = default agent commission % of MRP, `photo_path`, `photo_credit`) and `product_variants` = sizes (code **P0001-1…**, `size` text or null for "one size", `unit`, `pack_size`, `mrp_paisa`, `price_paisa`, `qty_prices` jsonb, maker's `barcode`, `sort`). **Money is whole paisa** (Rs 150 = 15000).
@@ -206,7 +203,8 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 6. Showed the dry run; **developer:** "Yes, push" → migration pushed.
 7. `e2e/batches.spec.ts` passed; the full run showed it failed on a **second** run (an old deleted batch with the same name in Deleted items), fixed with a per-run batch name; passes on repeat. Full run: all other specs passed.
 8. Laptop and phone screenshots; moved "optional" from the batch labels into the hints so the 4 fields line up.
-9. Updated `tasks/todo.md` (T12 and Checkpoint C's first check ticked) and this handoff. **Not committed:** waiting for the developer's click-through.
+9. Updated `tasks/todo.md` (T12 and Checkpoint C's first check ticked) and this handoff.
+10. Developer clicked through → committed `faef268`, pushed.
 
 **Decisions made in T12 without asking (easy to change):**
 - Batches can be added by **"Add and edit products" or "Move stock"** (Storekeeper).
@@ -282,15 +280,12 @@ These are also the **rules** for new work.
 
 Do these in order.
 
-1. **Finish T12 (needs the developer):**
-   - Ask the developer to click through: open a product, add a batch with an expiry date (see BS under the date box), see the badge; open **Inventory → Expiry Alerts**, tap the cards; change "Warn before expiry (days)" and see the list change.
-   - On their OK: **commit** the files listed in section 2 (this also completes **Checkpoint C**), then **ask before pushing**.
-2. **T13: warehouse stock in and out (the ledger)**, see todo.md "T13". Stock per size **and per batch** (`product_batches.id`); stock-in may create a batch on the spot (same rules as `saveBatch`). Refuse removing a size, or deleting a batch, that has stock. Fill the Products page's stock cards and the Stock column.
-3. **Prem Sir's real login:** the developer runs `pnpm admin:create --email <his email> --name "Prem Sir"`.
-4. **Send Prem Sir the client questions** ([client-questions-2026-12-08.md](client-questions-2026-12-08.md)) if not sent yet.
-5. **After T13:** T15, T16, T17, T23, T24 (build order in section 1).
-6. **Possible later asks from the developer:** the mockup's "All Categories" dropdown instead of the brand one, different number cards on the Products page, a real small thumbnail for photos, a profit column for Prem Sir.
-7. **Next.js 16.5.1 is out.** Upgrade only if the developer asks.
+1. **T13: warehouse stock in and out (the ledger)**, see todo.md "T13". Stock per size **and per batch** (`product_batches.id`); stock-in may create a batch on the spot (same rules as `saveBatch`). Refuse removing a size, or deleting a batch, that has stock. Fill the Products page's stock cards and the Stock column.
+2. **Prem Sir's real login:** the developer runs `pnpm admin:create --email <his email> --name "Prem Sir"`.
+3. **Send Prem Sir the client questions** ([client-questions-2026-12-08.md](client-questions-2026-12-08.md)) if not sent yet.
+4. **After T13:** T15, T16, T17, T23, T24 (build order in section 1).
+5. **Possible later asks from the developer:** the mockup's "All Categories" dropdown instead of the brand one, different number cards on the Products page, a real small thumbnail for photos, a profit column for Prem Sir.
+6. **Next.js 16.5.1 is out.** Upgrade only if the developer asks.
 
 **Every new table follows the T9 pattern** (see `20261208063746_products.sql`): `deleted_at`/`deleted_by` + `stamp_deleted()`, `touch_updated_at()`, `audit_row('all', 'id')` (`'super_admin'` for Prem Sir-only tables, as `product_costs`), RLS with `has_permission('…')` (`is_super_admin()` for Prem Sir-only tables), column grants, a line in the `deleted_items` view, the table in `RESTORABLE` (`records/actions.ts`), its name in `records.tables` in both message files, `deleted_at is null` everywhere live rows are listed, `can('…')` in pages, hidden menu items, and secret-key writes through `createAdminClient(me.id)` so the log names the person.
 

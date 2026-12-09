@@ -201,7 +201,7 @@ Open client questions for this are in [docs/client-questions-2026-12-08.md](../d
 
 ### Checkpoint C
 - [x] A product with 2 sizes and a batch can be added, found and priced. Staff can't see cost. (`e2e/products.spec.ts`, `product-list.spec.ts`, `batches.spec.ts`, `costs.spec.ts`)
-- [ ] Review, then commit.
+- [x] Review, then commit. (`faef268`)
 
 ---
 
