@@ -4,7 +4,7 @@
 - **State right now:**
   - **T1–T13 and T15 are committed and pushed** to GitHub `main` (T15 = `cee1944`, handoff `4c94292`). The working tree is clean. Small docs-only commits after `4c94292` may be local and not pushed yet: check `git status -sb` and push them with the next push.
   - **13 migrations, all pushed** (the last is `20261209082021_purchases.sql`).
-  - **T16 (barcode labels) is committed as `6a9bc2b`, not pushed yet** (2026-12-09): migration `20261209105319_barcodes.sql` **is pushed** (developer's OK); lint, 259 unit tests, build, 136 PGlite checks and `e2e/barcodes.spec.ts` (twice) pass; the developer clicked through ("Looks good"). **Next: T17** (scanning).
+  - **T16 (barcode labels) is committed as `6a9bc2b` and pushed** (2026-12-09): migration `20261209105319_barcodes.sql` **is pushed** (developer's OK); lint, 259 unit tests, build, 136 PGlite checks and `e2e/barcodes.spec.ts` (twice) pass; the developer clicked through ("Looks good"). **Next: T17** (scanning).
   - Was: **Next: T16, barcode labels** (section 6). **T14 (write-offs) is not skipped:** it comes after T24, as the client asked (build order below). Section 6 also says what T14 needs, in case the developer wants it sooner.
 - **For:** the next session, human or AI, starting with no memory of this one. Read this first, then:
   1. [tasks/todo.md](../tasks/todo.md): the work to do. **Follow the build order at its top** (T1–T13 are ticked).
