@@ -3,8 +3,9 @@ import { checkLowStock, checkStockMove, type StockMoveForm } from "./stock";
 
 const SIZE = "6f1c2b9e-3d4a-4b5c-8d9e-0a1b2c3d4e5f";
 const BATCH = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+const PLACE = "9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b";
 const form = (over: Partial<StockMoveForm> = {}): StockMoveForm => ({
-  kind: "in", variantId: SIZE, batch: "", newBatchNo: "", newExpiresOn: "", newWarranty: "",
+  kind: "in", locationId: PLACE, variantId: SIZE, batch: "", newBatchNo: "", newExpiresOn: "", newWarranty: "",
   qty: "24", reason: "", note: "", ...over,
 });
 
@@ -12,8 +13,12 @@ describe("checkStockMove: stock in", () => {
   it("turns a good form into what move_stock() takes", () => {
     expect(checkStockMove(form(), { needsBatch: false })).toEqual({
       ok: true,
-      payload: { variant_id: SIZE, kind: "in", qty: 24, batch_id: null, reason: null, note: null },
+      payload: { location_id: PLACE, variant_id: SIZE, kind: "in", qty: 24, batch_id: null, reason: null, note: null },
     });
+  });
+
+  it("needs a place (T23)", () => {
+    expect(checkStockMove(form({ locationId: "" }), { needsBatch: false })).toEqual({ ok: false, problems: ["noPlace"] });
   });
 
   it("takes an existing batch", () => {
@@ -27,7 +32,7 @@ describe("checkStockMove: stock in", () => {
     ).toEqual({
       ok: true,
       payload: {
-        variant_id: SIZE, kind: "in", qty: 24, batch_id: null, reason: null, note: null,
+        location_id: PLACE, variant_id: SIZE, kind: "in", qty: 24, batch_id: null, reason: null, note: null,
         new_batch: { batch_no: "LOT 9", expires_on: "2027-06-30", warranty_months: 6 },
       },
     });
@@ -63,12 +68,12 @@ describe("checkStockMove: quantity", () => {
 });
 
 describe("checkStockMove: stock out", () => {
-  const out = (over: Partial<StockMoveForm> = {}) => form({ kind: "out", batch: "none", reason: "showroom", ...over });
+  const out = (over: Partial<StockMoveForm> = {}) => form({ kind: "out", batch: "none", reason: "given", ...over });
 
   it("sends a positive quantity, a reason and the pile it comes from", () => {
     expect(checkStockMove(out({ batch: BATCH, qty: "5" }), { needsBatch: false, onHand: 12 })).toEqual({
       ok: true,
-      payload: { variant_id: SIZE, kind: "out", qty: 5, batch_id: BATCH, reason: "showroom", note: null },
+      payload: { location_id: PLACE, variant_id: SIZE, kind: "out", qty: 5, batch_id: BATCH, reason: "given", note: null },
     });
     const none = checkStockMove(out(), { needsBatch: false, onHand: 30 });
     expect(none.ok && none.payload.batch_id).toBeNull();
@@ -82,6 +87,19 @@ describe("checkStockMove: stock out", () => {
   it("needs a reason from the list", () => {
     expect(checkStockMove(out({ reason: "" }), { needsBatch: false, onHand: 30 })).toEqual({ ok: false, problems: ["noReason"] });
     expect(checkStockMove(out({ reason: "stolen" }), { needsBatch: false, onHand: 30 })).toEqual({ ok: false, problems: ["noReason"] });
+  });
+
+  it("\"Sent to showroom\" is gone: stock goes to the showroom on a transfer (T23)", () => {
+    expect(checkStockMove(out({ reason: "showroom" }), { needsBatch: false, onHand: 30 })).toEqual({ ok: false, problems: ["noReason"] });
+  });
+
+  it("\"Sold\" only at a place that doesn't sell at the counter (T23)", () => {
+    const sold = checkStockMove(out({ reason: "sold" }), { needsBatch: false, onHand: 30, sellingOn: false });
+    expect(sold.ok && sold.payload.reason).toBe("sold");
+    expect(checkStockMove(out({ reason: "sold" }), { needsBatch: false, onHand: 30 }).ok).toBe(true);
+    expect(checkStockMove(out({ reason: "sold" }), { needsBatch: false, onHand: 30, sellingOn: true }))
+      .toEqual({ ok: false, problems: ["useCounter"] });
+    expect(checkStockMove(out({ reason: "given" }), { needsBatch: false, onHand: 30, sellingOn: true }).ok).toBe(true);
   });
 
   it("\"Other\" needs a note", () => {

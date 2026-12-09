@@ -555,5 +555,159 @@ await check("set_maker_barcode: who, which sizes, which codes, logged", async ({
   ok("anon can't call it", (await q(null, `select has_function_privilege('anon', 'public.set_maker_barcode(uuid, text)', 'execute') as x`))[0].x === false);
 });
 
+// ---------------------------------------------------------------- T23a showroom, transfers, switches
+
+const places = async (q) => {
+  const rows = await q(null, `select id, name, kind, is_default, selling_on, vat_on from public.locations order by is_default desc`);
+  return { wh: rows[0], sr: rows.find((r) => r.kind === "showroom") };
+};
+const moveIn = (q, who, p) => q(who, `select public.move_stock($1::jsonb) as r`, [JSON.stringify({ kind: "in", ...p })]);
+const transfer = (q, who, p) => q(who, `select public.transfer_stock($1::jsonb) as r`, [JSON.stringify(p)]);
+const pile = async (q, place, variant, batch) =>
+  Number((await q(null, `select coalesce(sum(qty), 0) as s from public.stock_movements where location_id = $1 and variant_id = $2 and batch_id is not distinct from $3`, [place, variant, batch]))[0].s);
+
+await check("places: a Showroom, its switches, who reads and who changes them", async ({ q, err }) => {
+  const { wh, sr } = await places(q);
+  ok("two places", (await q(null, `select count(*)::int as n from public.locations`))[0].n === 2);
+  ok("warehouse: default, doesn't sell", wh.is_default === true && wh.selling_on === false, JSON.stringify(wh));
+  ok("Showroom: sells, VAT switch on", sr?.name === "Showroom" && sr.selling_on === true && sr.vat_on === true && sr.is_default === false, JSON.stringify(sr));
+  ok("anyone logged in reads places (accountant)", (await q("accountant", `select id from public.locations`)).length === 2);
+  ok("manager can't switch", (await q("manager", `update public.locations set selling_on = false where id = $1 returning id`, [sr.id])).length === 0);
+  const a = await q("admin", `update public.locations set selling_on = false, vat_on = false where id = $1 returning selling_on, vat_on`, [sr.id]);
+  ok("Super Admin switches", a[0]?.selling_on === false && a[0]?.vat_on === false);
+  const log = await q(null, `select actor_id, new_values from public.audit_log where table_name = 'locations' and action = 'update' order by id desc limit 1`);
+  ok("logged with who", log[0]?.actor_id === U.admin && log[0]?.new_values?.selling_on === false, JSON.stringify(log));
+  const e = await err("admin", `update public.locations set name = 'Shop' where id = $1`, [sr.id]);
+  ok("names stay closed", /permission denied/.test(e ?? ""), e);
+});
+
+await check("company VAT on sales: off by default, Super Admin only, logged", async ({ q }) => {
+  ok("off by default, everyone reads it", (await q("accountant", `select sales_vat_on from public.company_settings`))[0]?.sales_vat_on === false);
+  ok("manager can't", (await q("manager", `update public.company_settings set sales_vat_on = true where id returning id`)).length === 0);
+  ok("Super Admin can", (await q("admin", `update public.company_settings set sales_vat_on = true where id returning sales_vat_on`))[0]?.sales_vat_on === true);
+  const log = await q(null, `select new_values from public.audit_log where table_name = 'company_settings' and actor_id = $1 order by id desc limit 1`, [U.admin]);
+  ok("logged", log[0]?.new_values?.sales_vat_on === true);
+});
+
+await check("counter permissions are Phase 1; Sell expired stock is nobody's by default", async ({ q }) => {
+  const rows = await q(null, `select key, phase, sort from public.permissions where group_key = 'sales' order by sort`);
+  const phase = Object.fromEntries(rows.map((r) => [r.key, r.phase]));
+  ok("Phase 1", phase["sales.create"] === 1 && phase["sales.cancel"] === 1 && phase["discounts.give"] === 1 && phase["sales.expired"] === 1, JSON.stringify(rows));
+  ok("shops still Phase 2", phase["shops.manage"] === 2);
+  ok("after Give discounts", rows.map((r) => r.key).join() === "sales.create,sales.cancel,discounts.give,sales.expired,shops.manage,cash.collect", rows.map((r) => r.key).join());
+  ok("switch row for everyone", (await q(null, `select is_on from public.feature_switches where permission_key = 'sales.expired'`))[0]?.is_on === true);
+  const has = async (who, key) => (await q(null, `select public.has_permission_for($1, $2) as v`, [U[who], key]))[0].v;
+  ok("manager sells and cancels", (await has("manager", "sales.create")) && (await has("manager", "sales.cancel")));
+  ok("manager: no discounts, no expired", !(await has("manager", "discounts.give")) && !(await has("manager", "sales.expired")));
+  ok("Super Admin has Sell expired stock", await has("admin", "sales.expired"));
+  ok("every role has a row, off", (await q(null, `select count(*)::int as n from public.role_permissions where permission_key = 'sales.expired' and not allowed`))[0].n === 5);
+});
+
+await check("transfer: a pile goes from the warehouse to the showroom", async ({ q }) => {
+  const { wh, sr } = await places(q);
+  await moveIn(q, "store", { variant_id: S2, batch_id: B2, qty: 30 });
+  await moveIn(q, "store", { variant_id: S1, qty: 8 });
+  const r = (await transfer(q, "store", {
+    from_location_id: wh.id, to_location_id: sr.id, note: "  For  Dashain ",
+    items: [{ variant_id: S2, batch_id: B2, qty: 12 }, { variant_id: S1, batch_id: null, qty: 8 }],
+  }))[0].r;
+  ok("returns id and code TR0001", /^TR0001$/.test(r.code) && r.id, JSON.stringify(r));
+  ok("warehouse 18 left", (await pile(q, wh.id, S2, B2)) === 18);
+  ok("showroom has 12 of the same batch", (await pile(q, sr.id, S2, B2)) === 12);
+  ok("no-batch pile moved too", (await pile(q, wh.id, S1, null)) === 0 && (await pile(q, sr.id, S1, null)) === 8);
+  const slip = (await q(null, `select from_location_id, to_location_id, note, created_by from public.stock_transfers where id = $1`, [r.id]))[0];
+  ok("slip: places, tidy note, who", slip.from_location_id === wh.id && slip.to_location_id === sr.id && slip.note === "For Dashain" && slip.created_by === U.store, JSON.stringify(slip));
+  const lines = await q(null, `select m.qty, m.location_id, m.kind, m.reason, m.created_by from public.stock_movements m
+    join public.stock_transfer_items i on i.id = m.transfer_item_id where i.transfer_id = $1 order by i.sort, m.qty`, [r.id]);
+  ok("two transfer lines per item, by the store", lines.length === 4 && lines.every((l) => l.kind === "transfer" && l.reason === null && l.created_by === U.store), JSON.stringify(lines));
+  ok("− at the warehouse, + at the showroom", lines[0].qty === -12 && lines[0].location_id === wh.id && lines[1].qty === 12 && lines[1].location_id === sr.id);
+  const showSizes = await q("store", `select variant_id, on_hand from public.stock_sizes($1)`, [sr.id]);
+  ok("stock_sizes(showroom)", Number(showSizes.find((s) => s.variant_id === S2)?.on_hand) === 12);
+  const all = await q("store", `select variant_id, on_hand from public.stock_sizes(null, true)`);
+  ok("stock_sizes(all places) adds them up", Number(all.find((s) => s.variant_id === S2)?.on_hand) === 30 && Number(all.find((s) => s.variant_id === S1)?.on_hand) === 8, JSON.stringify(all));
+  ok("stock_sizes() is still the warehouse", Number((await q("store", `select on_hand from public.stock_sizes() where variant_id = $1`, [S2]))[0].on_hand) === 18);
+  const piles = await q("store", `select batch_id, qty from public.stock_piles($1) where variant_id = $2`, [sr.id, S2]);
+  ok("stock_piles(showroom)", piles.some((p) => p.batch_id === B2 && Number(p.qty) === 12));
+  const list = await q("store", `select kind, qty, location_name, transfer_code, other_place from public.stock_movement_list(10, $1)`, [sr.id]);
+  ok("movement list for the showroom names the slip and the other place", list.length === 2 && list.every((l) => l.kind === "transfer" && l.transfer_code === "TR0001" && l.other_place === "Main warehouse" && l.location_name === "Showroom"), JSON.stringify(list));
+  ok("movement list for every place", (await q("store", `select id from public.stock_movement_list(50)`)).length === 6);
+  const slips = await q("accountant", `select code, from_name, to_name, item_count, qty_total, created_by_name from public.stock_transfer_list(10)`);
+  ok("slip list (See stock is enough)", slips[0]?.code === "TR0001" && slips[0].from_name === "Main warehouse" && slips[0].to_name === "Showroom" && slips[0].item_count === 2 && Number(slips[0].qty_total) === 20 && slips[0].created_by_name === "Store", JSON.stringify(slips));
+  const slipLines = await q("accountant", `select product_name, size, batch_no, qty from public.stock_transfer_lines($1)`, [r.id]);
+  ok("slip lines with names", slipLines.length === 2 && slipLines[0].product_name === "Harpic" && slipLines[0].size === "1L" && slipLines[0].batch_no === "L1" && slipLines[0].qty === 12, JSON.stringify(slipLines));
+  const log = await q(null, `select table_name, actor_id from public.audit_log where table_name in ('stock_transfers', 'stock_transfer_items') and action = 'insert'`);
+  ok("slip and items logged with who", log.length === 3 && log.every((l) => l.actor_id === U.store), JSON.stringify(log));
+});
+
+await check("transfer rules", async ({ q, err }) => {
+  const { wh, sr } = await places(q);
+  await moveIn(q, "store", { variant_id: S2, batch_id: B2, qty: 10 });
+  const t = (who, over) => err(who, `select public.transfer_stock($1::jsonb)`, [JSON.stringify({
+    from_location_id: wh.id, to_location_id: sr.id, items: [{ variant_id: S2, batch_id: B2, qty: 4 }], ...over,
+  })]);
+  const e1 = await t("store", { items: [{ variant_id: S2, batch_id: B2, qty: 11 }] });
+  ok("more than the pile: not_enough", /not_enough/.test(e1 ?? ""), e1);
+  const e2 = await t("store", { items: [{ variant_id: S2, batch_id: B2, qty: 6 }, { variant_id: S2, batch_id: B2, qty: 6 }] });
+  ok("same pile twice adds up: not_enough", /not_enough/.test(e2 ?? ""), e2);
+  ok("a refused slip leaves nothing behind", (await q(null, `select count(*)::int as n from public.stock_transfers`))[0].n === 0 && (await pile(q, wh.id, S2, B2)) === 10);
+  const e3 = await t("store", { to_location_id: wh.id });
+  ok("same place refused", /same_place/.test(e3 ?? ""), e3);
+  const e4 = await t("store", { items: [] });
+  ok("no items refused", /no_items/.test(e4 ?? ""), e4);
+  const e5 = await t("store", { items: [{ variant_id: S2, batch_id: B2, qty: 2.5 }] });
+  ok("bad qty refused", /bad_qty/.test(e5 ?? ""), e5);
+  const e6 = await t("store", { note: "x".repeat(301) });
+  ok("long note refused", e6 !== null, e6);
+  const e7 = await t("accountant");
+  ok("See stock alone can't transfer", /not_allowed/.test(e7 ?? ""), e7);
+  ok("Super Admin can", (await t("admin")) === null);
+  await q(null, `update public.locations set deleted_at = now() where id = $1`, [sr.id]);
+  const e8 = await t("store");
+  ok("deleted place refused", /location_deleted/.test(e8 ?? ""), e8);
+  ok("anon can't call it", (await q(null, `select has_function_privilege('anon', 'public.transfer_stock(jsonb)', 'execute') as x`))[0].x === false);
+});
+
+await check("transfers are final; nobody writes them by hand", async ({ q, err }) => {
+  const { wh, sr } = await places(q);
+  await moveIn(q, "store", { variant_id: S1, qty: 5 });
+  const r = (await transfer(q, "store", { from_location_id: wh.id, to_location_id: sr.id, items: [{ variant_id: S1, qty: 5 }] }))[0].r;
+  const e1 = await err(null, `update public.stock_transfers set note = 'x' where id = $1`, [r.id]);
+  ok("slip can't change, even for the owner", /ledger_is_final/.test(e1 ?? ""), e1);
+  const e2 = await err(null, `delete from public.stock_transfer_items where transfer_id = $1`, [r.id]);
+  ok("items can't be deleted, even for the owner", /ledger_is_final/.test(e2 ?? ""), e2);
+  const e3 = await err("admin", `insert into public.stock_transfers (from_location_id, to_location_id) values ($1, $2)`, [wh.id, sr.id]);
+  ok("no slips by hand", /permission denied/.test(e3 ?? ""), e3);
+  const e4 = await err("store", `insert into public.stock_movements (location_id, variant_id, qty, kind) values ($1, $2, 1, 'transfer')`, [sr.id, S1]);
+  ok("no transfer lines by hand", e4 !== null, e4);
+  const e5 = await err(null, `insert into public.stock_movements (location_id, variant_id, qty, kind) values ($1, $2, 1, 'transfer')`, [sr.id, S1]);
+  ok("a transfer line needs its slip item", /stock_movements_transfer_check/.test(e5 ?? ""), e5);
+});
+
+await check("who reads transfers", async ({ q }) => {
+  const { wh, sr } = await places(q);
+  await moveIn(q, "store", { variant_id: S1, qty: 5 });
+  await transfer(q, "store", { from_location_id: wh.id, to_location_id: sr.id, items: [{ variant_id: S1, qty: 5 }] });
+  ok("store reads slips", (await q("store", `select id from public.stock_transfers`)).length === 1);
+  await q(null, `insert into public.person_permissions (profile_id, permission_key, allowed) values ($1, 'stock.view', false)`, [U.accountant]);
+  ok("no stock permission: no slips", (await q("accountant", `select id from public.stock_transfers`)).length === 0);
+  ok("no stock permission: empty list", (await q("accountant", `select * from public.stock_transfer_list(10)`)).length === 0);
+});
+
+await check("stock out: \"Sold\" only where the counter isn't used; \"Sent to showroom\" is a transfer now", async ({ q, err }) => {
+  const { wh, sr } = await places(q);
+  await moveIn(q, "store", { variant_id: S1, qty: 10 });
+  await moveIn(q, "store", { location_id: sr.id, variant_id: S1, qty: 10 });
+  ok("stock in at the showroom", (await pile(q, sr.id, S1, null)) === 10);
+  const out = (place, reason) => err("store", `select public.move_stock($1::jsonb)`, [JSON.stringify({ location_id: place, variant_id: S1, kind: "out", qty: 1, reason })]);
+  ok("Sold at the warehouse (selling off)", (await out(wh.id, "sold")) === null);
+  const e1 = await out(sr.id, "sold");
+  ok("Sold refused where the counter sells", /use_counter/.test(e1 ?? ""), e1);
+  await q("admin", `update public.locations set selling_on = false where id = $1`, [sr.id]);
+  ok("Sold once its selling switch is off", (await out(sr.id, "sold")) === null);
+  const e2 = await out(wh.id, "showroom");
+  ok("Sent to showroom refused: use a transfer", /use_transfer/.test(e2 ?? ""), e2);
+  ok("Given out still works", (await out(wh.id, "given")) === null);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -6,11 +6,17 @@ import { DEFAULT_LOW_STOCK, MAX_MOVE_QTY, mayTakeOut } from "../stock-rules";
 import { checkBatch } from "./batch";
 
 export const NOTE_MAX = 300;
-export const OUT_REASONS = ["showroom", "given", "other"] as const;
+/**
+ * Stock out reasons for new lines. "Sent to showroom" (old lines only) is a
+ * transfer since T23; "Sold" only where the place doesn't sell at the counter.
+ */
+export const OUT_REASONS = ["given", "sold", "other"] as const;
 export type OutReason = (typeof OUT_REASONS)[number];
 
 export type StockMoveForm = {
   kind: "in" | "out";
+  /** The place (T23): the Main warehouse or the Showroom. */
+  locationId: string;
   variantId: string;
   /**
    * Stock in: "" (no batch), a batch id, or "new" (add one with the fields below).
@@ -26,10 +32,11 @@ export type StockMoveForm = {
 };
 
 export type StockProblem =
-  | "noSize" | "badQty" | "needBatch" | "noPile" | "badBatchNo" | "badExpiry" | "badWarranty"
-  | "noReason" | "needNote" | "badNote" | "notEnough";
+  | "noPlace" | "noSize" | "badQty" | "needBatch" | "noPile" | "badBatchNo" | "badExpiry" | "badWarranty"
+  | "noReason" | "useCounter" | "needNote" | "badNote" | "notEnough";
 
 export type StockPayload = {
+  location_id: string;
   variant_id: string;
   kind: "in" | "out";
   /** Always positive; the database stores stock out as minus. */
@@ -46,13 +53,16 @@ const WHOLE = /^\d+$/;
 /**
  * `needsBatch`: the size has batches with an expiry date, so stock in must name
  * one (developer, 2026-12-09). `onHand`: what the chosen pile holds, for stock out.
+ * `sellingOn`: the place sells at the counter, so "Sold" by hand is refused (T23).
  */
 export function checkStockMove(
   form: StockMoveForm,
-  { needsBatch, onHand }: { needsBatch: boolean; onHand?: number },
+  { needsBatch, onHand, sellingOn = false }: { needsBatch: boolean; onHand?: number; sellingOn?: boolean },
 ): { ok: true; payload: StockPayload } | { ok: false; problems: StockProblem[] } {
   const problems: StockProblem[] = [];
   const kind = form.kind === "out" ? "out" : "in";
+  const locationId = (form.locationId ?? "").trim();
+  if (!UUID.test(locationId)) problems.push("noPlace");
   const variantId = (form.variantId ?? "").trim();
   if (!UUID.test(variantId)) problems.push("noSize");
 
@@ -85,6 +95,7 @@ export function checkStockMove(
 
     reason = OUT_REASONS.find((r) => r === form.reason) ?? null;
     if (!reason) problems.push("noReason");
+    else if (reason === "sold" && sellingOn) problems.push("useCounter");
     else if (reason === "other" && !note) problems.push("needNote");
 
     if (qtyOk && onHand !== undefined && !mayTakeOut(onHand, qty)) problems.push("notEnough");
@@ -94,7 +105,7 @@ export function checkStockMove(
   return {
     ok: true,
     payload: {
-      variant_id: variantId, kind, qty, batch_id: batchId, ...(newBatch ? { new_batch: newBatch } : {}),
+      location_id: locationId, variant_id: variantId, kind, qty, batch_id: batchId, ...(newBatch ? { new_batch: newBatch } : {}),
       reason, note: note || null,
     },
   };

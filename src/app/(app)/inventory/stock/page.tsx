@@ -1,21 +1,25 @@
-import { Bell, Boxes, Package, PackageX } from "lucide-react";
+import { ArrowLeftRight, Bell, Boxes, Package, PackageX } from "lucide-react";
+import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
 import { NumberCard } from "@/components/number-card";
+import { PlacePicker } from "@/components/place-picker";
 import { moneyCard } from "@/lib/format";
 import { fill, messagesFor } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
-import { loadDefaultLocationName, loadMovements, loadStockPiles, loadStockSummary } from "@/lib/stock";
+import { loadMovements, loadPlaces, loadStockPiles, loadStockSummary } from "@/lib/stock";
 import { stockAlertOrder } from "@/lib/stock-rules";
+import { secondaryButton } from "../../settings/staff/staff-ui";
 import { MovementTable, stockValueNote } from "./stock-ui";
 import { StockWorkspace, type StockStart } from "./stock-workspace";
 
-// Stock (T13): the Main warehouse's stock ledger. No mockup has this page, so
-// it copies the Expiry page (itself copied from the Inventory mockup): coloured
-// number cards that filter, then white cards. Stock in and out with "Move
-// stock"; reading needs "See stock" or "Move stock". Value is at selling price,
-// or at cost for Prem Sir only.
+// Stock (T13): one place's stock ledger. No mockup has this page, so it copies
+// the Expiry page (itself copied from the Inventory mockup): coloured number
+// cards that filter, then white cards. Stock in and out with "Move stock";
+// reading needs "See stock" or "Move stock". Value is at selling price, or at
+// cost for Prem Sir only. Since T23 a place picker (`?place=<id>`) chooses the
+// Main warehouse (the default) or the Showroom.
 
 type Show = "all" | "low" | "out" | "in";
 const SHOWS: readonly Show[] = ["low", "out", "in"];
@@ -49,24 +53,51 @@ async function StockContent({ searchParams }: Pick<PageProps<"/inventory/stock">
     );
   }
 
-  const [summary, piles, moves, place] = await Promise.all([
-    loadStockSummary(), loadStockPiles(), loadMovements(20), loadDefaultLocationName(),
+  const places = await loadPlaces();
+  const place = places.find((p) => p.id === one(params.place)) ?? places.find((p) => p.isDefault) ?? places[0];
+  const [summary, piles, moves] = await Promise.all([
+    loadStockSummary(place.id), loadStockPiles(place.id), loadMovements(20, place.id),
   ]);
   const { sizes, low, out } = summary!;
 
   const show: Show = SHOWS.find((s) => s === params.show) ?? "all";
+  // The default place keeps a short address.
+  const address = (placeId: string, s: Show) => {
+    const query = new URLSearchParams();
+    if (placeId !== places.find((p) => p.isDefault)?.id) query.set("place", placeId);
+    if (s !== "all") query.set("show", s);
+    const text = query.toString();
+    return text ? `/inventory/stock?${text}` : "/inventory/stock";
+  };
   const inStock = sizes.filter((s) => s.onHand > 0);
   const listed = (show === "low" ? low : show === "out" ? out : show === "in" ? inStock : sizes)
     .map((s) => ({ ...s, name: s.productName }))
     .sort(show === "all" ? () => 0 : stockAlertOrder);
-  const href = (s: Show) => (s === show ? "/inventory/stock" : `/inventory/stock?show=${s}`);
+  const href = (s: Show) => address(place.id, s === show ? "all" : s);
   const hint = (s: Show) => (show === s ? text.showAllAgain : text.showOnly);
 
   return (
     <>
-      <div className="mt-2 mb-4">
-        <h1 className="text-title">{text.title}</h1>
-        <p className="text-body-sm text-text-muted">{fill(text.subtitle, { place: place ?? "—" })}</p>
+      <div className="mt-2 mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-title">{text.title}</h1>
+          <p className="text-body-sm text-text-muted">{fill(text.subtitle, { place: place.name })}</p>
+        </div>
+        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+          {places.length > 1 && (
+            <PlacePicker
+              places={places.map((p) => ({ id: p.id, name: p.name, href: address(p.id, show) }))}
+              value={place.id}
+              label={text.placeLabel}
+            />
+          )}
+          {places.length > 1 && (
+            <Link href="/inventory/transfers" className={secondaryButton}>
+              <ArrowLeftRight size={18} strokeWidth={2} aria-hidden="true" />
+              {text.transferLink}
+            </Link>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:gap-3.5 xl:grid-cols-4">
@@ -95,6 +126,7 @@ async function StockContent({ searchParams }: Pick<PageProps<"/inventory/stock">
         </section>
       ) : (
         <StockWorkspace
+          place={{ id: place.id, sellingOn: place.sellingOn }}
           sizes={sizes} listed={listed} piles={piles} canMove={canMove} canOpen={canOpen} canPrint={canPrint}
           start={canMove ? scanStart(params, sizes) : undefined}
           listTitle={text.listTitle[show]} lang={lang} text={text}

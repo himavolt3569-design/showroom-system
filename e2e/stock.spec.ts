@@ -107,10 +107,12 @@ test("stock in and out on the Stock page, never below zero, shown on Products", 
   await form.getByRole("button", { name: "Take out of stock" }).click();
   await expect(form.getByRole("alert")).toHaveText("Write a note for Other. Not that many on hand.");
 
-  // 20 to the showroom leaves 4: low (the level is 10).
+  // 20 sold by hand (the warehouse doesn't sell at the counter) leaves 4: low
+  // (the level is 10). "Sent to showroom" is a transfer since T23.
   await form.getByLabel("Quantity (pieces)").fill("20");
   await form.getByRole("combobox", { name: "Why is it going out?" }).click();
-  await page.getByRole("option", { name: "Sent to showroom" }).click();
+  await expect(page.getByRole("option", { name: "Sent to showroom" })).toHaveCount(0);
+  await page.getByRole("option", { name: "Sold (this place doesn't use the counter)" }).click();
   await form.getByRole("button", { name: "Take out of stock" }).click();
   await expect(form.getByRole("status")).toHaveText(`20 pieces of ${small} taken out of stock.`);
   await expect(row("100g")).toContainText("4 pieces");
@@ -141,7 +143,7 @@ test("stock in and out on the Stock page, never below zero, shown on Products", 
   // Every line is listed, newest first.
   const moves = main.getByRole("region", { name: "Recent Stock Movements" }).getByRole("row").filter({ hasText: product });
   await expect(moves.first()).toContainText("+6 packets");
-  await expect(moves.nth(1)).toContainText("Stock out · To showroom");
+  await expect(moves.nth(1)).toContainText("Stock out · Sold");
   await expect(moves.nth(1)).toContainText("−20 pieces");
   await expect(moves.nth(2)).toContainText("+24 pieces");
 

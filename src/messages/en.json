@@ -226,6 +226,7 @@
       "sales.create": "Make sales",
       "sales.cancel": "Cancel sales",
       "discounts.give": "Give discounts",
+      "sales.expired": "Sell expired stock",
       "shops.manage": "Add and edit shops",
       "cash.collect": "Collect cash",
       "cost.view": "See cost prices",
@@ -282,7 +283,9 @@
       "company_settings": "Company settings",
       "purchase_bills": "Purchase bill",
       "purchase_bill_items": "Purchase bill item",
-      "supplier_payments": "Supplier payment"
+      "supplier_payments": "Supplier payment",
+      "stock_transfers": "Transfer slip",
+      "stock_transfer_items": "Transfer slip item"
     },
     "manySwitches": "{count} switches",
     "fields": {
@@ -352,7 +355,15 @@
       "cancel_reason": "Why cancelled",
       "print_a4_on": "A4 printer",
       "print_58_on": "58mm roll printer",
-      "print_80_on": "80mm roll printer"
+      "print_80_on": "80mm roll printer",
+      "sales_vat_on": "VAT on sales",
+      "selling_on": "Sells at the counter",
+      "vat_on": "Charges VAT",
+      "from_location_id": "From",
+      "to_location_id": "To",
+      "transfer_id": "Transfer slip",
+      "transfer_item_id": "Transfer slip item",
+      "created_by": "Entered by"
     },
     "on": "On",
     "off": "Off",
@@ -786,12 +797,14 @@
     "reasons": {
       "showroom": "Sent to showroom",
       "given": "Given out (sample, gift, own use)",
-      "other": "Other (write a note)"
+      "other": "Other (write a note)",
+      "sold": "Sold (this place doesn't use the counter)"
     },
     "reasonShort": {
       "showroom": "To showroom",
       "given": "Given out",
-      "other": "Other"
+      "other": "Other",
+      "sold": "Sold"
     },
     "damagedLater": "Damaged or expired goods are written off instead (comes with write-offs).",
     "note": "Note",
@@ -812,7 +825,9 @@
       "noReason": "Pick why it is going out.",
       "needNote": "Write a note for Other.",
       "badNote": "A note is at most 300 letters.",
-      "notEnough": "Not that many on hand."
+      "notEnough": "Not that many on hand.",
+      "noPlace": "Pick the place.",
+      "useCounter": "This place sells at the counter: sell it there instead of taking it out by hand."
     },
     "fails": {
       "notAllowed": "You aren't allowed to move stock.",
@@ -821,7 +836,9 @@
       "batchTaken": "This size already has a batch with this number. Pick it from the list.",
       "sizeGone": "This size was deleted meanwhile.",
       "batchGone": "This batch was deleted meanwhile.",
-      "failed": "Couldn't save. Check the internet and try again."
+      "failed": "Couldn't save. Check the internet and try again.",
+      "placeGone": "This place was removed meanwhile.",
+      "useCounter": "This place sells at the counter: sell it there instead of taking it out by hand."
     },
     "listTitle": {
       "all": "Stock on hand",
@@ -894,7 +911,76 @@
     "unpricedCost": "{count} with no cost",
     "purchaseCancelled": "Purchase cancelled",
     "printLabels": "Print labels",
-    "printLabelsFor": "Print labels for {name}"
+    "printLabelsFor": "Print labels for {name}",
+    "placeLabel": "Place",
+    "transferLink": "Stock Transfer",
+    "reasonHint": "To send stock to the showroom, use Stock Transfer. Damaged or expired goods are written off instead (comes with write-offs).",
+    "reasonHintCounter": "This place sells at the counter, so sales come off stock by themselves. To send stock to another place, use Stock Transfer.",
+    "transferTo": "To {place}",
+    "transferFrom": "From {place}"
+  },
+  "transfers": {
+    "title": "Stock Transfer",
+    "subtitle": "Send stock from one place to another, e.g. from the warehouse to the showroom.",
+    "newTransfer": "New transfer",
+    "noAccess": "You can't see stock. Super Admin can switch on \"See stock\" for you.",
+    "listTitle": "Transfer slips",
+    "noTransfers": "No stock has been sent yet.",
+    "finalNote": "Slips are never changed. To undo one, send the goods back on a new slip.",
+    "colWhen": "Date & Time",
+    "colSlip": "Slip",
+    "colRoute": "From → To",
+    "colItems": "Items",
+    "colQty": "Qty",
+    "colBy": "By",
+    "colProduct": "Product",
+    "colBatch": "Batch",
+    "itemOne": "1 item",
+    "itemCount": "{count} items",
+    "back": "Back to Stock Transfer",
+    "formTitle": "New transfer",
+    "noMove": "You aren't allowed to move stock. Super Admin can switch on \"Stock in and out\" for you.",
+    "onePlace": "There is only one place, so there is nowhere to send stock.",
+    "formText": "Pick where the goods go from and to, then each item. The stock moves as soon as you save.",
+    "from": "From",
+    "to": "To",
+    "itemsTitle": "Items",
+    "nothingHere": "Nothing is in stock at this place.",
+    "addItem": "Add another item",
+    "note": "Note",
+    "noteHint": "Optional. E.g. who carried it.",
+    "saving": "Saving…",
+    "save": "Send stock",
+    "itemN": "Item {n}",
+    "removeItem": "Remove item {n}",
+    "problems": {
+      "noFrom": "Pick where it goes from.",
+      "noTo": "Pick where it goes to.",
+      "samePlace": "From and To must be different places.",
+      "noItems": "Add at least one item.",
+      "tooMany": "At most 100 items on one slip.",
+      "badNote": "A note is at most 300 letters.",
+      "items": "Check the items marked in red."
+    },
+    "itemProblems": {
+      "noSize": "Pick the product and size.",
+      "noPile": "Pick which batch it comes out of.",
+      "badQty": "Type a whole number from 1 to 10,00,000.",
+      "notEnough": "Not that many here."
+    },
+    "fails": {
+      "notAllowed": "You aren't allowed to move stock.",
+      "notEnough": "Not enough here any more. Someone may have taken some meanwhile: reload and check.",
+      "samePlace": "From and To must be different places.",
+      "placeGone": "One of the places was removed meanwhile.",
+      "sizeGone": "A size was deleted meanwhile.",
+      "batchGone": "A batch was deleted meanwhile.",
+      "failed": "Couldn't save. Check the internet and try again."
+    },
+    "slipTitle": "Transfer {code}",
+    "sendBack": "Send back to {place}",
+    "stockNote": "These went out of {from} and into {to} when the slip was saved.",
+    "sentBy": "Sent by {name} on {when}."
   },
   "settings": {
     "title": "General",
@@ -913,7 +999,15 @@
     "print80Note": "Barcode labels, one a row; counter receipts later.",
     "print58": "58mm roll printer",
     "print58Note": "Barcode labels, one a row; counter receipts later.",
-    "printersNote": "Switched-off printers don't show as choices when printing."
+    "printersNote": "Switched-off printers don't show as choices when printing.",
+    "salesTitle": "Sales",
+    "salesVatOn": "VAT on sales",
+    "salesVatOnNote": "Prices already include VAT, so it never changes what the customer pays. On: places that charge VAT show the 13% VAT inside the total on their bills.",
+    "placesTitle": "Places",
+    "placeSelling": "{place}: sells at the counter",
+    "placeSellingNote": "Off: the counter isn't used here, and staff take sold goods out of stock by hand with the reason \"Sold\".",
+    "placeVat": "{place}: charges VAT",
+    "placeVatNote": "Bills from this place show the VAT inside the total."
   },
   "suppliers": {
     "title": "Suppliers",

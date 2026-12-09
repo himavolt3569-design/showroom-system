@@ -38,3 +38,32 @@ export async function setPrinterOn(key: PrinterKey, on: boolean): Promise<{ ok: 
   revalidatePath("/inventory/barcodes");
   return { ok: true };
 }
+
+/** Switches VAT on sales on or off for the whole company (T23). Each place then has its own switch. */
+export async function setSalesVatOn(on: boolean): Promise<{ ok: boolean }> {
+  await requireSuperAdmin();
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("company_settings").update({ sales_vat_on: on === true }).eq("id", true).select("sales_vat_on");
+  if (error || !data?.length) {
+    console.error("setSalesVatOn:", error?.code, error?.message ?? "no row");
+    return { ok: false };
+  }
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+const PLACE_COLUMNS = { selling_on: true, vat_on: true } as const;
+
+/** One place's switch (T23): "sells at the counter" or "charges VAT". */
+export async function setPlaceSwitch(placeId: string, column: keyof typeof PLACE_COLUMNS, on: boolean): Promise<{ ok: boolean }> {
+  await requireSuperAdmin();
+  if (!Object.hasOwn(PLACE_COLUMNS, column) || !/^[0-9a-f-]{36}$/.test(placeId)) return { ok: false };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("locations").update({ [column]: on === true }).eq("id", placeId).is("deleted_at", null).select("id");
+  if (error || !data?.length) {
+    console.error("setPlaceSwitch:", error?.code, error?.message ?? "no row");
+    return { ok: false };
+  }
+  revalidatePath("/", "layout");
+  return { ok: true };
+}

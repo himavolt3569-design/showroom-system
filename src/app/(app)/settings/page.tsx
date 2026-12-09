@@ -5,11 +5,14 @@ import { messagesFor } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { loadPrinterSwitches } from "@/lib/labels";
 import { purchasesOn } from "@/lib/purchases";
+import { salesVatOn } from "@/lib/sales";
+import { loadPlaces } from "@/lib/stock";
 import { CompanySwitches } from "./company-switches";
-import { printerRows } from "./settings-ui";
+import { placeRows, printerRows, salesRows } from "./settings-ui";
 
 // Settings → General (T15): rules for the whole company, one card. The first
-// rule is "Suppliers and purchase bills", then the printers (T16).
+// rule is "Suppliers and purchase bills", then VAT on sales and each place's
+// switches (T23), then the printers (T16).
 // Everyone logged in can read them; only Super Admin changes them.
 
 export default function GeneralSettingsPage() {
@@ -21,7 +24,9 @@ export default function GeneralSettingsPage() {
 }
 
 async function GeneralSettings() {
-  const [me, lang, suppliersOn, printers] = await Promise.all([getCurrentUser(), getLang(), purchasesOn(), loadPrinterSwitches()]);
+  const [me, lang, suppliersOn, printers, vatOn, places] = await Promise.all([
+    getCurrentUser(), getLang(), purchasesOn(), loadPrinterSwitches(), salesVatOn(), loadPlaces(),
+  ]);
   const { settings: text, nav } = messagesFor(lang);
   const isAdmin = me.role === "super_admin";
 
@@ -34,10 +39,12 @@ async function GeneralSettings() {
       <section aria-labelledby="company-rules" className="rounded-card bg-surface p-4 shadow-card md:p-5">
         <h2 id="company-rules" className="text-heading">{text.rulesTitle}</h2>
         {isAdmin ? (
-          <CompanySwitches suppliersOn={suppliersOn} printers={printers} group={nav.purchase} text={text} />
+          <CompanySwitches suppliersOn={suppliersOn} printers={printers} vatOn={vatOn} places={places} group={nav.purchase} text={text} />
         ) : (
           <>
             {[{ title: nav.purchase, rows: [{ key: "suppliers_on", label: text.suppliersOn, on: suppliersOn, note: text.suppliersOnNote }] },
+              { title: text.salesTitle, rows: salesRows(vatOn, text) },
+              { title: text.placesTitle, rows: placeRows(places, vatOn, text) },
               { title: text.printersTitle, rows: printerRows(printers, text) }].map((group) => (
               <div key={group.title} className="mt-3">
                 <h3 className="text-label font-semibold text-text-muted">{group.title}</h3>

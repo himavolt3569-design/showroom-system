@@ -1,4 +1,5 @@
 import "server-only";
+import { io } from "next/cache";
 import { canSeeCosts, loadCosts } from "./costs";
 import { can } from "./permissions";
 import { photoUrl } from "./photo-search";
@@ -8,8 +9,24 @@ import { createClient } from "./supabase/server";
 
 // Reading stock (T13). The database functions return nothing without "See
 // stock" or "Move stock" (Super Admin has both), so a page can call them and
-// show what comes back. Stock is at the Main warehouse for now (the default
-// place); showrooms and shops come in Phase 2.
+// show what comes back. Since T23 there are two places, the Main warehouse
+// and the Showroom: the Stock page shows one, the Products and Categories
+// pages add them up ("all").
+
+/** A place that holds stock (T13, T23). Anyone logged in may read them. */
+export type Place = {
+  id: string;
+  name: string;
+  kind: "warehouse" | "showroom" | "shop";
+  isDefault: boolean;
+  /** It sells at the counter (T23). */
+  sellingOn: boolean;
+  /** It charges VAT on sales, while the company switch is on (T23). */
+  vatOn: boolean;
+};
+
+/** One place's id, or "all" for every place added up. */
+export type PlaceChoice = string | "all";
 
 /** One live size with its stock at the warehouse: plain values, so it can go to the browser. */
 export type StockSize = {
@@ -47,7 +64,8 @@ export type Movement = {
   id: string;
   at: string;
   kind: "in" | "out" | "purchase" | "transfer" | "sale" | "return" | "adjust" | "write_off";
-  reason: "showroom" | "given" | "other" | null;
+  /** "showroom" only on lines from before T23 (a transfer since). */
+  reason: "showroom" | "given" | "sold" | "other" | null;
   note: string | null;
   qty: number;
   locationName: string;
@@ -62,6 +80,10 @@ export type Movement = {
   byName: string | null;
   /** For a purchase line (T15): our number of the bill it came from. */
   billCode: string | null;
+  /** For a transfer line (T23): the slip, and the place at its other end. */
+  transferId: string | null;
+  transferCode: string | null;
+  otherPlace: string | null;
 };
 
 type SizeRow = {
@@ -70,9 +92,9 @@ type SizeRow = {
   category_id: string; category_name: string; on_hand: number | string; dated_batches: boolean;
 };
 
-export async function loadStockSizes(): Promise<StockSize[]> {
+export async function loadStockSizes(place: PlaceChoice): Promise<StockSize[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("stock_sizes");
+  const { data, error } = await supabase.rpc("stock_sizes", place === "all" ? { p_all: true } : { p_location: place });
   if (error) throw new Error(`Couldn't read stock: ${error.message}`);
   return (data as SizeRow[]).map((r) => {
     const onHand = Number(r.on_hand);
@@ -88,10 +110,10 @@ export async function loadStockSizes(): Promise<StockSize[]> {
 
 type PileRow = { variant_id: string; batch_id: string | null; batch_no: string | null; batch_code: string | null; expires_on: string | null; qty: number | string };
 
-/** Every pile at the warehouse: soonest expiry first (no date and no batch last). */
-export async function loadStockPiles(): Promise<StockPile[]> {
+/** Every pile at one place: soonest expiry first (no date and no batch last). */
+export async function loadStockPiles(place: string): Promise<StockPile[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("stock_piles");
+  const { data, error } = await supabase.rpc("stock_piles", { p_location: place });
   if (error) throw new Error(`Couldn't read stock: ${error.message}`);
   return (data as PileRow[])
     .map((r) => ({
@@ -107,26 +129,39 @@ type MovementRow = {
   id: string; created_at: string; kind: Movement["kind"]; reason: Movement["reason"]; note: string | null; qty: number;
   location_name: string; variant_id: string; variant_code: string; size: string | null; unit: Unit;
   product_id: string; product_code: string; product_name: string; batch_no: string | null; created_by_name: string | null; bill_code: string | null;
+  transfer_id: string | null; transfer_code: string | null; other_place: string | null;
 };
 
-/** The newest stock lines first. */
-export async function loadMovements(limit = 50): Promise<Movement[]> {
+/** The newest stock lines first, at one place or all. */
+export async function loadMovements(limit = 50, place: PlaceChoice = "all"): Promise<Movement[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("stock_movement_list", { p_limit: limit });
+  const { data, error } = await supabase.rpc("stock_movement_list", { p_limit: limit, ...(place === "all" ? {} : { p_location: place }) });
   if (error) throw new Error(`Couldn't read stock movements: ${error.message}`);
   return (data as MovementRow[]).map((r) => ({
     id: r.id, at: r.created_at, kind: r.kind, reason: r.reason, note: r.note, qty: r.qty, locationName: r.location_name,
     variantId: r.variant_id, variantCode: r.variant_code, size: r.size, unit: r.unit,
     productId: r.product_id, productCode: r.product_code, productName: r.product_name, batchNo: r.batch_no, byName: r.created_by_name, billCode: r.bill_code,
+    transferId: r.transfer_id, transferCode: r.transfer_code, otherPlace: r.other_place,
   }));
 }
 
-/** The name of the place the Stock page shows (Main warehouse). */
-export async function loadDefaultLocationName(): Promise<string | null> {
+type PlaceRow = { id: string; name: string; kind: Place["kind"]; is_default: boolean; selling_on: boolean; vat_on: boolean };
+
+/** Every live place: the Main warehouse first, then by name. */
+export async function loadPlaces(): Promise<Place[]> {
+  // The Supabase client reads the clock: render at request time (Settings has no other wait before it).
+  await io();
   const supabase = await createClient();
-  const { data, error } = await supabase.from("locations").select("name").eq("is_default", true).is("deleted_at", null).maybeSingle();
-  if (error) throw new Error(`Couldn't read the warehouse: ${error.message}`);
-  return (data as { name: string } | null)?.name ?? null;
+  const { data, error } = await supabase
+    .from("locations")
+    .select("id, name, kind, is_default, selling_on, vat_on")
+    .is("deleted_at", null)
+    .order("is_default", { ascending: false })
+    .order("name");
+  if (error) throw new Error(`Couldn't read the places: ${error.message}`);
+  return (data as PlaceRow[]).map((r) => ({
+    id: r.id, name: r.name, kind: r.kind, isDefault: r.is_default, sellingOn: r.selling_on, vatOn: r.vat_on,
+  }));
 }
 
 /** May the logged-in person see stock? "See stock" or "Move stock". */
@@ -146,10 +181,13 @@ export type StockSummary = {
   out: StockSize[];
 };
 
-/** Stock for the number cards (Products, Categories, Stock pages); null without "See stock" or "Move stock". */
-export async function loadStockSummary(): Promise<StockSummary | null> {
+/**
+ * Stock for the number cards; null without "See stock" or "Move stock". The
+ * Stock page asks for one place, the Products and Categories pages for "all".
+ */
+export async function loadStockSummary(place: PlaceChoice = "all"): Promise<StockSummary | null> {
   if (!(await canSeeStock())) return null;
-  const [sizes, atCost] = await Promise.all([loadStockSizes(), canSeeCosts()]);
+  const [sizes, atCost] = await Promise.all([loadStockSizes(place), canSeeCosts()]);
   const costs = atCost ? await loadCosts(sizes.map((s) => s.variantId)) : null;
   const value = stockValue(sizes.map((s) => ({ onHand: s.onHand, unitPaisa: costs ? (costs.get(s.variantId) ?? null) : s.price })));
   return {

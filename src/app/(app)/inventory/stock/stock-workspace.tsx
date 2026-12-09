@@ -9,7 +9,7 @@ import { nameKey } from "@/lib/catalog-rules";
 import { formatAd, formatExpiry, parseDay } from "@/lib/expiry";
 import { fill, type Lang, type Messages } from "@/lib/i18n";
 import type { StockPile, StockSize } from "@/lib/stock";
-import type { StockMoveForm, StockProblem } from "@/lib/validation/stock";
+import { OUT_REASONS, type StockMoveForm, type StockProblem } from "@/lib/validation/stock";
 import { primaryButton } from "../../settings/staff/staff-ui";
 import { Photo } from "../products/product-table";
 import { moveStock, type MoveReason } from "./actions";
@@ -23,13 +23,16 @@ import { qtyText, StockBadge } from "./stock-ui";
 type Text = Messages["stock"];
 type Kind = "in" | "out";
 export type StockStart = { kind: Kind; variantId: string; batchId?: string };
+/** The place the page shows (T23); "Sold" by hand only where it doesn't sell at the counter. */
+type PlaceInfo = { id: string; sellingOn: boolean };
 
 const input =
   "h-12 w-full rounded-control border border-input-border bg-surface px-4 text-body text-charcoal aria-invalid:border-danger md:h-11";
 
 const sizeName = (s: StockSize, text: Text) => `${s.productName} · ${s.size ?? text.oneSize}`;
 
-export function StockWorkspace({ sizes, listed, piles, canMove, canOpen, canPrint = false, start, listTitle, lang, text }: {
+export function StockWorkspace({ place, sizes, listed, piles, canMove, canOpen, canPrint = false, start, listTitle, lang, text }: {
+  place: PlaceInfo;
   /** Every live size (the form can pick any). */
   sizes: StockSize[];
   /** The sizes the list shows (the number card chosen). */
@@ -64,7 +67,7 @@ export function StockWorkspace({ sizes, listed, piles, canMove, canOpen, canPrin
       {canMove && (
         <section ref={formBox} aria-labelledby="stock-move" className="mt-4 scroll-mt-20 rounded-card bg-surface p-4 shadow-card md:p-5">
           {/* Remounts when a row's button is pressed, so the form starts clean for that size. */}
-          <MoveForm key={pick.n} start={pick} sizes={sizes} piles={piles} lang={lang} text={text} />
+          <MoveForm key={`${place.id}-${pick.n}`} place={place} start={pick} sizes={sizes} piles={piles} lang={lang} text={text} />
         </section>
       )}
       <StockList sizes={listed} piles={piles} canMove={canMove} canOpen={canOpen} canPrint={canPrint} title={listTitle} onPick={choose} text={text} />
@@ -72,8 +75,8 @@ export function StockWorkspace({ sizes, listed, piles, canMove, canOpen, canPrin
   );
 }
 
-function MoveForm({ start, sizes, piles, lang, text }: {
-  start: StockStart; sizes: StockSize[]; piles: StockPile[]; lang: Lang; text: Text;
+function MoveForm({ place, start, sizes, piles, lang, text }: {
+  place: PlaceInfo; start: StockStart; sizes: StockSize[]; piles: StockPile[]; lang: Lang; text: Text;
 }) {
   const router = useRouter();
   const id = useId();
@@ -84,7 +87,7 @@ function MoveForm({ start, sizes, piles, lang, text }: {
     return full.length === 1 ? (full[0].batchId ?? "none") : "";
   };
   const blank = (kind: Kind, variantId: string): StockMoveForm => ({
-    kind, variantId, batch: firstPile(kind, variantId), newBatchNo: "", newExpiresOn: "", newWarranty: "", qty: "", reason: "", note: "",
+    kind, locationId: place.id, variantId, batch: firstPile(kind, variantId), newBatchNo: "", newExpiresOn: "", newWarranty: "", qty: "", reason: "", note: "",
   });
   const [form, setForm] = useState<StockMoveForm>(() => {
     const first = blank(start.kind, start.variantId);
@@ -136,7 +139,7 @@ function MoveForm({ start, sizes, piles, lang, text }: {
 
   function submit() {
     startSaving(async () => {
-      const result = await moveStock(form, { needsBatch: Boolean(size?.datedBatches), onHand });
+      const result = await moveStock(form, { needsBatch: Boolean(size?.datedBatches), onHand, sellingOn: place.sellingOn });
       if (result.ok) {
         const qty = Number(form.qty);
         setNote({
@@ -264,10 +267,10 @@ function MoveForm({ start, sizes, piles, lang, text }: {
         </Field>
 
         {form.kind === "out" && (
-          <Field id={field("reason")} label={text.reason} hint={text.damagedLater}>
+          <Field id={field("reason")} label={text.reason} hint={place.sellingOn ? text.reasonHintCounter : text.reasonHint}>
             <Select
               id={field("reason")}
-              options={(["showroom", "given", "other"] as const).map((r) => ({ value: r, label: text.reasons[r] }))}
+              options={OUT_REASONS.filter((r) => r !== "sold" || !place.sellingOn).map((r) => ({ value: r, label: text.reasons[r] }))}
               value={form.reason}
               onChange={(reason) => set({ reason })}
               placeholder={text.pickReason}

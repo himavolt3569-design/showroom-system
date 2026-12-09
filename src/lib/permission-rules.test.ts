@@ -68,6 +68,15 @@ describe("the permission list", () => {
     expect(isPermissionKey("stock.view")).toBe(true);
     expect(isPermissionKey("stock.steal")).toBe(false);
   });
+
+  it("the counter's permissions are Phase 1 (T23), with \"Sell expired stock\" after \"Give discounts\"", () => {
+    const keys = PERMISSIONS.map((p) => p.key);
+    for (const key of ["sales.create", "sales.cancel", "discounts.give", "sales.expired"] as const) {
+      expect(PERMISSIONS.find((p) => p.key === key)?.phase, key).toBe(1);
+    }
+    expect(keys.indexOf("sales.expired")).toBe(keys.indexOf("discounts.give") + 1);
+    expect(PERMISSIONS.find((p) => p.key === "shops.manage")?.phase).toBe(2);
+  });
 });
 
 describe("permission labels", async () => {
