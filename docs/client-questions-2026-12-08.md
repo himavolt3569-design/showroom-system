@@ -51,3 +51,12 @@ Write his answer under each question. **If he isn't sure, use the default.**
     *If unsure:* no. Only you, or someone you give that permission.
 
 (Selling a whole carton vs single pieces is already planned: each size can have a carton price and a piece price.)
+
+## F. Added 2026-12-09: shops and the showroom
+
+14. **You said a shop's sales should also show "in the actual showroom: from this shop, this many items were sold and the stock is this much". Which do you mean?**
+    - **(a)** Your showroom (and you) can see each shop's sales and stock, as a report.
+    - **(b)** Shops get their goods from the showroom, so a shop's sale lowers the showroom's stock too.
+    *If unsure:* (a). Each place keeps its own stock; you, and the people you switch on, see every shop's sales and stock. Agents see only their own shops' sales and stock, and only if you switch that on.
+15. **The bill should print by itself when you press Sell. Is it OK if the counter computer runs Chrome in a special "print straight away" mode?** (We set it up once; the setup guide shows how. Without it, the print window opens and staff press Print.)
+    *If unsure:* yes, on the counter computer. On phones the print window opens.

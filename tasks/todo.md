@@ -12,7 +12,9 @@ The plan and the reasons behind it are in [plan.md](plan.md). Work top to bottom
 
 **Build order (changed 2026-12-08, client's request, developer's OK):** Prem Sir wants sales, item and purchase entry, categories, the counter (POS) and barcodes next, and a sales dashboard for each staff member. He has his own showroom and no external shops yet, so an internet-only showroom counter moves up from Phase 3. Task numbers stay the same; work in this order:
 
-> T7 → T8 → T9 → T10 → T11 → T12 → T13 → **T15** → T16 → T17 → **T23 (counter)** → **T24 (staff sales dashboard)** → T14 → T18 → T19 → T20 → T21 → T22
+> T7 → T8 → T9 → T10 → T11 → T12 → T13 → **T15** → T16 → T17 → **T23 (counter)** → **T24 (staff sales dashboard)** → **T25 (alerts, added 2026-12-09)** → T14 → T18 → T19 → T20 → T21 → T22
+
+**Added 2026-12-09 (client, via the developer):** a "big supermarket" counter: scan again and again with any phone camera (Android or iPhone), expiry and price on each line, change to give back, the receipt prints on Sell, stock drops at once, everything logged; alerts for the showroom. Written into T17, T23 and the new **T25**. Agents seeing their shops' sales and stock (with Prem Sir's switch) stays in Phase 2; the external shops' counter stays in Phase 3. T25's place in the order is a best guess.
 
 Open client questions for this are in [docs/client-questions-2026-12-08.md](../docs/client-questions-2026-12-08.md) (needed from T9 on; use the "if unsure" answers until he replies).
 
@@ -272,8 +274,27 @@ Open client questions for this are in [docs/client-questions-2026-12-08.md](../d
 **Depends on:** T12. **Size:** M
 
 ### T17. Scan with a phone camera or USB scanner to find a product
-- [ ] Scanning a printed label opens the product and shows its expiry.
-- [ ] Tested on a cheap Android phone and with a USB scanner.
+**What:**
+- One scanner component (camera + typed/USB input) that T18 (scan-to-count) and T23 (counter) reuse.
+- A scan finds, in this order: our batch code → our size code → the maker's barcode (client question 10) → our product code. The result shows photo, name, size, price, batch and expiry (BS), and stock on hand for people who may see stock.
+- **Any phone camera, Android and iPhone** (client, 2026-12-09): the browser's own barcode reader where it exists (Chrome on Android), with a JavaScript reader as the fallback for iPhone Safari and laptops (a new package: ask the developer first).
+- **Continuous scanning:** the camera stays open and reads one item after another, with a short pause so one item isn't read twice. T23 needs this.
+
+**Developer's answers (2026-12-09):**
+1. **Where:** a **Scan button in the top bar** (next to the search) on every page opens the scanner; a scan shows a result card with **Open product**, **Print labels** and **Stock in/out**. Plus a **`/scan` page** for phones.
+2. **Who:** anyone logged in can scan and sees photo, name, size, price and expiry (with its badge). Stock on hand and Stock in/out only with "See stock" / "Move stock"; Print labels only with "Print barcodes". **Cost never shows on the card, even for Prem Sir.**
+3. **Price on the card = what the customer pays**, VAT included where that place charges VAT (T23). Until then, the selling price (MRP crossed out when higher).
+4. **The card's buttons depend on the place:** the warehouse shows **Stock in / Stock out**; a place that sells (showroom now, shops in Phase 3) shows **Sell** (T23). Only the Main warehouse exists in T17, so T17 shows Stock in / Stock out.
+
+5. **Camera reader:** the browser's own `BarcodeDetector` where it exists, else the **`barcode-detector`** package (same API, built on `zxing-wasm`, MIT); its reader file is served from our own site, not a CDN. Reads Code 128 (our labels), EAN-13/EAN-8, UPC-A/UPC-E (makers' barcodes) and Code 39.
+6. **Best guesses (developer: "whatever is better, just do that"):** a maker's barcode that matches nothing offers **"Add this barcode to a size"** to people with "Add and edit products" (others see "Not found"); a USB scanner works in the scan box with no setup (it types the code and presses Enter), and while the scanner is open; a deleted item says "This item was deleted".
+
+The developer will show these to Prem Sir once there is more to see and bring back any changes.
+
+- [ ] Scanning a printed label opens the product and shows its expiry. (Built and tested; waits for the developer's click-through.)
+- [ ] Tested on a cheap Android phone, an iPhone and with a USB scanner. (Not yet: the developer's checklist is in docs/HANDOFF.md section 6.)
+
+**Verify:** `src/lib/scan-rules.test.ts`, `src/components/scanner/reader-file.test.ts`; 39 PGlite checks (`find_by_code` order, UPC/EAN twins, who sees stock, deleted rows; `set_maker_barcode`); `e2e/scan.spec.ts` (run twice: top bar sheet → batch card → Stock out form; /scan page with size, product, maker's, unknown, deleted codes and "Add this barcode"; staff without stock); a throwaway run with Chromium's fake camera showing a printed label read it by itself (package reader, file from our own site) and Stop camera ended the stream.
 
 **Depends on:** T16. **Size:** M
 
@@ -297,7 +318,19 @@ Open client questions for this are in [docs/client-questions-2026-12-08.md](../d
 - Receipt on 80mm, with 58mm and A4 as options (client question 4).
 - Cancelling a sale needs a reason and the permission (spec Q40). Staff can't change a price by hand without permission (client question 13).
 
+**Added 2026-12-09 (client, via the developer: "like a big supermarket"):**
+- **Scan again and again:** each scan adds the item to the bill (or adds 1 to its line), price filled in, total updates at once; the items show as a list or grid.
+- **Expiry on each bill line** (BS date). Best guess: an "Expiring soon" badge; **expired stock is refused** unless someone with the permission allows it.
+- **Change to give back:** for cash, type the cash received and see the change due (and how much is still short). Saved with the sale and printed on the receipt.
+- **The receipt prints by itself on Sell:** the print opens straight after saving. A browser always shows its print window unless Chrome runs in kiosk-printing mode (`--kiosk-printing`), which prints straight to the default printer: put this in the printer setup guide (spec Q69).
+- **Everything logged:** every sale, cancel and stock line in the log, named by the person who made it.
+- **Sell, not stock out** (developer, 2026-12-09): at a place that sells, the scan card and the counter say **Sell**. A sale is still a stock-out in the ledger: one `sale` line per item, tied to the bill, so stock drops at once.
+- **VAT on sales** (moved up from Phase 3's "VAT bill per shop"), **two switches** (developer, 2026-12-09): **Super Admin** turns sales VAT on or off for the whole company on Settings → General (default off). Only while it is on, **each place** (showroom now, shops in Phase 3) can turn VAT on or off for itself, in its own settings (default on once the company switch is on). VAT is charged only where both are on. A place that charges VAT can charge 13%; prices on the scan card, counter lines and receipt are what the customer pays, VAT included. **The typed selling price (and MRP and quantity prices) already include VAT** (developer, 2026-12-09): VAT never changes what the customer pays; the receipt shows the VAT inside the total (Rs 150 → VAT Rs 17.26 = 150 × 13/113, rounded to the paisa).
+- **Selling switch per place** (in Settings): a place that doesn't use the counter switches it off. Its scan card then shows **Stock out**, and staff take stock out by hand with a new reason **"Sold"**, so stock stays up to date. Showroom in T23; external shops in Phase 3.
+
 - [ ] Selling 5 Harpic with set prices 1/2/3 charges Rs 680, and stock drops by 5.
+- [ ] Cash Rs 1,000 for a Rs 680 bill shows change Rs 320, on screen and on the receipt.
+- [ ] Scanning an expired batch is refused (or needs the permission); an expiring one shows its badge.
 - [ ] A sale can't be edited; a cancel is a new record that puts the stock back.
 - [ ] Works on a phone and a laptop; a scan adds the item in under a second.
 
@@ -311,6 +344,19 @@ Open client questions for this are in [docs/client-questions-2026-12-08.md](../d
 
 - [ ] The totals match the bills for each period, checked by a test with sales on period edges (BS month start, Saturday night Nepal time).
 - [ ] Staff can't see another person's sales unless switched on.
+
+**Depends on:** T23. **Size:** M
+
+### T25. Alerts in the bell (added 2026-12-09)
+**What:** the top bar's bell (T3, empty so far) shows alerts inside the system. Not a ping for every sale or payment (client, 2026-12-09). Best guess for Phase 1:
+- **Low stock** and **out of stock** at a place (the size's "Low stock at", T13).
+- **Expiring soon** and **expired** batches that still have stock (T12).
+- **A daily sales summary** for the showroom: bills, Rs, items sold.
+- Each alert goes to people who may see it (`stock.view`, `expiry.view`, sales permissions); read/unread per person; a click opens the page behind it.
+- Phase 2 adds delivery, invoice, money-owed and mismatch alerts (spec Q41) and shop alerts.
+
+- [ ] A size going low at the showroom shows one alert (not one per sale), and it clears once stock is back above its level.
+- [ ] Staff without stock or expiry permission don't see those alerts.
 
 **Depends on:** T23. **Size:** M
 
