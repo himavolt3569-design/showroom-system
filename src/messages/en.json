@@ -24,7 +24,8 @@
     "records": "Records",
     "guide": "PasalPal Guide",
     "home": "Home",
-    "more": "More"
+    "more": "More",
+    "scan": "Scan"
   },
   "shell": {
     "skipToContent": "Skip to content",
@@ -45,7 +46,8 @@
     "superAdmin": "Super Admin",
     "staff": "Staff",
     "account": "Your account",
-    "logOut": "Log out"
+    "logOut": "Log out",
+    "scan": "Scan an item"
   },
   "login": {
     "title": "Log in to PasalPal",
@@ -1217,5 +1219,75 @@
     "oneSize": "One size",
     "mrp": "MRP",
     "more": "Showing {shown} of {total}. Search to find more."
+  },
+  "scan": {
+    "title": "Scan",
+    "subtitle": "Scan a label or a maker's barcode to see the item, its price and its expiry.",
+    "dialogTitle": "Scan an item",
+    "openPage": "Open the Scan page",
+    "close": "Close",
+    "codeLabel": "Barcode or code",
+    "codeHint": "A USB scanner types here by itself. Or type a code and press Enter.",
+    "codePlaceholder": "P0001-1-B1 or 8901030865015",
+    "find": "Find",
+    "cameraOn": "Use camera",
+    "cameraOff": "Stop camera",
+    "cameraStarting": "Starting the camera…",
+    "cameraHelp": "Hold the barcode inside the box. It reads by itself, one item after another.",
+    "cameraLabel": "Camera view",
+    "camera": {
+      "denied": "The camera is blocked. Allow the camera for this site in the browser's settings, then press Use camera again.",
+      "noCamera": "No camera was found on this device. Type the code or use a USB scanner instead.",
+      "needsHttps": "The camera works only on the secure (https) address of PasalPal.",
+      "failed": "Couldn't start the camera. Close other apps that use it and try again."
+    },
+    "readerFailed": "Couldn't load the barcode reader. Check the internet and try again.",
+    "looking": "Looking up {code}…",
+    "badCode": "That isn't a code we can look up. Codes have 4 to 40 letters, digits or dashes.",
+    "failed": "Couldn't look it up right now. Check the internet and try again.",
+    "notFound": "Nothing has the code {code}.",
+    "notFoundOurs": "This looks like one of our labels, but no item has this code. Check the label.",
+    "deleted": "{name}: this item was deleted.",
+    "deletedHint": "Super Admin can bring it back from Settings → Change log → Deleted items.",
+    "recent": "Scanned just now",
+    "showAgain": "Show {name} again",
+    "matched": {
+      "batch": "Batch label",
+      "size": "Size label",
+      "maker": "Maker's barcode",
+      "product": "Product code"
+    },
+    "oneSize": "One size",
+    "price": "Price",
+    "mrp": "MRP",
+    "noPrice": "No price yet",
+    "setPrice": "{qty} for {price}",
+    "batch": "Batch {batch}",
+    "expires": "Expires {date}",
+    "noExpiry": "No expiry date",
+    "warranty": "Warranty {months} months",
+    "onHand": "In stock: {qty}",
+    "batchesTitle": "Batches here",
+    "sizesTitle": "Sizes",
+    "openProduct": "Open product",
+    "printLabels": "Print labels",
+    "stockIn": "Stock in",
+    "stockOut": "Stock out",
+    "addTitle": "Add this barcode to a size",
+    "addText": "Pick the product and size that has barcode {code}. Next time it is scanned, it opens that size.",
+    "addSearch": "Product name or code",
+    "addNone": "No product matches.",
+    "addHas": "Has barcode {barcode}",
+    "addPick": "Add to {name}",
+    "addSaved": "Barcode {code} added to {name}.",
+    "addFails": {
+      "notAllowed": "You aren't allowed to change products. Ask Super Admin.",
+      "badBarcode": "That barcode can't be saved. It needs 4 to 40 letters, digits or dashes.",
+      "ourCode": "That is one of our own codes, not a maker's barcode.",
+      "hasBarcode": "That size already has a barcode. Change it on the product's page.",
+      "barcodeTaken": "Another size already has this barcode.",
+      "sizeGone": "That size was deleted. Pick another.",
+      "failed": "Couldn't save the barcode right now. Try again."
+    }
   }
 }

@@ -16,6 +16,7 @@
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
+    "barcode-detector": "3.2.5",
     "lucide-react": "^1.88.0",
     "nepali-date-converter": "3.4.2",
     "next": "16.5.0",

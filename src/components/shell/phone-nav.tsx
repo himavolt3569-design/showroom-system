@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { Ellipsis, X } from "lucide-react";
+import { Ellipsis, ScanBarcode, X } from "lucide-react";
 import type { Lang, Messages } from "@/lib/i18n";
 import { Gate } from "./gate";
 import { ALL_LINKS, TAB_KEYS, activeHref, findLink } from "./nav";
@@ -36,6 +36,14 @@ export function PhoneNav({ nav, shell, lang, user, allowed }: Props) {
           <Image src="/brand/mark.webp" alt="" width={38} height={28} priority />
         </Link>
         <p className="min-w-0 flex-1 truncate text-heading">{current ? nav[current.key] : ""}</p>
+        <Link
+          href="/scan"
+          aria-label={shell.scan}
+          aria-current={pathname === "/scan" ? "page" : undefined}
+          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-green text-white"
+        >
+          <ScanBarcode size={22} strokeWidth={1.9} aria-hidden="true" />
+        </Link>
         <LanguageSwitch lang={lang} title={shell.language} size="compact" id="language-phone" />
         <NotificationsBell title={shell.notifications} empty={shell.noNotifications} id="notifications-phone" />
       </header>

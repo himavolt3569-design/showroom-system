@@ -3,7 +3,7 @@
 import { ArrowDownToLine, ArrowUpFromLine, Barcode, ChevronRight, CircleAlert, CircleCheck, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { Select } from "@/components/select";
 import { nameKey } from "@/lib/catalog-rules";
 import { formatAd, formatExpiry, parseDay } from "@/lib/expiry";
@@ -22,13 +22,14 @@ import { qtyText, StockBadge } from "./stock-ui";
 
 type Text = Messages["stock"];
 type Kind = "in" | "out";
+export type StockStart = { kind: Kind; variantId: string; batchId?: string };
 
 const input =
   "h-12 w-full rounded-control border border-input-border bg-surface px-4 text-body text-charcoal aria-invalid:border-danger md:h-11";
 
 const sizeName = (s: StockSize, text: Text) => `${s.productName} · ${s.size ?? text.oneSize}`;
 
-export function StockWorkspace({ sizes, listed, piles, canMove, canOpen, canPrint = false, listTitle, lang, text }: {
+export function StockWorkspace({ sizes, listed, piles, canMove, canOpen, canPrint = false, start, listTitle, lang, text }: {
   /** Every live size (the form can pick any). */
   sizes: StockSize[];
   /** The sizes the list shows (the number card chosen). */
@@ -38,12 +39,20 @@ export function StockWorkspace({ sizes, listed, piles, canMove, canOpen, canPrin
   canOpen: boolean;
   /** "Print barcodes" (T16): each row gets a "Print labels" link. */
   canPrint?: boolean;
+  /** From a scan (T17): the form starts on this size, way and pile. */
+  start?: StockStart;
   listTitle: string;
   lang: Lang;
   text: Text;
 }) {
   const formBox = useRef<HTMLElement>(null);
-  const [pick, setPick] = useState<{ kind: Kind; variantId: string; n: number }>({ kind: "in", variantId: "", n: 0 });
+  const [pick, setPick] = useState<StockStart & { n: number }>(() => ({ kind: "in", variantId: "", ...start, n: 0 }));
+
+  // Arrived from a scan: show the filled form (once, not on every refresh).
+  const [fromScan] = useState(start !== undefined);
+  useEffect(() => {
+    if (fromScan) formBox.current?.scrollIntoView({ block: "start" });
+  }, [fromScan]);
 
   function choose(kind: Kind, variantId: string) {
     setPick((p) => ({ kind, variantId, n: p.n + 1 }));
@@ -64,7 +73,7 @@ export function StockWorkspace({ sizes, listed, piles, canMove, canOpen, canPrin
 }
 
 function MoveForm({ start, sizes, piles, lang, text }: {
-  start: { kind: Kind; variantId: string }; sizes: StockSize[]; piles: StockPile[]; lang: Lang; text: Text;
+  start: StockStart; sizes: StockSize[]; piles: StockPile[]; lang: Lang; text: Text;
 }) {
   const router = useRouter();
   const id = useId();
@@ -77,7 +86,12 @@ function MoveForm({ start, sizes, piles, lang, text }: {
   const blank = (kind: Kind, variantId: string): StockMoveForm => ({
     kind, variantId, batch: firstPile(kind, variantId), newBatchNo: "", newExpiresOn: "", newWarranty: "", qty: "", reason: "", note: "",
   });
-  const [form, setForm] = useState<StockMoveForm>(() => blank(start.kind, start.variantId));
+  const [form, setForm] = useState<StockMoveForm>(() => {
+    const first = blank(start.kind, start.variantId);
+    // A scanned batch picks its own pile (stock out only from a pile that has stock).
+    const pile = start.batchId ? piles.find((p) => p.variantId === start.variantId && p.batchId === start.batchId) : undefined;
+    return pile && (start.kind === "in" || pile.qty > 0) ? { ...first, batch: pile.batchId! } : first;
+  });
   const [problems, setProblems] = useState<StockProblem[]>([]);
   const [note, setNote] = useState<{ good: boolean; text: string } | null>(null);
   const [pending, startSaving] = useTransition();

@@ -1,20 +1,23 @@
 "use client";
 
-import { Bell, ChevronDown, LogOut, Search } from "lucide-react";
-import { Suspense, use, useEffect, useRef, useSyncExternalStore } from "react";
+import { Bell, ChevronDown, ExternalLink, LogOut, ScanBarcode, Search, X } from "lucide-react";
+import Link from "next/link";
+import { Suspense, use, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ScanPanel, type ScanPanelText } from "@/components/scanner/scan-panel";
 import { logout } from "@/lib/auth-actions";
 import type { Lang, Messages } from "@/lib/i18n";
 import { LanguageSwitch } from "./language-switch";
 import { openUnderButton } from "./popover";
 import { Avatar, type ShellUser } from "./user";
 
-type Props = { shell: Messages["shell"]; lang: Lang; user: Promise<ShellUser> };
+type Props = { shell: Messages["shell"]; lang: Lang; user: Promise<ShellUser>; scan: ScanPanelText; scanLabel: string };
 
 /** The laptop and tablet top bar from the Dashboard mockup. */
-export function TopBar({ shell, lang, user }: Props) {
+export function TopBar({ shell, lang, user, scan, scanLabel }: Props) {
   return (
     <header className="hidden min-h-12.5 items-center gap-5 px-5 pt-3 md:flex lg:pr-4.5">
       <SearchBox placeholder={shell.search} />
+      <ScanButton label={scanLabel} title={shell.scan} text={scan} lang={lang} />
       <div className="ml-auto flex shrink-0 items-center gap-4 whitespace-nowrap lg:gap-6.5">
         <OnlineStatus online={shell.online} offline={shell.offline} />
         <NotificationsBell title={shell.notifications} empty={shell.noNotifications} id="notifications" />
@@ -97,6 +100,61 @@ function SearchBox({ placeholder }: { placeholder: string }) {
         className="min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-text-muted"
       />
     </form>
+  );
+}
+
+/**
+ * Scan (T17): opens the scanner over any page. The camera runs only while the
+ * sheet is open; a link on the scan card closes it.
+ */
+function ScanButton({ label, title, text, lang }: { label: string; title: string; text: ScanPanelText; lang: Lang }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(true);
+          dialog.current?.showModal();
+        }}
+        aria-haspopup="dialog"
+        aria-label={title}
+        className="flex h-11.5 shrink-0 items-center gap-2 rounded-full bg-green px-4 text-body font-semibold text-white shadow-card hover:brightness-95"
+      >
+        <ScanBarcode size={22} strokeWidth={1.9} aria-hidden="true" />
+        <span className="hidden lg:inline">{label}</span>
+      </button>
+      <dialog
+        ref={dialog}
+        aria-label={text.scan.dialogTitle}
+        onClose={() => setOpen(false)}
+        onClick={(event) => {
+          // A link on the card goes to another page: close the sheet (and the camera).
+          if (event.target === dialog.current || (event.target as Element).closest("a")) dialog.current?.close();
+        }}
+        className="m-auto max-h-[calc(100dvh-2rem)] w-[min(40rem,calc(100vw-2rem))] overflow-y-auto rounded-card bg-ivory p-5 text-charcoal shadow-sheet backdrop:bg-charcoal/40"
+      >
+        <div className="mb-4 flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-heading">{text.scan.dialogTitle}</h2>
+            <Link href="/scan" className="mt-0.5 inline-flex items-center gap-1 text-body-sm text-green underline-offset-2 hover:underline">
+              {text.scan.openPage}
+              <ExternalLink size={14} strokeWidth={1.9} aria-hidden="true" />
+            </Link>
+          </div>
+          <button
+            type="button"
+            onClick={() => dialog.current?.close()}
+            aria-label={text.scan.close}
+            className="flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-muted"
+          >
+            <X size={22} strokeWidth={1.9} aria-hidden="true" />
+          </button>
+        </div>
+        {open && <ScanPanel text={text} lang={lang} />}
+      </dialog>
+    </>
   );
 }
 

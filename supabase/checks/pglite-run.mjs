@@ -1,4 +1,4 @@
-// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26). Docker is not
+// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17 adds its own). Docker is not
 // running here, so migrations are tested on PGlite instead of `supabase start`.
 //   cd <scratch folder> && npm i @electric-sql/pglite@0.3
 //   cp <repo>/supabase/checks/pglite-run.mjs . && node pglite-run.mjs <repo>/supabase/migrations
@@ -456,6 +456,103 @@ await check("label_items: who sees what", async ({ q }) => {
   await q("store", `select public.move_stock($1::jsonb)`, [JSON.stringify({ variant_id: S2, kind: "out", qty: 3, batch_id: B2, reason: "given" })]);
   await q("store", `update public.product_batches set deleted_at = now() where id = $1`, [B2]);
   ok("deleted batch gone", !(await q("store", `select * from public.label_items()`)).some((r) => r.batch_id === B2));
+});
+
+// ---------------------------------------------------------------- T17 scanning
+
+const find = async (q, who, code) => (await q(who, `select public.find_by_code($1) as r`, [code]))[0].r;
+const codes = async (q) => {
+  const [p] = await q(null, `select code from public.products where id = $1`, [prod]);
+  const [s1] = await q(null, `select code from public.product_variants where id = $1`, [S1]);
+  const [s2] = await q(null, `select code from public.product_variants where id = $1`, [S2]);
+  const [b2] = await q(null, `select code from public.product_batches where id = $1`, [B2]);
+  return { p: p.code, s1: s1.code, s2: s2.code, b2: b2.code };
+};
+
+await check("find_by_code: batch, size, maker's barcode, product, in that order", async ({ q }) => {
+  const c = await codes(q);
+  await q("store", `select public.move_stock($1::jsonb)`, [JSON.stringify({ variant_id: S2, kind: "in", qty: 5, batch_id: B2 })]);
+  const b = await find(q, "store", c.b2);
+  ok("batch code → batch", b.match === "batch" && b.batch_id === B2 && b.variant_id === S2, JSON.stringify(b));
+  ok("batch: one size, its batches, expiry", b.sizes.length === 1 && b.sizes[0].id === S2 && b.sizes[0].batches[0].expires_on === "2027-06-30");
+  ok("batch: product name and warn days", b.product.name === "Harpic" && b.product.expiry_warn_days === 30, JSON.stringify(b.product));
+  ok("batch: on hand for stock people", b.see_stock === true && Number(b.sizes[0].on_hand) === 5 && Number(b.sizes[0].batches[0].qty) === 5);
+  ok("size's next expiry = stocked batch", b.sizes[0].next_expiry === "2027-06-30");
+  const s = await find(q, "store", c.s1);
+  ok("size code → size", s.match === "size" && s.variant_id === S1 && s.batch_id === null && s.sizes.length === 1 && s.sizes[0].id === S1);
+  const lower = await find(q, "store", `  ${c.s1.toLowerCase()} `);
+  ok("trimmed and upper-cased", lower.match === "size" && lower.variant_id === S1, JSON.stringify(lower));
+  const p = await find(q, "store", c.p);
+  ok("product code → every live size", p.match === "product" && p.variant_id === null && p.sizes.length === 2, JSON.stringify(p.sizes?.length));
+  await q("manager", `update public.product_variants set barcode = '8901030865015' where id = $1`, [S1]);
+  const m = await find(q, "store", "8901030865015");
+  ok("maker's barcode → size", m.match === "maker" && m.variant_id === S1, JSON.stringify(m));
+  await q("manager", `update public.product_variants set barcode = '036000291452' where id = $1`, [S2]);
+  ok("UPC-A read as EAN-13 finds it", (await find(q, "store", "0036000291452")).variant_id === S2);
+  await q("manager", `update public.product_variants set barcode = '0012345678905' where id = $1`, [S2]);
+  ok("EAN-13 with a leading 0 read as UPC-A finds it", (await find(q, "store", "012345678905")).variant_id === S2);
+  const none = await find(q, "store", "5555555555555");
+  ok("nothing → match null", none.match === null && none.code === "5555555555555");
+  ok("rubbish → match null", (await find(q, "store", "a b")).match === null);
+  // A maker's barcode equal to our size code: our code wins.
+  await q("manager", `update public.product_variants set barcode = $1 where id = $2`, [c.s1, S2]);
+  ok("our size code beats a maker's barcode", (await find(q, "store", c.s1)).variant_id === S1);
+});
+
+await check("find_by_code: who sees what", async ({ q }) => {
+  const c = await codes(q);
+  await q("store", `select public.move_stock($1::jsonb)`, [JSON.stringify({ variant_id: S1, kind: "in", qty: 4 })]);
+  await q(null, `insert into public.person_permissions (profile_id, permission_key, allowed) values ($1, 'stock.view', false)`, [U.accountant]);
+  const a = await find(q, "accountant", c.s1);
+  ok("no stock permission: found, with price fields", a.match === "size" && "price_paisa" in a.sizes[0] && "mrp_paisa" in a.sizes[0]);
+  ok("no stock permission: no on hand", a.see_stock === false && a.sizes[0].on_hand === null, JSON.stringify(a.sizes[0]));
+  ok("no stock permission: no batch qty", (await find(q, "accountant", c.b2)).sizes[0].batches.every((b) => b.qty === null));
+  ok("never any cost", !JSON.stringify(await find(q, "admin", c.p)).includes("cost"));
+  ok("Super Admin sees stock", Number((await find(q, "admin", c.s1)).sizes[0].on_hand) === 4);
+  await q(null, `update public.profiles set is_active = false where id = $1`, [U.accountant]);
+  ok("switched-off login: null", (await find(q, "accountant", c.s1)) === null);
+  ok("not logged in: null", (await q(null, `select public.find_by_code($1) as r`, [c.s1]))[0].r === null);
+  ok("anon can't call it", (await q(null, `select has_function_privilege('anon', 'public.find_by_code(text, uuid)', 'execute') as x`))[0].x === false);
+});
+
+await check("find_by_code: deleted rows say deleted", async ({ q }) => {
+  const c = await codes(q);
+  await q("store", `update public.product_batches set deleted_at = now() where id = $1`, [B2]);
+  const b = await find(q, "store", c.b2);
+  ok("deleted batch", b.match === "deleted" && b.product_name === "Harpic" && !("sizes" in b), JSON.stringify(b));
+  ok("size still found", (await find(q, "store", c.s2)).match === "size");
+  ok("deleted batch not listed on its size", (await find(q, "store", c.s2)).sizes[0].batches.length === 0);
+  await q("manager", `update public.product_variants set barcode = '8901030865015' where id = $1`, [S1]);
+  await q("manager", `update public.product_variants set deleted_at = now() where id = $1`, [S1]);
+  ok("deleted size", (await find(q, "store", c.s1)).match === "deleted");
+  ok("deleted size's maker barcode", (await find(q, "store", "8901030865015")).match === "deleted");
+  // A live size given the same barcode wins over the deleted one.
+  await q("manager", `update public.product_variants set barcode = '8901030865015' where id = $1`, [S2]);
+  ok("live size beats deleted one", (await find(q, "store", "8901030865015")).variant_id === S2);
+  ok("product hides deleted sizes", (await find(q, "store", c.p)).sizes.length === 1);
+});
+
+await check("set_maker_barcode: who, which sizes, which codes, logged", async ({ q, err }) => {
+  const c = await codes(q);
+  const e1 = await err("store", `select public.set_maker_barcode($1, '8901030865015')`, [S1]);
+  ok("storekeeper (no Add and edit products) refused", /not_allowed/.test(e1 ?? ""), e1);
+  const r = (await q("manager", `select public.set_maker_barcode($1, ' abc-1234 ') as r`, [S1]))[0].r;
+  ok("saved tidied, upper case", r === "ABC-1234" && (await q(null, `select barcode from public.product_variants where id = $1`, [S1]))[0].barcode === "ABC-1234");
+  ok("now found", (await find(q, "store", "abc-1234")).variant_id === S1);
+  const e2 = await err("manager", `select public.set_maker_barcode($1, '8901030865015')`, [S1]);
+  ok("size with a barcode refused", /has_barcode/.test(e2 ?? ""), e2);
+  const e3 = await err("manager", `select public.set_maker_barcode($1, 'ABC-1234')`, [S2]);
+  ok("barcode on another size refused", /barcode_taken/.test(e3 ?? ""), e3);
+  const e4 = await err("manager", `select public.set_maker_barcode($1, $2)`, [S2, c.s1]);
+  ok("our own code refused", /our_code/.test(e4 ?? ""), e4);
+  const e5 = await err("manager", `select public.set_maker_barcode($1, 'x/1')`, [S2]);
+  ok("bad barcode refused", /bad_barcode/.test(e5 ?? ""), e5);
+  await q("manager", `update public.product_variants set deleted_at = now() where id = $1`, [S2]);
+  const e6 = await err("manager", `select public.set_maker_barcode($1, '5555555555555')`, [S2]);
+  ok("deleted size refused", /size_deleted/.test(e6 ?? ""), e6);
+  const log = await q(null, `select actor_id, new_values from public.audit_log where table_name = 'product_variants' and action = 'update' and row_key ->> 'id' = $1::text order by id`, [S1]);
+  ok("logged with who", log.some((l) => l.actor_id === U.manager && l.new_values?.barcode === "ABC-1234"), JSON.stringify(log));
+  ok("anon can't call it", (await q(null, `select has_function_privilege('anon', 'public.set_maker_barcode(uuid, text)', 'execute') as x`))[0].x === false);
 });
 
 console.log(`${passed} passed, ${failed} failed`);

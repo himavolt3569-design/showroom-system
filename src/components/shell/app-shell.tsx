@@ -15,7 +15,8 @@ import { TopBar } from "./top-bar";
  */
 export async function AppShell({ children }: { children: ReactNode }) {
   const lang = await getLang();
-  const { nav, shell } = messagesFor(lang);
+  const { nav, shell, scan, expiry, stock } = messagesFor(lang);
+  const scanText = { scan, expiry, units: { unitOne: stock.unitOne, unitMany: stock.unitMany } };
   // Not awaited: the person's name streams into the menu and top bar, so the
   // page itself never waits for it (Next.js guide: authentication-with-cache-components.md).
   const user = shellUser(shell);
@@ -31,7 +32,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
       </a>
       <SideMenu nav={nav} shell={shell} user={user} allowed={allowed} variant="responsive" />
       <div className="min-w-0 flex-1">
-        <TopBar shell={shell} lang={lang} user={user} />
+        <TopBar shell={shell} lang={lang} user={user} scan={scanText} scanLabel={nav.scan} />
         <PhoneNav nav={nav} shell={shell} lang={lang} user={user} allowed={allowed} />
         <main id="content" className="px-4 pt-2 pb-24 md:px-5 md:pt-3 md:pb-6 lg:pr-4.5">
           {children}

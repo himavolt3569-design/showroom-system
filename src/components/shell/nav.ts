@@ -1,6 +1,6 @@
 import {
   ArrowLeftRight, Barcode, Boxes, CalendarClock, ChartColumn, ChartLine, History, House,
-  NotebookText, Package, Settings, ShieldCheck, ShoppingBag, ShoppingCart, SlidersHorizontal,
+  NotebookText, Package, ScanBarcode, Settings, ShieldCheck, ShoppingBag, ShoppingCart, SlidersHorizontal,
   Store, Tags, Truck, UserCog, Users, type LucideIcon,
 } from "lucide-react";
 import type { Messages } from "@/lib/i18n";
@@ -63,7 +63,10 @@ export const NAV: NavItem[] = [
 export const TAB_KEYS: NavKey[] = ["dashboard", "products", "stock", "reports"];
 
 /** Pages reached from outside the menu. */
-const EXTRA_LINKS: NavLink[] = [{ key: "guide", href: "/guide", icon: House, phase: 1 }];
+const EXTRA_LINKS: NavLink[] = [
+  { key: "guide", href: "/guide", icon: House, phase: 1 },
+  { key: "scan", href: "/scan", icon: ScanBarcode, phase: 1 },
+];
 
 export const isGroup = (item: NavItem): item is NavGroup => "children" in item;
 

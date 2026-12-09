@@ -9,7 +9,7 @@ import { can } from "@/lib/permissions";
 import { loadDefaultLocationName, loadMovements, loadStockPiles, loadStockSummary } from "@/lib/stock";
 import { stockAlertOrder } from "@/lib/stock-rules";
 import { MovementTable, stockValueNote } from "./stock-ui";
-import { StockWorkspace } from "./stock-workspace";
+import { StockWorkspace, type StockStart } from "./stock-workspace";
 
 // Stock (T13): the Main warehouse's stock ledger. No mockup has this page, so
 // it copies the Expiry page (itself copied from the Inventory mockup): coloured
@@ -96,6 +96,7 @@ async function StockContent({ searchParams }: Pick<PageProps<"/inventory/stock">
       ) : (
         <StockWorkspace
           sizes={sizes} listed={listed} piles={piles} canMove={canMove} canOpen={canOpen} canPrint={canPrint}
+          start={canMove ? scanStart(params, sizes) : undefined}
           listTitle={text.listTitle[show]} lang={lang} text={text}
         />
       )}
@@ -110,4 +111,16 @@ async function StockContent({ searchParams }: Pick<PageProps<"/inventory/stock">
       </section>
     </>
   );
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
+
+/** ?move=in|out&size=<id>&batch=<id> (from a scan card, T17): where the Stock in / Stock out form starts. */
+function scanStart(params: Awaited<PageProps<"/inventory/stock">["searchParams"]>, sizes: { variantId: string }[]): StockStart | undefined {
+  const kind = one(params.move);
+  const variantId = one(params.size);
+  const batchId = one(params.batch);
+  if ((kind !== "in" && kind !== "out") || !sizes.some((s) => s.variantId === variantId)) return undefined;
+  return { kind, variantId, ...(UUID.test(batchId) ? { batchId } : {}) };
 }
