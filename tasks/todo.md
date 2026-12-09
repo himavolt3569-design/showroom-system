@@ -230,7 +230,7 @@ Open client questions for this are in [docs/client-questions-2026-12-08.md](../d
 - [x] With the switch off, nothing about suppliers shows anywhere. (Menu links hidden, pages say it's off, the database refuses and hides everything, even for Prem Sir.)
 - [x] With it on, a purchase bill posts stock in against a supplier. (One "purchase" ledger line per item; cancel adds them back minus.)
 
-**Done 2026-12-09** (developer clicked through; committed `cee1944`, not pushed): migration `20261209082021_purchases.sql` (pushed with OK; 110 PGlite checks in `supabase/checks/pglite-run.mjs`), `src/lib/purchases.ts`, `src/lib/purchase-rules.ts`, `src/lib/validation/purchase.ts` (+ tests), pages `/settings` (General), `/purchase`, `/purchase/new`, `/purchase/[id]`, `/suppliers`, `/suppliers/new`, `/suppliers/[id]`, `e2e/purchases.spec.ts` (4 tests, run twice).
+**Done 2026-12-09** (developer clicked through; committed `cee1944` and pushed): migration `20261209082021_purchases.sql` (pushed with OK; 110 PGlite checks in `supabase/checks/pglite-run.mjs`), `src/lib/purchases.ts`, `src/lib/purchase-rules.ts`, `src/lib/validation/purchase.ts` (+ tests), pages `/settings` (General), `/purchase`, `/purchase/new`, `/purchase/[id]`, `/suppliers`, `/suppliers/new`, `/suppliers/[id]`, `e2e/purchases.spec.ts` (4 tests, run twice).
 
 **Developer's answers (2026-12-09):**
 1. A bill **does not change** the size's cost price. Prem Sir sees the bill's cost beside his own cost and can copy it with one click.

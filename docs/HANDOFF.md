@@ -3,7 +3,7 @@
 - **Written:** 2026-12-09, after **T15** (suppliers and purchase bills) was approved and committed.
 - **State right now:**
   - **T1–T13 are committed and pushed** to GitHub `main` (T13 = `0081847`). The developer clicked through T13: nothing to fix.
-  - **T15 is committed as `cee1944`** after the developer's click-through ("Looks good"), **not pushed** (push only when asked). Its migration `20261209082021_purchases.sql` **is pushed** (13 migrations live).
+  - **T15 is committed as `cee1944` and pushed** (with handoff `4c94292`) after the developer's click-through. Its migration `20261209082021_purchases.sql` **is pushed** (13 migrations live).
   - **Next after the T15 commit: T16, barcode labels** (section 6). T14 (write-offs) stays after T24.
 - **For:** the next session, human or AI, starting with no memory of this one. Read this first, then:
   1. [tasks/todo.md](../tasks/todo.md): the work to do. **Follow the build order at its top** (T1–T13 are ticked).
@@ -53,7 +53,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | T11 | `4c6852a` | Cost price per size and profit on cost, Prem Sir only |
 | T12 | `faef268` | Batches (batch number, expiry, warranty, own code), warning days per product, Batches card on the product page, Expiry Alerts page |
 | T13 | `0081847` | Places (Main warehouse), the stock ledger (insert only), Stock page with Stock in / Stock out, "Low stock at" per size, stock on the Products and Categories pages, delete rules for anything with stock |
-| T15 | `cee1944` (not pushed) | Settings → General with the suppliers switch, Suppliers (balance owed, payments), Purchase bills (items, new batches, discount, optional 13% VAT) that post stock, cancel instead of edit, Prem Sir's "Use as my cost" |
+| T15 | `cee1944` | Settings → General with the suppliers switch, Suppliers (balance owed, payments), Purchase bills (items, new batches, discount, optional 13% VAT) that post stock, cancel instead of edit, Prem Sir's "Use as my cost" |
 
 **What T15 and later build on:**
 
@@ -280,7 +280,7 @@ These are also the **rules** for new work.
 
 Do these in order.
 
-1. **T15 is committed** (`cee1944`). Push when the developer asks (`GH_TOKEN="$(gh auth token -u himavolt3569-design)" git push origin main`).
+1. **T15 is done and pushed** (`cee1944`). Start T16.
 2. **Next: T16 (barcode labels)**, then T17, T23, T24, T14 (see item 4 below).
 3. *(Done, kept for reference.)* **T15: suppliers and purchase bills, behind a Settings switch** (todo.md T15; spec "Suppliers and purchase bills are a setting that can be switched on or off", Q17: he makes his own goods and sometimes buys; Q20: suppliers, purchase bills and **what he owes suppliers**; client question 8's default: a purchase bill has supplier, bill number, date, items, quantity, cost, and **adds the items to stock**; question 9's default: own-factory goods stay a plain Stock in, no bill).
    - **Checks (todo.md):** with the switch off, **nothing about suppliers shows anywhere**; with it on, a purchase bill posts stock in against a supplier.
