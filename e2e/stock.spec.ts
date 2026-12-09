@@ -170,8 +170,8 @@ test("staff: See stock reads without the form; without it, no access", async ({ 
   await expect(main.getByRole("region", { name: "Stock on hand" }).getByRole("row").filter({ hasText: "100g" }).filter({ hasText: product })).toContainText("4 pieces");
   await expect(main.getByRole("region", { name: "Stock in and out" })).toHaveCount(0);
   await expect(main.getByRole("button", { name: `Stock in for ${small}` })).toHaveCount(0);
-  // Without "See products", names aren't links.
-  await expect(main.getByRole("link", { name: product })).toHaveCount(0);
+  // Without "See products", names aren't links. (Exact: "Print labels for …" links are there with "Print barcodes", T16.)
+  await expect(main.getByRole("link", { name: product, exact: true })).toHaveCount(0);
 
   await setStaffSwitch("stock.view", false);
   await page.reload();

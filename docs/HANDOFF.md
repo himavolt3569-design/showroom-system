@@ -4,7 +4,8 @@
 - **State right now:**
   - **T1–T13 and T15 are committed and pushed** to GitHub `main` (T15 = `cee1944`, handoff `4c94292`). The working tree is clean. Small docs-only commits after `4c94292` may be local and not pushed yet: check `git status -sb` and push them with the next push.
   - **13 migrations, all pushed** (the last is `20261209082021_purchases.sql`).
-  - **Next: T16, barcode labels** (section 6). **T14 (write-offs) is not skipped:** it comes after T24, as the client asked (build order below). Section 6 also says what T14 needs, in case the developer wants it sooner.
+  - **T16 (barcode labels) is built, NOT committed** (2026-12-09, a later session): migration `20261209105319_barcodes.sql` **is pushed** (developer's OK); lint, 259 unit tests, build, 136 PGlite checks and `e2e/barcodes.spec.ts` (twice) pass. **Waiting for the developer's click-through, then commit.** Then T17.
+  - Was: **Next: T16, barcode labels** (section 6). **T14 (write-offs) is not skipped:** it comes after T24, as the client asked (build order below). Section 6 also says what T14 needs, in case the developer wants it sooner.
 - **For:** the next session, human or AI, starting with no memory of this one. Read this first, then:
   1. [tasks/todo.md](../tasks/todo.md): the work to do. **Follow the build order at its top** (T1–T13 are ticked).
   2. [tasks/plan.md](../tasks/plan.md): why it's built that way.
@@ -145,6 +146,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `20261209052242_batches.sql` | T12 `product_batches`, `batch_check()`, `products.expiry_warn_days`, `expiry_batches()`, **latest `deleted_items` view** |
 | `20261209064741_stock.sql` | T13 `locations`, `stock_movements`, `stock_on_hand`, `move_stock()`, `stock_sizes()`, `stock_piles()`, `stock_delete_check()`, `product_variants.low_stock_at`, **latest `save_product()`** |
 | `20261209082021_purchases.sql` | T15 `company_settings` (`suppliers_on`), `may_purchase()`, `suppliers`, `purchase_bills`, `purchase_bill_items`, `supplier_payments`, `supplier_balances`, ledger kind `purchase` + `purchase_item_id`, **latest `stock_movement_check()`, `stock_movement_list()` and `deleted_items` view**, `save_purchase_bill()`, `cancel_purchase_bill()`, `save_supplier_payment()`, `cancel_supplier_payment()` |
+| `20261209105319_barcodes.sql` | T16 `company_settings.print_a4_on/print_58_on/print_80_on` (A4 and 80mm on), `code_is_final()` (codes of products, sizes, batches can't change and those rows can't be really deleted, even by the owner), `label_items()` (needs `barcodes.print` only) |
 | `supabase/checks/pglite-run.mjs` | Not a migration: the PGlite harness that runs every migration and the SQL checks (110 for T15). How to run it is at its top. **Add each task's checks here.** |
 
 **App code:**
@@ -284,6 +286,9 @@ These are also the **rules** for new work.
 | Unknown addresses return 200, not 404 | The catch-all page decides while streaming. Harmless behind a login. |
 
 ## 6. Next step
+
+**T16 notes (2026-12-09):** developer's 5 answers are in todo.md T16. Code: `src/lib/code128.ts` (own Code 128B encoder, no package; checked by decoding with `zbarimg`), `src/lib/label-rules.ts` (A4 65-up geometry, rolls, counts; tested), `src/lib/labels.ts` (`loadLabelItems`, `loadPrinterSwitches`), `/inventory/barcodes` (`page.tsx`, `label-workspace.tsx`, `label-sheet.tsx`). Printing: the labels go into `<body>` as `#label-print` on `beforeprint`; `globals.css` hides everything else in print. Ways in: Stock row barcode link (`?size=`), product page batch link (`?code=`), purchase bill "Print labels" (`?bill=`, counts = quantities bought). Settings → General has a "Printers" group. `stock.spec.ts` now matches the product link with `exact: true` (Print-labels links contain the name). To prove scanning: `SHOTS_DIR=… pnpm test:e2e e2e/barcodes.spec.ts --project=laptop` saves `labels-a4.pdf`/`labels-80mm.pdf`; `pdftoppm -r 300 -png` then `zbarimg`.
+
 
 Do these in order.
 

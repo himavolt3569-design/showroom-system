@@ -347,7 +347,10 @@
       "reference": "Reference",
       "cancelled_at": "Cancelled",
       "cancelled_by": "Cancelled by",
-      "cancel_reason": "Why cancelled"
+      "cancel_reason": "Why cancelled",
+      "print_a4_on": "A4 printer",
+      "print_58_on": "58mm roll printer",
+      "print_80_on": "80mm roll printer"
     },
     "on": "On",
     "off": "Off",
@@ -733,7 +736,9 @@
       "gone": "This batch was deleted meanwhile.",
       "failed": "Couldn't save. Check the internet and try again.",
       "hasStock": "This batch still has stock. Take it out first."
-    }
+    },
+    "printLabels": "Print labels",
+    "printLabelsFor": "Print labels for {name}"
   },
   "stock": {
     "title": "Stock",
@@ -885,7 +890,9 @@
       "metre": "metres"
     },
     "unpricedCost": "{count} with no cost",
-    "purchaseCancelled": "Purchase cancelled"
+    "purchaseCancelled": "Purchase cancelled",
+    "printLabels": "Print labels",
+    "printLabelsFor": "Print labels for {name}"
   },
   "settings": {
     "title": "General",
@@ -896,7 +903,15 @@
     "onlyAdmin": "Only Super Admin changes these.",
     "isOn": "On",
     "isOff": "Off",
-    "failed": "Couldn't save. Check the internet and try again."
+    "failed": "Couldn't save. Check the internet and try again.",
+    "printersTitle": "Printers",
+    "printA4": "A4 printer",
+    "printA4Note": "Barcode label sheets (65 stickers a sheet); A4 bills later.",
+    "print80": "80mm roll printer",
+    "print80Note": "Barcode labels, one a row; counter receipts later.",
+    "print58": "58mm roll printer",
+    "print58Note": "Barcode labels, one a row; counter receipts later.",
+    "printersNote": "Switched-off printers don't show as choices when printing."
   },
   "suppliers": {
     "title": "Suppliers",
@@ -1145,6 +1160,62 @@
       "notAllowed": "You aren't allowed to manage purchases.",
       "off": "Suppliers and purchase bills are switched off.",
       "failed": "Couldn't cancel. Check the internet and try again."
-    }
+    },
+    "printLabels": "Print labels",
+    "printLabelsFor": "Print labels for {name}"
+  },
+  "barcodes": {
+    "title": "Barcode Labels",
+    "subtitle": "Print our own barcode stickers for sizes and batches.",
+    "noAccess": "You can't print barcodes. Super Admin can switch on \"Print barcodes\" for you.",
+    "noPrinters": "No printer is switched on.",
+    "noPrintersAdmin": "Switch one on in Settings → General.",
+    "noPrintersStaff": "Super Admin switches printers on in Settings → General.",
+    "openSettings": "Open Settings",
+    "noItems": "Nothing to label yet. Add a product with its sizes first.",
+    "itemsCard": "Can Be Labelled",
+    "itemsNote": "Sizes and batches",
+    "chosenCard": "Chosen",
+    "chosenNote": "Items",
+    "labelsCard": "Labels",
+    "labelsNote": "At most {max}",
+    "sheetsCard": "A4 Sheets",
+    "sheetsNote": "65 labels a sheet",
+    "rollCard": "Roll",
+    "rollNote": "{width}mm, one label a row",
+    "pickTitle": "Choose Items",
+    "search": "Search name or code…",
+    "noMatch": "Nothing matches.",
+    "addFor": "Add {name} to the labels",
+    "added": "Added",
+    "onHand": "On hand: {qty}",
+    "noStock": "No stock",
+    "batch": "Batch {no}",
+    "exp": "Exp {date}",
+    "noBatchStock": "Stock with no batch",
+    "chosenTitle": "Labels to Print",
+    "chosenEmpty": "Choose items from the list.",
+    "countFor": "Number of labels for {name}",
+    "removeFor": "Remove {name}",
+    "clear": "Clear all",
+    "countHint": "Starts at what is on hand.",
+    "countProblem": "Type a whole number from 0 to {max}.",
+    "tooMany": "That's {count} labels. Print at most {max} at a time.",
+    "nothingToPrint": "Set at least one label to print.",
+    "printer": "Printer",
+    "printers": {
+      "a4": "A4 sticker sheet",
+      "58": "58mm roll",
+      "80": "80mm roll"
+    },
+    "print": "Print Labels",
+    "printHint": "The print window opens: pick the printer, set Margins to None and turn off Headers and footers. For A4, use 100% scale.",
+    "previewTitle": "Preview",
+    "previewSheet": "Sheet 1 of {pages}.",
+    "previewRoll": "First {shown} of {total} labels.",
+    "fromBill": "Counts are the quantities on bill {code}.",
+    "oneSize": "One size",
+    "mrp": "MRP",
+    "more": "Showing {shown} of {total}. Search to find more."
   }
 }

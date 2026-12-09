@@ -1,4 +1,4 @@
-// PGlite checks for the SQL rules (rebuilt in T15: 110 checks). Docker is not
+// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26). Docker is not
 // running here, so migrations are tested on PGlite instead of `supabase start`.
 //   cd <scratch folder> && npm i @electric-sql/pglite@0.3
 //   cp <repo>/supabase/checks/pglite-run.mjs . && node pglite-run.mjs <repo>/supabase/migrations
@@ -389,6 +389,73 @@ await check("stock in and out still work as before (T13)", async ({ q, err }) =>
   ok("never below zero", /not_enough/.test(e2 ?? ""), e2);
   const list = await q("store", `select kind, bill_code from public.stock_movement_list(5)`);
   ok("list works, no bill", list.length === 2 && list.every((l) => l.bill_code === null));
+});
+
+// ---------------------------------------------------------------- T16 barcodes
+
+await check("printer switches: defaults, only Super Admin, logged", async ({ q, err }) => {
+  const s = (await q("store", `select print_a4_on, print_58_on, print_80_on from public.company_settings`))[0];
+  ok("defaults: A4 and 80mm on, 58mm off", s.print_a4_on === true && s.print_58_on === false && s.print_80_on === true, JSON.stringify(s));
+  const m = await q("manager", `update public.company_settings set print_58_on = true where id returning id`);
+  ok("manager can't change them", m.length === 0);
+  const a = await q("admin", `update public.company_settings set print_58_on = true, print_a4_on = false where id returning print_58_on, print_a4_on`);
+  ok("Super Admin changes them", a[0]?.print_58_on === true && a[0]?.print_a4_on === false);
+  const log = await q(null, `select new_values from public.audit_log where table_name = 'company_settings' and actor_id = $1 order by id desc limit 1`, [U.admin]);
+  ok("change is logged", log[0]?.new_values?.print_58_on === true, JSON.stringify(log).slice(0, 200));
+  const e = await err("admin", `update public.company_settings set id = true, updated_at = now() where id`);
+  ok("other columns still closed", /permission denied/.test(e ?? ""), e);
+});
+
+await check("codes are final and never handed out twice", async ({ q, err }) => {
+  const e1 = await err("admin", `update public.products set code = 'P9999' where id = $1`, [prod]);
+  ok("people can't change a product code", /permission denied/.test(e1 ?? ""), e1);
+  const e2 = await err(null, `update public.products set code = 'P9999' where id = $1`, [prod]);
+  ok("not even the owner (product)", /code_is_final/.test(e2 ?? ""), e2);
+  const e3 = await err(null, `update public.product_variants set code = 'X-1' where id = $1`, [S1]);
+  ok("not even the owner (size code)", /code_is_final/.test(e3 ?? ""), e3);
+  const e4 = await err(null, `update public.product_variants set ordinal = 99 where id = $1`, [S1]);
+  ok("not even the owner (size number)", /code_is_final/.test(e4 ?? ""), e4);
+  const e5 = await err(null, `update public.product_batches set code = 'X-B1' where id = $1`, [B2]);
+  ok("not even the owner (batch code)", /bad_batch/.test(e5 ?? ""), e5);
+  for (const [t, id] of [["products", prod], ["product_variants", S1], ["product_batches", B2]]) {
+    const e = await err(null, `delete from public.${t} where id = $1`, [id]);
+    ok(`${t}: never really deleted, even by the owner`, /never_deleted/.test(e ?? ""), e);
+  }
+  // A deleted size keeps its number: the next size gets a new one.
+  const S3 = (await q("manager", `insert into public.product_variants (product_id, size, unit) values ($1, '2L', 'bottle') returning id, code`, [prod]))[0];
+  await q("manager", `update public.product_variants set deleted_at = now() where id = $1`, [S3.id]);
+  const S4 = (await q("manager", `insert into public.product_variants (product_id, size, unit) values ($1, '3L', 'bottle') returning code`, [prod]))[0];
+  ok("deleted size's code not re-used", S3.code !== S4.code && /-4$/.test(S4.code), `${S3.code} ${S4.code}`);
+  const b3 = (await q("store", `insert into public.product_batches (variant_id, batch_no) values ($1, 'L9') returning id, code`, [S2]))[0];
+  await q("store", `update public.product_batches set deleted_at = now() where id = $1`, [b3.id]);
+  const b4 = (await q("store", `insert into public.product_batches (variant_id, batch_no) values ($1, 'L10') returning code`, [S2]))[0];
+  ok("deleted batch's code not re-used", b3.code !== b4.code, `${b3.code} ${b4.code}`);
+  ok("ordinary edits still work", (await err("manager", `update public.products set description = 'x' where id = $1`, [prod])) === null);
+});
+
+await check("label_items: who sees what", async ({ q }) => {
+  await q("store", `select public.move_stock($1::jsonb)`, [JSON.stringify({ variant_id: S1, kind: "in", qty: 7 })]);
+  await q("store", `select public.move_stock($1::jsonb)`, [JSON.stringify({ variant_id: S2, kind: "in", qty: 3, batch_id: B2 })]);
+  const rows = await q("store", `select * from public.label_items()`);
+  const s1 = rows.find((r) => r.variant_id === S1);
+  const b2 = rows.find((r) => r.batch_id === B2);
+  ok("size with no batches: size code, on hand", s1 && s1.batch_id === null && /^P\d{4}-1$/.test(s1.code) && Number(s1.on_hand) === 7, JSON.stringify(s1));
+  ok("batch: batch code, expiry, on hand", b2 && /^P\d{4}-2-B1$/.test(b2.code) && String(b2.expires_on).length > 0 && Number(b2.on_hand) === 3, JSON.stringify(b2));
+  ok("size with batches and no loose stock: no size row", !rows.some((r) => r.variant_id === S2 && r.batch_id === null));
+  ok("no cost columns", !Object.keys(rows[0]).some((k) => /cost/.test(k)));
+  ok("manager sees them too", (await q("manager", `select * from public.label_items()`)).length === rows.length);
+  ok("admin sees them", (await q("admin", `select * from public.label_items()`)).length === rows.length);
+  ok("accountant (no Print barcodes) sees nothing", (await q("accountant", `select * from public.label_items()`)).length === 0);
+  ok("anon can't call it", (await q(null, `select has_function_privilege('anon', 'public.label_items(uuid)', 'execute') as x`))[0].x === false);
+  // Loose stock on a size with batches shows a size row too.
+  await q("store", `update public.product_batches set expires_on = null where id = $1`, [B2]);
+  await q("store", `select public.move_stock($1::jsonb)`, [JSON.stringify({ variant_id: S2, kind: "in", qty: 2 })]);
+  const again = await q("store", `select * from public.label_items()`);
+  ok("loose stock on a batched size: size row", again.some((r) => r.variant_id === S2 && r.batch_id === null && Number(r.on_hand) === 2));
+  // Deleted batches and sizes drop out.
+  await q("store", `select public.move_stock($1::jsonb)`, [JSON.stringify({ variant_id: S2, kind: "out", qty: 3, batch_id: B2, reason: "given" })]);
+  await q("store", `update public.product_batches set deleted_at = now() where id = $1`, [B2]);
+  ok("deleted batch gone", !(await q("store", `select * from public.label_items()`)).some((r) => r.batch_id === B2));
 });
 
 console.log(`${passed} passed, ${failed} failed`);

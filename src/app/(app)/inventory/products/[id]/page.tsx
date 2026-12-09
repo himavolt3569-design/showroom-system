@@ -32,8 +32,8 @@ async function ProductContent({ params, searchParams }: Pick<PageProps<"/invento
   const [{ id }, query, lang] = await Promise.all([params, searchParams, getLang()]);
   const messages = messagesFor(lang);
   const text = messages.products;
-  const [canView, canEdit, canPrice, showCost, canMoveStock] = await Promise.all([
-    can("products.view"), can("products.edit"), can("prices.edit"), canSeeCosts(), can("stock.move"),
+  const [canView, canEdit, canPrice, showCost, canMoveStock, canPrint] = await Promise.all([
+    can("products.view"), can("products.edit"), can("prices.edit"), canSeeCosts(), can("stock.move"), can("barcodes.print"),
   ]);
 
   if (!canView && !canEdit) {
@@ -63,6 +63,7 @@ async function ProductContent({ params, searchParams }: Pick<PageProps<"/invento
       warnDays={product.expiryWarnDays}
       today={today}
       canEdit={canEdit || canMoveStock}
+      canPrint={canPrint}
       lang={lang}
       text={messages.expiry}
     />

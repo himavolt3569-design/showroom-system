@@ -1,6 +1,7 @@
 "use client";
 
-import { CalendarClock, CircleAlert, CircleCheck, Pencil, Plus, Trash2 } from "lucide-react";
+import { Barcode, CalendarClock, CircleAlert, CircleCheck, Pencil, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { ExpiryBadge } from "@/components/expiry-badge";
@@ -24,11 +25,14 @@ export type BatchSize = { id: string; label: string };
 const input =
   "h-12 w-full rounded-control border border-input-border bg-surface px-4 text-body text-charcoal aria-invalid:border-danger md:h-11";
 
-export function BatchesCard({ sizes, batches, warnDays, today, canEdit, lang, text }: {
+export function BatchesCard({ sizes, batches, warnDays, today, canEdit, canPrint = false, lang, text }: {
   sizes: BatchSize[]; batches: Batch[]; warnDays: number;
   /** Nepal's date, "YYYY-MM-DD", from the server. */
   today: string;
-  canEdit: boolean; lang: Lang; text: Text;
+  canEdit: boolean;
+  /** "Print barcodes" (T16): each batch gets a "Print labels" link. */
+  canPrint?: boolean;
+  lang: Lang; text: Text;
 }) {
   const router = useRouter();
   const id = useId();
@@ -105,8 +109,19 @@ export function BatchesCard({ sizes, batches, warnDays, today, canEdit, lang, te
                   </span>
                 </span>
                 {where && <ExpiryBadge state={where.state} daysLeft={where.daysLeft} text={text} />}
-                {canEdit && (
+                {(canEdit || canPrint) && (
                   <span className="flex">
+                    {canPrint && (
+                      <Link
+                        href={`/inventory/barcodes?code=${encodeURIComponent(b.code)}`}
+                        aria-label={fill(text.printLabelsFor, { name: `${name} (${b.code})` })}
+                        title={fill(text.printLabelsFor, { name: `${name} (${b.code})` })}
+                        className="flex size-11 items-center justify-center rounded-control text-green hover:bg-green-tint md:size-9"
+                      >
+                        <Barcode size={17} strokeWidth={1.9} aria-hidden="true" />
+                      </Link>
+                    )}
+                    {canEdit && (<>
                     <IconButton label={fill(text.editBatch, { name })} onClick={() => edit(b)}>
                       <Pencil size={17} strokeWidth={1.9} aria-hidden="true" />
                     </IconButton>
@@ -120,6 +135,7 @@ export function BatchesCard({ sizes, batches, warnDays, today, canEdit, lang, te
                     >
                       <Trash2 size={17} strokeWidth={1.9} aria-hidden="true" />
                     </IconButton>
+                    </>)}
                   </span>
                 )}
               </li>

@@ -119,3 +119,26 @@
     scroll-behavior: auto !important;
   }
 }
+
+/*
+ * Barcode labels (T16): while printing, the page holds only the labels. The
+ * label page puts them in <body> as #label-print just before the print window
+ * opens; everything else (menu, top bar, the page itself) is hidden.
+ */
+#label-print {
+  display: none;
+}
+
+@media print {
+  body:has(> #label-print) {
+    background: #fff;
+  }
+
+  body:has(> #label-print) > :not(#label-print) {
+    display: none !important;
+  }
+
+  #label-print {
+    display: block;
+  }
+}

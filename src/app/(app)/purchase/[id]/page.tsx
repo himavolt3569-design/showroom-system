@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { CircleOff } from "lucide-react";
+import { Barcode, CircleOff } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
@@ -13,6 +13,7 @@ import { can } from "@/lib/permissions";
 import { loadBill, loadBillPlaceName, loadPeopleNames, purchasesOn } from "@/lib/purchases";
 import { isUuid } from "@/lib/staff";
 import { qtyText } from "../../inventory/stock/stock-ui";
+import { secondaryButton } from "../../settings/staff/staff-ui";
 import { BackLink, BillStatus, PurchaseClosed, dayLabel, rs } from "../../suppliers/supplier-ui";
 import { CancelBill } from "./cancel-bill";
 import { CopyCost } from "./copy-cost";
@@ -30,7 +31,9 @@ export default function BillPage({ params }: PageProps<"/purchase/[id]">) {
 }
 
 async function BillContent({ params }: Pick<PageProps<"/purchase/[id]">, "params">) {
-  const [{ id }, me, lang, on, allowed] = await Promise.all([params, getCurrentUser(), getLang(), purchasesOn(), can("purchase.manage")]);
+  const [{ id }, me, lang, on, allowed, canPrint] = await Promise.all([
+    params, getCurrentUser(), getLang(), purchasesOn(), can("purchase.manage"), can("barcodes.print"),
+  ]);
   const messages = messagesFor(lang);
   const text = messages.purchase;
 
@@ -77,7 +80,15 @@ async function BillContent({ params }: Pick<PageProps<"/purchase/[id]">, "params
             {` · ${text.billNo}: ${bill.billNo} · ${dayLabel(bill.billDate, lang)}`}
           </p>
         </div>
-        <BillStatus cancelled={cancelled} text={text} />
+        <div className="flex flex-wrap items-center gap-3">
+          {!cancelled && canPrint && (
+            <Link href={`/inventory/barcodes?bill=${bill.id}`} className={secondaryButton}>
+              <Barcode size={18} strokeWidth={1.9} aria-hidden="true" />
+              {text.printLabels}
+            </Link>
+          )}
+          <BillStatus cancelled={cancelled} text={text} />
+        </div>
       </div>
 
       {cancelled && (

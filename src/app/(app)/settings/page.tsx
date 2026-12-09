@@ -3,11 +3,13 @@ import { PageSkeleton } from "@/components/coming-soon";
 import { getCurrentUser } from "@/lib/auth";
 import { messagesFor } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
+import { loadPrinterSwitches } from "@/lib/labels";
 import { purchasesOn } from "@/lib/purchases";
 import { CompanySwitches } from "./company-switches";
+import { printerRows } from "./settings-ui";
 
 // Settings → General (T15): rules for the whole company, one card. The first
-// rule is "Suppliers and purchase bills"; printers (T16) and others join it.
+// rule is "Suppliers and purchase bills", then the printers (T16).
 // Everyone logged in can read them; only Super Admin changes them.
 
 export default function GeneralSettingsPage() {
@@ -19,7 +21,7 @@ export default function GeneralSettingsPage() {
 }
 
 async function GeneralSettings() {
-  const [me, lang, suppliersOn] = await Promise.all([getCurrentUser(), getLang(), purchasesOn()]);
+  const [me, lang, suppliersOn, printers] = await Promise.all([getCurrentUser(), getLang(), purchasesOn(), loadPrinterSwitches()]);
   const { settings: text, nav } = messagesFor(lang);
   const isAdmin = me.role === "super_admin";
 
@@ -32,16 +34,24 @@ async function GeneralSettings() {
       <section aria-labelledby="company-rules" className="rounded-card bg-surface p-4 shadow-card md:p-5">
         <h2 id="company-rules" className="text-heading">{text.rulesTitle}</h2>
         {isAdmin ? (
-          <CompanySwitches suppliersOn={suppliersOn} group={nav.purchase} text={text} />
+          <CompanySwitches suppliersOn={suppliersOn} printers={printers} group={nav.purchase} text={text} />
         ) : (
           <>
-            <dl className="mt-3 flex items-center justify-between gap-3 border-b border-divider pb-3 text-body-sm">
-              <dt>
-                <span className="block font-medium">{text.suppliersOn}</span>
-                <span className="block text-caption text-text-muted">{text.suppliersOnNote}</span>
-              </dt>
-              <dd className="font-semibold">{suppliersOn ? text.isOn : text.isOff}</dd>
-            </dl>
+            {[{ title: nav.purchase, rows: [{ key: "suppliers_on", label: text.suppliersOn, on: suppliersOn, note: text.suppliersOnNote }] },
+              { title: text.printersTitle, rows: printerRows(printers, text) }].map((group) => (
+              <div key={group.title} className="mt-3">
+                <h3 className="text-label font-semibold text-text-muted">{group.title}</h3>
+                {group.rows.map((row) => (
+                  <dl key={row.key} className="mt-2 flex items-center justify-between gap-3 border-b border-divider pb-3 text-body-sm">
+                    <dt>
+                      <span className="block font-medium">{row.label}</span>
+                      <span className="block text-caption text-text-muted">{row.note}</span>
+                    </dt>
+                    <dd className="font-semibold">{row.on ? text.isOn : text.isOff}</dd>
+                  </dl>
+                ))}
+              </div>
+            ))}
             <p className="mt-3 text-caption text-text-muted">{text.onlyAdmin}</p>
           </>
         )}

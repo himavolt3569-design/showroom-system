@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownToLine, ArrowUpFromLine, ChevronRight, CircleAlert, CircleCheck, Search } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Barcode, ChevronRight, CircleAlert, CircleCheck, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition, type ReactNode } from "react";
@@ -28,7 +28,7 @@ const input =
 
 const sizeName = (s: StockSize, text: Text) => `${s.productName} · ${s.size ?? text.oneSize}`;
 
-export function StockWorkspace({ sizes, listed, piles, canMove, canOpen, listTitle, lang, text }: {
+export function StockWorkspace({ sizes, listed, piles, canMove, canOpen, canPrint = false, listTitle, lang, text }: {
   /** Every live size (the form can pick any). */
   sizes: StockSize[];
   /** The sizes the list shows (the number card chosen). */
@@ -36,6 +36,8 @@ export function StockWorkspace({ sizes, listed, piles, canMove, canOpen, listTit
   piles: StockPile[];
   canMove: boolean;
   canOpen: boolean;
+  /** "Print barcodes" (T16): each row gets a "Print labels" link. */
+  canPrint?: boolean;
   listTitle: string;
   lang: Lang;
   text: Text;
@@ -56,7 +58,7 @@ export function StockWorkspace({ sizes, listed, piles, canMove, canOpen, listTit
           <MoveForm key={pick.n} start={pick} sizes={sizes} piles={piles} lang={lang} text={text} />
         </section>
       )}
-      <StockList sizes={listed} piles={piles} canMove={canMove} canOpen={canOpen} title={listTitle} onPick={choose} text={text} />
+      <StockList sizes={listed} piles={piles} canMove={canMove} canOpen={canOpen} canPrint={canPrint} title={listTitle} onPick={choose} text={text} />
     </>
   );
 }
@@ -286,8 +288,8 @@ function MoveForm({ start, sizes, piles, lang, text }: {
   );
 }
 
-function StockList({ sizes, piles, canMove, canOpen, title, onPick, text }: {
-  sizes: StockSize[]; piles: StockPile[]; canMove: boolean; canOpen: boolean; title: string;
+function StockList({ sizes, piles, canMove, canOpen, canPrint, title, onPick, text }: {
+  sizes: StockSize[]; piles: StockPile[]; canMove: boolean; canOpen: boolean; canPrint: boolean; title: string;
   onPick: (kind: Kind, variantId: string) => void; text: Text;
 }) {
   const [query, setQuery] = useState("");
@@ -303,14 +305,29 @@ function StockList({ sizes, piles, canMove, canOpen, title, onPick, text }: {
   const productLink = (s: StockSize, children: ReactNode) =>
     canOpen ? <Link href={`/inventory/products/${s.productId}`} className="font-medium hover:text-green hover:underline">{children}</Link> : <span className="font-medium">{children}</span>;
 
+  const hasButtons = canMove || canPrint;
   const buttons = (s: StockSize) => (
     <span className="flex gap-1">
-      <IconButton label={fill(text.inFor, { name: sizeName(s, text) })} onClick={() => onPick("in", s.variantId)}>
-        <ArrowDownToLine size={17} strokeWidth={1.9} aria-hidden="true" />
-      </IconButton>
-      <IconButton label={fill(text.outFor, { name: sizeName(s, text) })} disabled={s.onHand <= 0} onClick={() => onPick("out", s.variantId)}>
-        <ArrowUpFromLine size={17} strokeWidth={1.9} aria-hidden="true" />
-      </IconButton>
+      {canMove && (
+        <>
+          <IconButton label={fill(text.inFor, { name: sizeName(s, text) })} onClick={() => onPick("in", s.variantId)}>
+            <ArrowDownToLine size={17} strokeWidth={1.9} aria-hidden="true" />
+          </IconButton>
+          <IconButton label={fill(text.outFor, { name: sizeName(s, text) })} disabled={s.onHand <= 0} onClick={() => onPick("out", s.variantId)}>
+            <ArrowUpFromLine size={17} strokeWidth={1.9} aria-hidden="true" />
+          </IconButton>
+        </>
+      )}
+      {canPrint && (
+        <Link
+          href={`/inventory/barcodes?size=${s.variantId}`}
+          aria-label={fill(text.printLabelsFor, { name: sizeName(s, text) })}
+          title={fill(text.printLabelsFor, { name: sizeName(s, text) })}
+          className="flex size-11 items-center justify-center rounded-control border border-divider text-green hover:bg-green-tint md:size-9"
+        >
+          <Barcode size={17} strokeWidth={1.9} aria-hidden="true" />
+        </Link>
+      )}
     </span>
   );
 
@@ -344,7 +361,7 @@ function StockList({ sizes, piles, canMove, canOpen, title, onPick, text }: {
                   <th className="px-2.5 py-2 text-right">{text.colOnHand}</th>
                   <th className="px-2.5 py-2 text-right">{text.colLowAt}</th>
                   <th className="px-2.5 py-2">{text.colStatus}</th>
-                  {canMove && <th className="px-2.5 py-2">{text.colAction}</th>}
+                  {hasButtons && <th className="px-2.5 py-2">{text.colAction}</th>}
                 </tr>
               </thead>
               <tbody>
@@ -367,7 +384,7 @@ function StockList({ sizes, piles, canMove, canOpen, title, onPick, text }: {
                     <td className="px-2.5 py-2 text-right font-semibold whitespace-nowrap">{qtyText(s.onHand, s.unit, text)}</td>
                     <td className="px-2.5 py-2 text-right text-text-muted">{s.lowAt.toLocaleString("en-IN")}</td>
                     <td className="px-2.5 py-2"><StockBadge state={s.state} text={text} /></td>
-                    {canMove && <td className="px-2.5 py-2">{buttons(s)}</td>}
+                    {hasButtons && <td className="px-2.5 py-2">{buttons(s)}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -390,7 +407,7 @@ function StockList({ sizes, piles, canMove, canOpen, title, onPick, text }: {
                   </span>
                   {batchesOf(s) && <span className="block truncate text-caption text-text-muted">{batchesOf(s)}</span>}
                 </span>
-                {canMove ? buttons(s) : canOpen && (
+                {hasButtons ? buttons(s) : canOpen && (
                   <Link href={`/inventory/products/${s.productId}`} aria-label={s.productName} className="text-text-muted">
                     <ChevronRight size={18} strokeWidth={1.9} aria-hidden="true" />
                   </Link>

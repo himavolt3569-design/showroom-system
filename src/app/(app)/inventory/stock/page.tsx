@@ -31,8 +31,9 @@ export default function StockPage({ searchParams }: PageProps<"/inventory/stock"
 async function StockContent({ searchParams }: Pick<PageProps<"/inventory/stock">, "searchParams">) {
   const [lang, params] = await Promise.all([getLang(), searchParams]);
   const text = messagesFor(lang).stock;
-  const [canView, canMove, canOpen] = await Promise.all([
+  const [canView, canMove, canOpen, canPrint] = await Promise.all([
     can("stock.view"), can("stock.move"), Promise.all([can("products.view"), can("products.edit")]).then(([v, e]) => v || e),
+    can("barcodes.print"),
   ]);
 
   if (!canView && !canMove) {
@@ -94,7 +95,7 @@ async function StockContent({ searchParams }: Pick<PageProps<"/inventory/stock">
         </section>
       ) : (
         <StockWorkspace
-          sizes={sizes} listed={listed} piles={piles} canMove={canMove} canOpen={canOpen}
+          sizes={sizes} listed={listed} piles={piles} canMove={canMove} canOpen={canOpen} canPrint={canPrint}
           listTitle={text.listTitle[show]} lang={lang} text={text}
         />
       )}

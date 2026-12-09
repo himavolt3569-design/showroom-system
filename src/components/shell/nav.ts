@@ -38,7 +38,7 @@ export const NAV: NavItem[] = [
       { key: "stock", href: "/inventory/stock", icon: Package, phase: 1, permissions: ["stock.view", "stock.move"] },
       { key: "transfers", href: "/inventory/transfers", icon: ArrowLeftRight, phase: 2 },
       { key: "expiry", href: "/inventory/expiry", icon: CalendarClock, phase: 1, permissions: ["expiry.view"] },
-      { key: "barcodes", href: "/inventory/barcodes", icon: Barcode, phase: 1 },
+      { key: "barcodes", href: "/inventory/barcodes", icon: Barcode, phase: 1, permissions: ["barcodes.print"] },
     ],
   },
   { key: "purchase", href: "/purchase", icon: ShoppingBag, phase: 1, permissions: PURCHASE },

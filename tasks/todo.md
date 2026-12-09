@@ -256,9 +256,19 @@ Open client questions for this are in [docs/client-questions-2026-12-08.md](../d
 ## E. Barcodes
 
 ### T16. Barcode labels: generate and print (A4 and thermal sizes)
-- [ ] Each variant and batch gets a code. A label sheet prints from A4 and from 58mm/80mm printers.
-- [ ] Each printer type can be switched on or off in Settings.
+- [x] Each variant and batch gets a code. A label sheet prints from A4 and from 58mm/80mm printers.
+- [x] Each printer type can be switched on or off in Settings.
 
+**Developer's answers (2026-12-09):**
+1. A label shows the product name, size, selling price (MRP crossed out when it's higher), the barcode with our code under it, and a batch's expiry in BS.
+2. A batch's label uses the **batch code** (`P0001-1-B1`), so a scan shows its expiry; a size with no batches uses the **size code** (`P0001-1`).
+3. A4: **65 per sheet** (5 × 13, 38.1 × 21.2 mm).
+4. Thermal (58mm / 80mm): **one label per row**, as tall as its content.
+5. Pick sizes or batches and type a count for each; the count **starts at what is on hand** (1 if none).
+
+**Decisions (not asked):** Code 128 drawn as SVG by our own tested encoder (no new package); printer switches on `company_settings` (`print_a4_on`, `print_58_on`, `print_80_on`; A4 and 80mm on by default, client question 4); printing uses the browser's print dialog.
+
+**Verify:** `src/lib/code128.test.ts`, `src/lib/label-rules.test.ts`; 26 PGlite checks (printer switches, codes final and never re-used, `label_items()` access); `e2e/barcodes.spec.ts` (run twice); the printed A4 and 80mm PDFs scanned with `zbarimg` at 300/203 dpi, every sticker decoded. Waiting for the developer's click-through, then commit.
 **Depends on:** T12. **Size:** M
 
 ### T17. Scan with a phone camera or USB scanner to find a product
