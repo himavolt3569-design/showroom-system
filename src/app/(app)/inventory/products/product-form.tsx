@@ -562,6 +562,18 @@ function SizeCard({ index, size, code, problems, canPrice, showCost, canRemove, 
             />
           </Field>
         )}
+        <Field id={field("low")} label={text.lowStockAt} hint={text.lowStockHint}>
+          <input
+            id={field("low")}
+            inputMode="numeric"
+            autoComplete="off"
+            value={size.lowStock ?? ""}
+            placeholder="10"
+            onChange={(e) => onChange({ lowStock: e.target.value })}
+            aria-invalid={has("badLowStock")}
+            className={input}
+          />
+        </Field>
       </div>
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

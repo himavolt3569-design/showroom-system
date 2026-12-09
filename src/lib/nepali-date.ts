@@ -103,3 +103,11 @@ export function fiscalYearOf(bs: CalendarDate): { startYear: number; label: stri
 export function formatBs(bs: CalendarDate, lang: "en" | "ne"): string {
   return `${bs.day} ${MONTH_NAMES[lang][bs.month - 1]} ${bs.year}`;
 }
+
+/** A moment as "21 Mangsir 2083, 10:45" in Nepal time (the change log and stock lines). */
+export function formatWhen(iso: string, lang: "en" | "ne"): string {
+  const instant = new Date(iso);
+  const nepal = new Date(instant.getTime() + (5 * 60 + 45) * 60_000);
+  const time = `${String(nepal.getUTCHours()).padStart(2, "0")}:${String(nepal.getUTCMinutes()).padStart(2, "0")}`;
+  return `${formatBs(adToBs(nepalDate(instant)), lang)}, ${time}`;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatRs, formatRsShort } from "./format";
+import { formatRs, formatRsShort, moneyCard } from "./format";
 
 describe("formatRs", () => {
   it("groups amounts in lakh and crore", () => {
@@ -60,5 +60,14 @@ describe("formatRsShort", () => {
 
   it("keeps the minus sign", () => {
     expect(formatRsShort(-250000)).toBe("-Rs 2.5 L");
+  });
+});
+
+describe("moneyCard", () => {
+  it("takes paisa; full amount below 100 crore, short from there up", () => {
+    expect(moneyCard(28575000_00)).toBe("Rs 2,85,75,000");
+    expect(moneyCard(15050)).toBe("Rs 150.50");
+    expect(moneyCard(0)).toBe("Rs 0");
+    expect(moneyCard(120_00_00_000_00)).toBe("Rs 120 Cr");
   });
 });

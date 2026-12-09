@@ -17,6 +17,8 @@ export type ProductSize = {
   price: number | null;
   qtyPrices: QtyPrice[];
   barcode: string | null;
+  /** Low on stock at or below this many (T13). */
+  lowStockAt: number;
 };
 
 export type Product = {
@@ -42,7 +44,7 @@ export type Product = {
 
 type SizeRow = {
   id: string; code: string; size: string | null; unit: Unit; pack_size: number; mrp_paisa: number | null;
-  price_paisa: number | null; qty_prices: QtyPrice[]; barcode: string | null; sort: number;
+  price_paisa: number | null; qty_prices: QtyPrice[]; barcode: string | null; sort: number; low_stock_at: number;
 };
 type ProductRow = {
   id: string; code: string; name: string; category_id: string; sub_category_id: string | null; brand_id: string | null;
@@ -53,7 +55,7 @@ type ProductRow = {
 
 const COLUMNS = `id, code, name, category_id, sub_category_id, brand_id, description, commission_pct, expiry_warn_days, photo_path, photo_credit,
   categories(name), sub_categories(name), brands(name),
-  product_variants(id, code, size, unit, pack_size, mrp_paisa, price_paisa, qty_prices, barcode, sort)`;
+  product_variants(id, code, size, unit, pack_size, mrp_paisa, price_paisa, qty_prices, barcode, sort, low_stock_at)`;
 
 function toProduct(row: ProductRow): Product {
   return {
@@ -77,7 +79,7 @@ function toProduct(row: ProductRow): Product {
         id: v.id, code: v.code, size: v.size, unit: v.unit, packSize: v.pack_size,
         mrp: v.mrp_paisa === null ? null : Number(v.mrp_paisa),
         price: v.price_paisa === null ? null : Number(v.price_paisa),
-        qtyPrices: v.qty_prices, barcode: v.barcode,
+        qtyPrices: v.qty_prices, barcode: v.barcode, lowStockAt: v.low_stock_at,
       })),
   };
 }
@@ -147,15 +149,19 @@ export type ListedProduct = {
   /** Lowest and highest selling price, in paisa; null when no size is priced. */
   low: number | null;
   high: number | null;
+  /** All its sizes on hand at the warehouse (T13); null when the person can't see stock. */
+  stock: number | null;
 };
 
-export function listed(products: Product[]): ListedProduct[] {
+/** `stock`: on hand per size id (from loadStockSummary), or null when the person can't see stock. */
+export function listed(products: Product[], stock: Map<string, number> | null = null): ListedProduct[] {
   return products.map((p) => {
     const range = priceRange(p);
     return {
       id: p.id, code: p.code, name: p.name, categoryId: p.categoryId, categoryName: p.categoryName,
       subCategoryId: p.subCategoryId, brandId: p.brandId, brandName: p.brandName,
       sizeCount: p.sizes.length, photoUrl: p.photoUrl, low: range?.low ?? null, high: range?.high ?? null,
+      stock: stock ? p.sizes.reduce((sum, s) => sum + (stock.get(s.id) ?? 0), 0) : null,
     };
   });
 }

@@ -14,13 +14,13 @@ import { checkProduct, type ProductForm, type ProductProblem, type SizeProblem }
 
 export type SaveProblem =
   | "notAllowed" | "categoryGone" | "subMismatch" | "brandGone" | "barcodeTaken" | "sizeTaken" | "pricesNotAllowed"
-  | "badQtyPrices" | "gone" | "failed";
+  | "badQtyPrices" | "sizeHasStock" | "gone" | "failed";
 
 export type SaveResult =
   | { ok: true; id: string; code: string; sizes: { id: string; code: string }[] }
   | { ok: false; reason?: SaveProblem; problems: ProductProblem[]; sizeProblems: SizeProblem[][] };
 
-export type DeleteResult = { ok: true } | { ok: false; reason: "notAllowed" | "failed" };
+export type DeleteResult = { ok: true } | { ok: false; reason: "notAllowed" | "hasStock" | "failed" };
 
 function saveProblem(error: { code?: string; message: string }): SaveProblem {
   const m = error.message;
@@ -31,6 +31,7 @@ function saveProblem(error: { code?: string; message: string }): SaveProblem {
   if (m.includes("brand_deleted")) return "brandGone";
   if (m.includes("prices_not_allowed")) return "pricesNotAllowed";
   if (m.includes("bad_qty_prices")) return "badQtyPrices";
+  if (m.includes("size_has_stock")) return "sizeHasStock";
   if (m.includes("not_found")) return "gone";
   console.error("saveProduct:", error.code, m);
   return "failed";
@@ -76,6 +77,7 @@ export async function deleteProduct(id: string): Promise<DeleteResult> {
     .select("id");
   if (error) {
     if (error.code === "42501") return { ok: false, reason: "notAllowed" };
+    if (error.message.includes("product_has_stock")) return { ok: false, reason: "hasStock" };
     console.error("deleteProduct:", error.code, error.message);
     return { ok: false, reason: "failed" };
   }

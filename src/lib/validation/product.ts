@@ -4,6 +4,7 @@
 
 import { tidyName } from "../catalog-rules";
 import { checkWarnDays } from "./batch";
+import { checkLowStock } from "./stock";
 import { isUnit, MAX_SET_QTY, MAX_SETS, PACK_UNITS, rsToPaisa, type QtyPrice, type Unit } from "../product-rules";
 
 export const PRODUCT_NAME_MAX = 100;
@@ -23,10 +24,12 @@ export type SizeForm = {
   barcode: string;
   /** What one unit cost Prem Sir (T11). Only on his form; nobody else's has it. */
   cost?: string;
+  /** Low on stock at or below this many (T13). Empty = 10. */
+  lowStock?: string;
 };
 
 /** A new, empty size row. */
-export const emptySize = (): SizeForm => ({ size: "", unit: "piece", packSize: "1", mrp: "", price: "", qtyPrices: [], barcode: "" });
+export const emptySize = (): SizeForm => ({ size: "", unit: "piece", packSize: "1", mrp: "", price: "", qtyPrices: [], barcode: "", lowStock: "10" });
 
 export type ProductForm = {
   id?: string;
@@ -45,7 +48,7 @@ export type ProductProblem = "badName" | "noCategory" | "badDescription" | "badC
 export type SizeProblem =
   | "badSize" | "sameSize" | "badUnit" | "badPackSize" | "badMrp" | "badPrice" | "priceNeedsMrp" | "priceAboveMrp"
   | "badBarcode" | "sameBarcode" | "badQtyPrice" | "setNeedsPrice" | "setAboveMrp" | "setDearer" | "sameSetQty"
-  | "badCost";
+  | "badCost" | "badLowStock";
 
 /** What save_product() takes (supabase/migrations/*_products.sql). */
 export type ProductPayload = {
@@ -68,6 +71,8 @@ export type ProductPayload = {
     barcode: string | null;
     /** Super Admin only (T11): paisa, or null to clear. Left out = keep the saved cost. */
     cost_paisa?: number | null;
+    /** Low on stock at or below this many (T13). */
+    low_stock_at: number;
   }[];
 };
 
@@ -174,6 +179,9 @@ export function checkProduct(form: ProductForm, { prices, costs = false }: { pri
       if (cost !== null && !(cost > 0)) found.push("badCost");
     }
 
+    const lowStock = checkLowStock(s.lowStock ?? "");
+    if (lowStock === null) found.push("badLowStock");
+
     variants.push({
       ...(s.id && UUID.test(s.id) ? { id: s.id } : {}),
       size: size || null,
@@ -184,6 +192,7 @@ export function checkProduct(form: ProductForm, { prices, costs = false }: { pri
       qty_prices: sets,
       barcode: barcode || null,
       ...(costs ? { cost_paisa: cost } : {}),
+      low_stock_at: lowStock ?? 0,
     });
     return [...new Set(found)];
   });

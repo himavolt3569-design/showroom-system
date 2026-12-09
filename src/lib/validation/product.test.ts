@@ -32,11 +32,21 @@ describe("checkProduct", () => {
         name: "Harpic Toilet Cleaner", category_id: CAT, sub_category_id: null, brand_id: BRAND, description: null, commission_pct: 20, expiry_warn_days: 30,
         variants: [
           { size: "500ml", unit: "bottle", pack_size: 1, mrp_paisa: 16000, price_paisa: 15000,
-            qty_prices: [{ qty: 2, price: 28000 }, { qty: 3, price: 40000 }], barcode: "8901396393401" },
-          { size: "1L", unit: "bottle", pack_size: 1, mrp_paisa: 30000, price_paisa: 28000, qty_prices: [], barcode: null },
+            qty_prices: [{ qty: 2, price: 28000 }, { qty: 3, price: 40000 }], barcode: "8901396393401", low_stock_at: 10 },
+          { size: "1L", unit: "bottle", pack_size: 1, mrp_paisa: 30000, price_paisa: 28000, qty_prices: [], barcode: null, low_stock_at: 10 },
         ],
       },
     });
+  });
+
+  it("sends each size's low stock level: empty is 10, 0 allowed, not a price (T13)", () => {
+    const low = (lowStock: string, prices = true) => checkProduct(form({ sizes: [size({ lowStock })] }), { prices });
+    expect(low("25")).toMatchObject({ ok: true, payload: { variants: [{ low_stock_at: 25 }] } });
+    expect(low("")).toMatchObject({ ok: true, payload: { variants: [{ low_stock_at: 10 }] } });
+    expect(low("0")).toMatchObject({ ok: true, payload: { variants: [{ low_stock_at: 0 }] } });
+    expect(low("-1")).toMatchObject({ ok: false, sizeProblems: [["badLowStock"]] });
+    expect(low("2.5")).toMatchObject({ ok: false, sizeProblems: [["badLowStock"]] });
+    expect(low("40", false)).toMatchObject({ ok: true, payload: { variants: [{ low_stock_at: 40 }] } });
   });
 
   it("needs a name, a category and at least one size", () => {

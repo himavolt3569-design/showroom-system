@@ -117,6 +117,7 @@ async function ProductContent({ params, searchParams }: Pick<PageProps<"/invento
                   price: paisaToText(s.price),
                   qtyPrices: s.qtyPrices.map((q) => ({ qty: String(q.qty), price: paisaToText(q.price) })),
                   barcode: s.barcode ?? "",
+                  lowStock: String(s.lowStockAt),
                   ...(showCost ? { cost: paisaToText(costs.get(s.id) ?? null) } : {}),
                 })),
               },
@@ -184,6 +185,8 @@ function ProductView({ product, text }: { product: Product; text: Messages["prod
                   <dd>{rs(s.price)}{off && <span className="ml-1 text-caption text-text-muted">({fill(text.off, { pct: off })})</span>}</dd>
                   <dt className="text-text-muted">{text.barcode}</dt>
                   <dd>{s.barcode ?? "—"}</dd>
+                  <dt className="text-text-muted">{text.lowStockAt}</dt>
+                  <dd>{s.lowStockAt}</dd>
                 </dl>
                 {s.qtyPrices.length > 0 && (
                   <p className="mt-2 text-body-sm">

@@ -3,6 +3,7 @@ import { adToBs as otherAdToBs } from "@sbmdkl/nepali-date-converter";
 import {
   adToBs,
   bsToAd,
+  formatWhen,
   fiscalYearOf,
   formatBs,
   nepalDate,
@@ -120,5 +121,13 @@ describe("formatBs", () => {
 
   it("writes the month name in Nepali, with English digits", () => {
     expect(formatBs(d(2083, 8, 21), "ne")).toBe("21 मंसिर 2083");
+  });
+});
+
+describe("formatWhen", () => {
+  it("shows the BS date and the time in Nepal (UTC+5:45)", () => {
+    expect(formatWhen("2026-12-09T06:30:00Z", "en")).toBe("23 Mangsir 2083, 12:15");
+    // 20:00 UTC is already the next day in Nepal.
+    expect(formatWhen("2026-12-09T20:00:00Z", "en")).toBe("24 Mangsir 2083, 01:45");
   });
 });

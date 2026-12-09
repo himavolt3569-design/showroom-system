@@ -1,10 +1,10 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-09, for a **fresh session** (developer's request), after **T12** (batches with expiry and warranty, and the Expiry Alerts page) was approved, committed and pushed.
+- **Written:** 2026-12-09, after **T13** (the warehouse stock ledger) was built and tested.
 - **State right now:**
-  - **T1–T12 are committed and pushed** to GitHub `main` (T12 = `faef268`). **Every migration is pushed** to the database (11 files). **Checkpoint C is done.**
-  - The working tree is clean apart from this handoff.
-  - **Next: T13, the warehouse stock ledger** (section 6).
+  - **T1–T12 are committed and pushed** to GitHub `main` (T12 = `faef268`).
+  - **T13 is committed on `main` ("feat: warehouse stock ledger, Stock page and low stock (T13)"), NOT pushed yet.** Its migration `20261209064741_stock.sql` **is pushed** to the database (developer's OK, 2026-12-09), so all 12 migrations are live.
+  - **Next:** the developer clicks through T13 (`/inventory/stock`, Products page, a product's "Low stock at"), then push (ask first). Then **T15** (section 6).
 - **For:** the next session, human or AI, starting with no memory of this one. Read this first, then:
   1. [tasks/todo.md](../tasks/todo.md): the work to do. **Follow the build order at its top** (T1–T12 are ticked).
   2. [tasks/plan.md](../tasks/plan.md): why it's built that way.
@@ -12,7 +12,7 @@
   4. [docs/DESIGN-SYSTEM.md](DESIGN-SYSTEM.md): the look.
   5. [AGENTS.md](../AGENTS.md): **read `node_modules/next/dist/docs/` before writing Next.js code** (Next 16.5 differs from older versions).
 - **Working folder:** `/home/praashon/Projects/showroom-system`
-- **Older, longer handoffs** are in git: discovery `61f256e`, design and planning `6b7cd54`, T1–T3 `1406786`, T4 `93abd0a`, T8 `115d3f8` (full T5–T8 notes), T9 `8d16a10` (full T9 notes), T10 `ff2e331`, T11 `4c6852a`, T12 `fd0bd92` (full T11 and T12 session notes).
+- **Older, longer handoffs** are in git: discovery `61f256e`, design and planning `6b7cd54`, T1–T3 `1406786`, T4 `93abd0a`, T8 `115d3f8` (full T5–T8 notes), T9 `8d16a10` (full T9 notes), T10 `ff2e331`, T11 `4c6852a`, T12 `fd0bd92` (full T11 and T12 session notes); T13 notes are in section 4 below.
 
 ---
 
@@ -52,8 +52,9 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | T10 | `e310e3b` | Products page as the Inventory mockup: photo grid, category list, filters in the address, List view |
 | T11 | `4c6852a` | Cost price per size and profit on cost, Prem Sir only |
 | T12 | `faef268` | Batches (batch number, expiry, warranty, own code), warning days per product, Batches card on the product page, Expiry Alerts page |
+| T13 | *committed, not pushed* | Places (Main warehouse), the stock ledger (insert only), Stock page with Stock in / Stock out, "Low stock at" per size, stock on the Products and Categories pages, delete rules for anything with stock |
 
-**What T13 and later build on:**
+**What T15 and later build on:**
 
 - **Products (T9):** `products` (code **P0001…**, name, category, optional sub-category and brand, description, `commission_pct` = default agent commission % of MRP, `photo_path`, `photo_credit`, `expiry_warn_days`) and `product_variants` = **sizes** (code **P0001-1…**, `size` text or null for "one size", `unit` such as bottle/carton, `pack_size`, `mrp_paisa`, `price_paisa`, `qty_prices` jsonb, maker's `barcode`, `sort`). **Money is whole paisa** (Rs 150 = 15000).
   - Selling price ≤ MRP; set prices 2–1000 pieces, ≤ MRP × qty; size names unique per product; barcodes unique among live sizes; a dozen is 12.
@@ -67,11 +68,22 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   - `batch_check()` refuses a batch on a deleted size or product (`size_deleted`).
   - `expiry_batches()` (security definer, `expiry.view` only) feeds the Expiry page.
   - **Rules (`src/lib/expiry.ts`):** usable **through** the expiry date; today is **Nepal's date** (`nepalToday()` in `src/lib/batches.ts`, read on the server and passed down); Expired / Expiring soon (within `expiry_warn_days`, default 30) / OK. `formatExpiry()` → "21 Mangsir 2083 (7 Dec 2026)".
-  - **Batches have no quantities yet: that is T13.**
+  - Quantities are in the stock ledger (T13), per batch.
+- **Stock (T13):**
+  - **`locations`**: places that hold stock. One row now, **"Main warehouse"** (`is_default`, kind `warehouse`; kinds `showroom`, `shop` ready for Phase 2). Read with `stock.view` or `stock.move`; **no insert/update grants yet** (no Settings page for places; not in Deleted items).
+  - **`stock_movements`**: the ledger. `location_id`, `variant_id`, `batch_id` (optional, must belong to the size), `qty` **signed** (+ in, − out), `kind` (`in`, `out`; `transfer`, `sale`, `return`, `adjust`, `write_off` allowed by the table but **RLS lets people insert only `in` and `out`**: widen the insert policy in T14/T15/T23), `reason` (`showroom`, `given`, `other`; required on `out`, `other` needs a note), `note` ≤ 300, `created_at` (clock time) and `created_by` (`audit_actor()`) set by the trigger.
+    - **Insert only:** no update/delete grants, and `stock_ledger_is_final()` refuses update, delete and truncate **even for the owner**. A mistake is fixed with a new line.
+    - `stock_movement_check()` (before insert): locks the size row (`for no key update`) so lines for one size go one at a time; refuses a deleted size/product (`size_deleted`), a deleted place (`location_deleted`), a batch of another size (`batch_mismatch`), stock into a deleted batch (`batch_deleted`), stock in **without a batch when the size has a dated batch** (`batch_needed`), and **any out that would take a pile below zero** (`not_enough`, detail = what is on hand). A pile = place + size + batch ("no batch" is its own pile).
+  - **`move_stock(p jsonb)`** (as the caller): `{location_id?, variant_id, kind: "in"|"out", qty: positive whole, batch_id?, new_batch?: {batch_no, expires_on?, warranty_months?}, reason?, note?}`; can add a new batch and its stock in one go. **T15 purchase bills should post their stock through the same table** (a new kind or `in` with a reference).
+  - Reading (security definer, empty without `stock.view`/`stock.move`, so product names show without "See products"): **`stock_sizes()`** (every live size with on hand, `low_stock_at`, price, `dated_batches`), **`stock_piles()`** (every live batch with its qty, 0 if empty, plus non-empty "no batch" piles), **`stock_movement_list(limit)`**; view **`stock_on_hand`** (security invoker); **`default_location()`**.
+  - **`product_variants.low_stock_at`** (default 10, 0–10,00,000): at or below = Low, 0 = Out. Saved by `save_product()` (**latest version is in `…_stock.sql`**); not a price, anyone with "Add and edit products" sets it.
+  - **Delete rules:** `stock_delete_check()` refuses deleting a size (`size_has_stock`, also from `save_product()`), a product (`product_has_stock`) or a batch (`batch_has_stock`) that still has stock anywhere.
+  - **Code:** `src/lib/stock-rules.ts` (sums, `stockState`, `stockValue`, `stockAlertOrder`; tested), `src/lib/validation/stock.ts` (`checkStockMove`, `checkLowStock`; tested), `src/lib/stock.ts` (server: `loadStockSizes`, `loadStockPiles`, `loadMovements`, **`loadStockSummary()`** for the number cards, `canSeeStock()`).
+  - **Stock value:** at selling price for staff; **at cost for Prem Sir** (from `loadCosts`); sizes with stock but no price/cost are left out and counted in the card's note.
 
-**Tests now:** lint, build, **185 unit tests** and **25 end-to-end tests** pass. SQL rules were checked on PGlite (45 checks for T12; the harness lived in the session scratchpad and is gone; see section 5 to rebuild it).
+**Tests now:** lint, build, **215 unit tests** and **27 end-to-end tests** pass (full e2e run 2026-12-09; `stock.spec.ts` run twice). SQL rules were checked on PGlite (**77 checks for T13**; the harness `run.mjs` lived in the session scratchpad and will be gone; see section 5 to rebuild it).
 
-**Live data in the database** (made by the developer while trying things; leave alone unless asked): categories **Noodles**, **Harpic**, **bed**, **toilet cleaner**; brand **Noodles**; products **adfg** (P0016, with a batch **LOR1**) and **toilet cleaner** (P0023). Test rows are named "E2E …" and sit in Deleted items.
+**Live data in the database** (made by the developer while trying things; leave alone unless asked): categories **Noodles**, **Harpic**, **bed**, **toilet cleaner**; brand **Noodles**; products **adfg** (P0016, with a batch **LOR1**, **13 ml on hand**: someone logged in as E2E Test Admin put 100 in and took 87 out on 2026-12-09, not this session's tests) and **toilet cleaner** (P0023). Test rows are named "E2E …" and sit in Deleted items; **test stock lines stay in the ledger for ever** (emptied with "Other · E2E cleanup" lines), which is how a ledger works.
 
 **Vercel:** https://showroomsystem.vercel.app/ works (checked 2026-12-08). Still open: which Vercel account is the final home, and whether **pasalpal.com** is bought (T22).
 
@@ -127,7 +139,8 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `20261208063746_products.sql` | T9 products, sizes, `may_set_prices()`, delete rules. **The pattern to copy for new tables.** |
 | `20261208071209_product_photos.sql` | T9 product photo columns, `product-photos` bucket |
 | `20261208133052_costs.sql` | T11 `product_costs` (Super Admin only) |
-| `20261209052242_batches.sql` | T12 `product_batches`, `batch_check()`, `products.expiry_warn_days`, `expiry_batches()`, **latest `save_product()`**, **latest `deleted_items` view** |
+| `20261209052242_batches.sql` | T12 `product_batches`, `batch_check()`, `products.expiry_warn_days`, `expiry_batches()`, **latest `deleted_items` view** |
+| `20261209064741_stock.sql` | T13 `locations`, `stock_movements`, `stock_on_hand`, `move_stock()`, `stock_sizes()`, `stock_piles()`, `stock_movement_list()`, `stock_delete_check()`, `product_variants.low_stock_at`, **latest `save_product()`** |
 
 **App code:**
 
@@ -143,7 +156,8 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | **`src/components/floating.ts`** | `openBeside()`: puts any dropdown list in the top layer |
 | `src/components/photo-picker.tsx` | Photo card (online search, upload, remove) |
 | `src/components/switch-list.tsx` | On/off switch rows |
-| `src/app/(app)/[...slug]/page.tsx` | "Coming soon" for every menu page not built yet (`/inventory/stock` today) |
+| `src/app/(app)/[...slug]/page.tsx` | "Coming soon" for every menu page not built yet |
+| **`src/app/(app)/inventory/stock/*`** | T13 Stock page: `page.tsx` (number cards that filter `?show=low|out|in`, the workspace, Recent Stock Movements), `stock-workspace.tsx` (Stock in / Stock out form and the stock list; each row's in/out buttons fill the form), `stock-ui.tsx` (`qtyText`, `StockBadge`, `MovementTable`, `stockValueNote`; also used by the Products page), `actions.ts` (`moveStock`) |
 | `src/app/(app)/inventory/categories/*` | Categories page, one category, brands, `actions.ts`, `catalog-ui.tsx` (`ConfirmDialog`, `Note`, tiles, lists) |
 | **`src/app/(app)/inventory/products/*`** | `page.tsx` (Inventory-mockup page with the stock cards T13 fills), `product-browser.tsx`, `product-table.tsx` (List view; exports `Photo`, `Status`, `priceText`, `searchProducts`), `new/`, `[id]/` (`page.tsx`, `delete-product.tsx`, **`batches-card.tsx`**), `actions.ts` (`saveProduct`, `deleteProduct`), **`batch-actions.ts`** (`saveBatch`, `deleteBatch`), **`product-form.tsx`**, `product-ui.tsx` |
 | `src/app/(app)/inventory/expiry/page.tsx` | T12 Expiry Alerts page: number cards that filter (`?show=expired|soon|all`), a table, phone list cards. **A good model for the Stock page.** |
@@ -163,7 +177,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `src/lib/format.ts`, `nepali-date.ts` | Rs lakh/crore; BS/AD, fiscal year |
 | `src/lib/i18n*.ts`, `src/messages/en.json`, `ne.json` | Labels in both languages (`fill()` for `{blanks}`); a test checks both files have the same keys |
 | `src/lib/supabase/*`, `src/proxy.ts` | Supabase clients (`createClient`, `createAdminClient(actorId)`), session refresh |
-| `e2e/*.spec.ts`, **`e2e/test-rows.ts`** | Playwright: login, staff, permissions, records, catalog, products, product-list, costs, **batches**. `logInAsStaff()` (one-time link) and `setStaffSwitch()` are copied in `costs.spec.ts` and `batches.spec.ts`; `costs.spec.ts` also logs staff in through the API to prove RLS. `test-rows.ts` has the shared `clearTestRows(db)`. |
+| `e2e/*.spec.ts`, **`e2e/test-rows.ts`** | Playwright: login, staff, permissions, records, catalog, products, product-list, costs, batches, **stock**. `clearTestRows()` now **empties test stock first** (a product with stock can't be deleted). `logInAsStaff()` (one-time link) and `setStaffSwitch()` are copied in `costs.spec.ts` and `batches.spec.ts`; `costs.spec.ts` also logs staff in through the API to prove RLS. `test-rows.ts` has the shared `clearTestRows(db)`. |
 
 **Outside the repo:**
 - **Approved mockups:** [PasalPal screen mockups](https://claude.ai/artifact/Koubg8e8NmMQWxavVC8teR). Files `project/Inventory.dc.html` (T10; has "Recent Stock Movements", "Stock Alerts", "Inventory Stock Overview"), `ProductCategories.dc.html` (T8), `Main.dc.html` (Dashboard), `SalesDashboard.dc.html`, `DashboardBranches.dc.html`, `BrandBoard.dc.html`. Read them with the artifact tools (`list_files`, `read_file`). **There is no Stock page mockup:** check the mockups first, then copy the nearest look (the Expiry page did this with the Products page's cards and table).
@@ -186,12 +200,19 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   5. App: Batches card, Expiry Alerts page (menu link needs `expiry.view`), "Warn before expiry (days)" on the product form, change-log and Deleted-items names for batches, labels in English and Nepali.
   6. `e2e/batches.spec.ts` (2 tests), laptop and phone screenshots; developer clicked through → committed `faef268`, pushed; handoff `fd0bd92`.
 
+- **T13 (this session, 2026-12-09):**
+  1. **Developer's answers** (one at a time): stock counted in the size's own unit, whole numbers; stock-out reasons "Sent to showroom", "Given out", "Other" + note (damaged → T14 write-offs); stock in needs a batch **only if the size has batches with an expiry date**; **never below zero**; "Low stock at" **per size, default 10**.
+  2. Tests first (`stock-rules.test.ts`, `validation/stock.test.ts`, low-stock tests in `validation/product.test.ts`, `formatWhen`, `moneyCard`), then the code.
+  3. `20261209064741_stock.sql`, **77 PGlite checks** (in/out, never below zero per pile, batch rules, new batch with stock, ledger final even for the owner, who sees what, delete rules, `save_product` low stock, change log, 300 random lines = sum). Pushed after the dry run and the developer's OK.
+  4. App: `/inventory/stock`; menu "Stock" now needs `stock.view` or `stock.move`; Products page's Total Stock Value, Low Stock Alerts, Stock Alerts, Inventory Stock Overview (bar chart by category), Recent Stock Movements, "Stock: N" on cards and the List's Stock column; Categories page's two stock cards; "Low stock at" on the product form; change log names places and stock lines; "still has stock" messages for size/product/batch deletes. `formatWhen()` moved to `src/lib/nepali-date.ts`; `moneyCard()` in `format.ts`.
+  5. `e2e/stock.spec.ts` (2 tests, run twice); `product-list.spec.ts` updated (cards show stock, not "2 sizes"); laptop and phone screenshots. Committed on `main` at the developer's request; not pushed.
+
 **Decisions still standing (made without asking; easy to change if the client asks):**
 - **T9:** the product form copies the Add Staff form (no mockup); discount isn't stored (MRP and selling price are); commission % is per product (per-agent % is Phase 2); no automatic photo for products; a size picked from a sub-category is saved as text; a failed save still uses up a product number.
 - **T10:** the header dropdown filters by **brand**; cards show code · sizes where the mockup shows stock; number cards are Products / No price (Sales/Customers/Profit belong to the Dashboard).
 - **T11:** cost is **per size**; no profit column on the Products list; clearing a cost sets it to null (old values stay in the log); a cost above the selling price is allowed (red "Loss"), 0 is refused.
 - **T12:** batches can be added by **"Add and edit products" or "Move stock"**; a batch number is required, expiry and warranty optional; the expiry date is typed as **AD** (the packet's date) with BS shown under it; the Expiry page shows expired + expiring soon by default; a removed size or product keeps its batches (hidden with it).
-- **For T13 (from T9):** removing a size deletes it on save. **Once stock exists, refuse removing a size (or deleting a batch) that has stock.**
+- **T13:** stock is at the **Main warehouse** only (no place picker until there are more); stock out picks the pile (batch or "no batch"), preselected when there is one; product cards show **"Stock: N"** (all sizes added, as the mockup) instead of code · sizes; the Products page's **Low Stock Alerts** counts low + out and opens the Stock page's Low filter; **Stock value for Prem Sir is at cost** (sizes with no cost are left out, the card says how many); the chart shows units by category (top 5), green = sizes above their level, orange = low; places can't be added from the app yet.
 
 ## 5. What failed + why
 
@@ -231,33 +252,25 @@ These are also the **rules** for new work.
 | **T12: screenshot spec failed on the phone** | `getByText(...).first()` found the laptop table, hidden on a phone. **Rule:** add `.filter({ visible: true })` when a page has laptop and phone versions of a list. |
 | **T12: laptop and phone screenshot runs broke each other** | Both projects ran at once and each `clearTestRows()` deleted the other's rows. **Rule:** run screenshot specs one project at a time (`--project=laptop`, then `--project=phone`). |
 | **T12: "Warranty (months) (optional)" wrapped and pushed its box down** | A long label in a 4-column row. **Rule:** keep labels to one line; put "Optional." in the hint under the field. |
+| **T13: lines in one transaction tied on time** ("newest first" flipped in PGlite) | `now()` is the same for a whole transaction. **Rule:** ledger lines take `clock_timestamp()`. |
+| **T13: test cleanup would have stopped working** | A product with stock can't be deleted, and stock lines can't be changed. **Rule:** `clearTestRows()` adds "out" lines to empty test stock first. |
+| **T13: e2e found two elements for a product name** | The name shows in Stock Alerts and Recent Stock Movements. **Rule:** cards on the Products page now have names (`aria-label`); scope to `getByRole("region", { name: "Stock Alerts" })`. A filtered Stock list is named after its filter ("Low on stock"). |
+| Dev overlay showed "1 Issue" on the other chat's dev server | No console errors or warnings on the Stock or Products pages, and `pnpm build` is clean; the handoff's "long-running dev server" false alarm. Re-check on a fresh server if it stays. |
 | Unknown addresses return 200, not 404 | The catch-all page decides while streaming. Harmless behind a login. |
 
 ## 6. Next step
 
 Do these in order.
 
-1. **T13: warehouse stock in and stock out (the ledger)** (todo.md "T13"; spec section 5: "Stock movements: every in, out, transfer, sale, return and write-off is one line. Lines are never edited. Stock on hand at any location = sum of its movements"; plan.md "Stock is a ledger").
-   - **Ask the developer first, one question at a time, best guess first:**
-     1. Count stock in **the size's own unit** ("Sold by": bottle, carton…), whole numbers? (best guess: yes)
-     2. Stock out with a **reason** from a short list ("Sent to showroom", "Damaged" goes to T14 write-offs, "Other" + note)? (best guess: "Sent to showroom", "Given out", "Other" with a note)
-     3. For a size that has batches, must stock-in **pick or add a batch**? (best guess: optional; if the size has dated batches, ask for one)
-     4. **Refuse stock out** beyond what is on hand? (best guess: yes, never below zero)
-   - **Database** (`pnpm supabase migration new stock`):
-     - **`locations`**: one warehouse now ("Main warehouse"), ready for more and for showrooms/shops later (type `warehouse`/`showroom`/`shop`). Follow the T9 pattern.
-     - **`stock_movements`**: `location_id`, `variant_id`, optional `batch_id` (must belong to that size), `qty` (signed integer: + in, − out), `kind` (`in`, `out`; later `transfer`, `sale`, `return`, `adjust`, `write_off`), `reason`, `note`, `created_at/by`. **Insert only:** no update or delete grant for anyone, no soft delete, log with `audit_row('all', 'id')`. **Corrections are new movements.**
-     - **Stock on hand** = sum of movements per location, size and batch: a view or a function (`stock_on_hand()`), and refuse a stock-out that would go below zero (lock the rows being summed, so two stock-outs at once can't both pass).
-     - **Permissions:** read with `stock.view`; in/out with `stock.move` (Storekeeper has both).
-     - **Delete rules:** refuse removing a size (in `save_product()`) or deleting a batch or product that still has stock.
-   - **Code:** `src/lib/stock.ts` (+ tests first: sums, never below zero, batch belongs to its size); page **`/inventory/stock`** (menu "Stock" is there; give it `permissions: ["stock.view", "stock.move"]`): number cards, stock per product/size/batch, **Stock in** and **Stock out** forms (copy the Expiry page and the Batches card's look). Then fill the Products page's **Total Stock Value** (at selling price for staff; at cost for Prem Sir only), **Low Stock Alerts**, **Stock Alerts**, **Recent Stock Movements** and the List view's **Stock** column.
-   - **Checks:** "stock on hand = the sum of movements, matched by a database test"; "a movement can't be edited or deleted". PGlite checks (rebuild the harness, section 5), an e2e spec (run it twice), laptop + phone screenshots. **Push the migration only after showing the dry run and getting the developer's OK.**
+1. **Finish T13:** the developer clicks through `/inventory/stock` (stock in, stock out, a new batch with stock, the Low/Out cards), the Products page's stock parts and a product's "Low stock at"; then **push** (ask first; push as `himavolt3569-design`).
 2. **Prem Sir's real login:** the developer runs `pnpm admin:create --email <his email> --name "Prem Sir"`.
 3. **Send Prem Sir the client questions** ([client-questions-2026-12-08.md](client-questions-2026-12-08.md)) if not sent yet.
-4. **After T13:** T15 (suppliers and purchase bills behind a switch), T16, T17, T23, T24 (build order in section 1).
-5. **Possible later asks from the developer:** the mockup's "All Categories" dropdown instead of the brand one, different number cards on the Products page, a real small thumbnail for photos, a profit column for Prem Sir, expiry warnings in the bell.
-6. **Next.js 16.5.1 is out.** Upgrade only if the developer asks.
+4. **T15: suppliers and purchase bills, behind a Settings switch** (todo.md T15): with the switch off nothing about suppliers shows; with it on, **a purchase bill posts stock in against a supplier** through `stock_movements` (add a purchase reference, and widen the insert policy or post through a security-definer function). Ask the developer first, one question at a time, best guess first (e.g. does a bill update cost price? best guess: show the last bill's cost to Prem Sir, change his cost only if he says so).
+5. **After T15:** T16, T17, T23, T24 (build order in section 1). T14 (adjustments and write-offs) adds `adjust`/`write_off` lines to the same ledger.
+6. **Possible later asks from the developer:** the mockup's "All Categories" dropdown instead of the brand one, a place picker once there are more warehouses, a Settings page for places, a searchable size picker on the Stock form (today: the themed dropdown with letter jump, and each row's in/out buttons), expiry and low-stock warnings in the bell.
+7. **Next.js 16.5.1 is out.** Upgrade only if the developer asks.
 
-**Every new table follows the T9 pattern** (see `20261208063746_products.sql` and `20261209052242_batches.sql`): `deleted_at`/`deleted_by` + `stamp_deleted()`, `touch_updated_at()`, `audit_row('all', 'id')` (`'super_admin'` for Prem Sir-only tables), RLS with `has_permission('…')` (`is_super_admin()` for Prem Sir-only tables), column grants, a line in the `deleted_items` view (copy the latest one from `…_batches.sql`), the table in `RESTORABLE` (`records/actions.ts`), its name in `records.tables` and its columns in `records.fields` in both message files, `deleted_at is null` everywhere live rows are listed, `can('…')` in pages, hidden menu items, and secret-key writes through `createAdminClient(me.id)` so the log names the person. **Exception:** a ledger such as `stock_movements` is insert-only and never soft-deleted.
+**Every new table follows the T9 pattern** (see `20261208063746_products.sql` and `20261209052242_batches.sql`): `deleted_at`/`deleted_by` + `stamp_deleted()`, `touch_updated_at()`, `audit_row('all', 'id')` (`'super_admin'` for Prem Sir-only tables), RLS with `has_permission('…')` (`is_super_admin()` for Prem Sir-only tables), column grants, a line in the `deleted_items` view (copy the latest one from `…_batches.sql`), the table in `RESTORABLE` (`records/actions.ts`), its name in `records.tables` and its columns in `records.fields` in both message files, `deleted_at is null` everywhere live rows are listed, `can('…')` in pages, hidden menu items, and secret-key writes through `createAdminClient(me.id)` so the log names the person. **Exception:** a ledger such as `stock_movements` is insert-only and never soft-deleted (see `…_stock.sql`).
 
 ### How to work with this developer
 

@@ -12,7 +12,7 @@ import type { ListedProduct } from "@/lib/products";
 // The Product List (T9), with the mockup's columns and each product's photo.
 // On the Products page (T10) it is the "List" view, searched from the card's
 // header (`query`); on the Categories page it has its own search box. Stock
-// badges come with T13; until then stock says "—".
+// (T13) is all sizes on hand at the warehouse; "—" for people who can't see stock.
 
 
 type Text = Messages["catalog"];
@@ -111,7 +111,13 @@ export function ProductTable({ products, text, searchLabel, query: outside }: {
                       </span>
                     </td>
                     <td className="px-2.5 py-2">{p.categoryName}</td>
-                    <td className="px-2.5 py-2 text-right text-text-muted">—</td>
+                    <td className="px-2.5 py-2 text-right">
+                      {p.stock === null ? (
+                        <span className="text-text-muted">—</span>
+                      ) : (
+                        <span className={`font-semibold ${p.stock > 0 ? "" : "text-danger"}`}>{p.stock.toLocaleString("en-IN")}</span>
+                      )}
+                    </td>
                     <td className="px-2.5 py-2 text-right whitespace-nowrap">{priceText(p, text)}</td>
                     <td className="px-2.5 py-2"><Status p={p} text={text} /></td>
                     <td className="px-2.5 py-2">
@@ -138,7 +144,10 @@ export function ProductTable({ products, text, searchLabel, query: outside }: {
                   <Photo url={p.photoUrl} size="size-11" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-body-sm font-semibold">{p.name}</span>
-                    <span className="block truncate text-caption text-text-muted">{p.code} · {p.categoryName}</span>
+                    <span className="block truncate text-caption text-text-muted">
+                      {p.code} · {p.categoryName}
+                      {p.stock !== null && ` · ${text.colStock}: ${p.stock.toLocaleString("en-IN")}`}
+                    </span>
                     <span className="mt-1 flex flex-wrap items-center gap-2">
                       <span className="text-body-sm font-medium">{priceText(p, text)}</span>
                       {p.low === null && <Status p={p} text={text} />}

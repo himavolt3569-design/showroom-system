@@ -10,7 +10,7 @@ import { checkBatch, type BatchForm, type BatchProblem } from "@/lib/validation/
 // stock". Runs as the logged-in person, so RLS checks it again and the change
 // log names them.
 
-export type BatchReason = "notAllowed" | "batchTaken" | "sizeGone" | "gone" | "failed";
+export type BatchReason = "notAllowed" | "batchTaken" | "sizeGone" | "hasStock" | "gone" | "failed";
 export type BatchResult = { ok: true } | { ok: false; reason?: BatchReason; problems: BatchProblem[] };
 
 async function mayEditBatches(): Promise<boolean> {
@@ -22,6 +22,7 @@ function reasonOf(error: { code?: string; message: string }, where: string): Bat
   if (error.code === "42501") return "notAllowed";
   if (error.code === "23505") return "batchTaken";
   if (error.message.includes("size_deleted")) return "sizeGone";
+  if (error.message.includes("batch_has_stock")) return "hasStock";
   console.error(`${where}:`, error.code, error.message);
   return "failed";
 }

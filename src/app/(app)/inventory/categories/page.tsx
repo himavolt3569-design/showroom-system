@@ -4,19 +4,23 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
 import { NumberCard } from "@/components/number-card";
 import { loadCategories, tileCategories, type Category } from "@/lib/catalog";
-import { messagesFor, type Messages } from "@/lib/i18n";
+import { moneyCard } from "@/lib/format";
+import { fill, messagesFor, type Messages } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
 import { listed as listedProducts, loadProducts, type ListedProduct } from "@/lib/products";
+import { loadStockSummary } from "@/lib/stock";
 import { secondaryButton } from "../../settings/staff/staff-ui";
 import { ProductTable } from "../products/product-table";
+import { stockValueNote } from "../stock/stock-ui";
 import { AddCategory, CategoryList, CategoryTiles, FindMissingPhotos, type ListedCategory } from "./catalog-ui";
 
 // Product Categories (T8), laid out like the approved mockup, with the
 // developer's changes (2026-12-08): the 4 number cards sit at the top and work
 // as filters (Total Categories → every category as a photo tile, with search;
 // Total Products → the product list), and categories have photos.
-// Stock arrives with T13; those parts say so instead of showing made-up numbers.
+// Stock Value and Low Stock come from the warehouse ledger (T13); "—" for
+// people who can't see stock.
 
 type Text = Messages["catalog"];
 type Show = "all" | "products" | undefined;
@@ -56,8 +60,9 @@ async function CategoriesContent({ searchParams }: Pick<PageProps<"/inventory/ca
     );
   }
 
-  const [categories, products] = await Promise.all([loadCategories(), loadProducts()]);
-  const productRows = listedProducts(products);
+  const [categories, products, stock] = await Promise.all([loadCategories(), loadProducts(), loadStockSummary()]);
+  const productRows = listedProducts(products, stock ? new Map(stock.sizes.map((z) => [z.variantId, z.onHand])) : null);
+  const productsText = messagesFor(lang).products;
   const listed = (list: Category[]): ListedCategory[] =>
     list.map(({ id, name, subCount, productCount, photoUrl }) => ({ id, name, subCount, productCount, photoUrl }));
   const tiles = tileCategories(categories);
@@ -88,8 +93,16 @@ async function CategoriesContent({ searchParams }: Pick<PageProps<"/inventory/ca
           href={show === "all" ? "/inventory/categories" : "/inventory/categories?show=all"}
           active={show === "all"} hint={show === "all" ? text.showDefault : text.showAll}
         />
-        <NumberCard icon={Package} label={text.stockValue} value="—" note={text.comesWithStock} tone="bg-burnt-orange text-white" />
-        <NumberCard icon={Bell} label={text.lowStock} value="—" note={text.comesWithStock} tone="bg-tangerine text-charcoal" dark />
+        <NumberCard
+          icon={Package} label={text.stockValue} value={stock ? moneyCard(stock.value) : "—"} tone="bg-burnt-orange text-white"
+          note={stock ? stockValueNote(stock, messagesFor(lang).stock) : productsText.noStockAccess}
+        />
+        <NumberCard
+          icon={Bell} label={text.lowStock} value={stock ? String(stock.low.length + stock.out.length) : "—"} tone="bg-tangerine text-charcoal" dark
+          note={stock ? (stock.out.length ? fill(productsText.outNote, { count: stock.out.length }) : undefined) : productsText.noStockAccess}
+          href={stock ? `/inventory/stock?show=${stock.low.length || !stock.out.length ? "low" : "out"}` : undefined}
+          hint={productsText.openStock}
+        />
       </div>
 
       {show === "all" ? (
@@ -127,7 +140,7 @@ async function CategoriesContent({ searchParams }: Pick<PageProps<"/inventory/ca
   );
 }
 
-/** The product list card (T9). Photos, stock and filters come with T10 and T13. */
+/** The product list card (T9), with photos (T10) and stock (T13). */
 function ProductList({ products, text }: { products: ListedProduct[]; text: Text }) {
   return (
     <section className="rounded-card bg-surface px-4 py-3.5 shadow-card">

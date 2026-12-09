@@ -34,7 +34,7 @@ export function DeleteProduct({ id, name, text, catalogText }: { id: string; nam
             const result = await deleteProduct(id);
             dialog.current?.close();
             if (result.ok) router.push("/inventory/products");
-            else setNote({ good: false, text: text.reasons[result.reason] });
+            else setNote({ good: false, text: result.reason === "hasStock" ? text.deleteHasStock : text.reasons[result.reason] });
           })
         }
       />

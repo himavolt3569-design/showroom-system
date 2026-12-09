@@ -104,7 +104,7 @@ export function ProductBrowser({ products, filters, brands, canEdit, filtered, r
               <div className="@container">
                 <ul aria-label={text.inventoryTitle} className="grid grid-cols-2 gap-2.5 @sm:grid-cols-3 @xl:grid-cols-4 @3xl:grid-cols-5">
                   {shown.map((p) => (
-                    <ProductCard key={p.id} product={p} canEdit={canEdit} catalog={catalog} />
+                    <ProductCard key={p.id} product={p} canEdit={canEdit} catalog={catalog} text={text} />
                   ))}
                 </ul>
               </div>
@@ -143,8 +143,8 @@ function ViewSwitch({ filters, text }: { filters: ProductFilters; text: Text }) 
   );
 }
 
-/** One product photo card, as in the mockup: photo, name, code and sizes, price and one action. */
-function ProductCard({ product: p, canEdit, catalog }: { product: ListedProduct; canEdit: boolean; catalog: Messages["catalog"] }) {
+/** One product photo card, as in the mockup: photo, name, stock (or code and sizes), price and one action. */
+function ProductCard({ product: p, canEdit, catalog, text }: { product: ListedProduct; canEdit: boolean; catalog: Messages["catalog"]; text: Text }) {
   const href = `/inventory/products/${p.id}`;
   const Action = canEdit ? Pencil : ChevronRight;
   return (
@@ -155,9 +155,15 @@ function ProductCard({ product: p, canEdit, catalog }: { product: ListedProduct;
       <Link href={href} className="mt-1 truncate text-[13.5px] leading-5 font-medium hover:text-green hover:underline">
         {p.name}
       </Link>
-      <p className="truncate text-caption text-text-muted">
-        {p.code} · {p.sizeCount === 1 ? catalog.oneSize : fill(catalog.sizesCount, { count: p.sizeCount })}
-      </p>
+      {p.stock === null ? (
+        <p className="truncate text-caption text-text-muted">
+          {p.code} · {p.sizeCount === 1 ? catalog.oneSize : fill(catalog.sizesCount, { count: p.sizeCount })}
+        </p>
+      ) : (
+        <p className={`truncate text-[12.5px] ${p.stock > 0 ? "text-green" : "font-medium text-danger"}`}>
+          {p.stock > 0 ? fill(text.stockN, { qty: p.stock.toLocaleString("en-IN") }) : text.outOfStock}
+        </p>
+      )}
       <div className="mt-auto flex items-center justify-between gap-2 pt-1">
         {p.low === null ? (
           <Status p={p} text={catalog} />

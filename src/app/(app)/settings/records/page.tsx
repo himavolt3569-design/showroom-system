@@ -9,7 +9,7 @@ import { changesOf, groupEntries, type AuditRow, type Entry } from "@/lib/audit-
 import { formatRs } from "@/lib/format";
 import { fill, messagesFor, type Lang, type Messages } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
-import { adToBs, formatBs, nepalDate } from "@/lib/nepali-date";
+import { formatWhen } from "@/lib/nepali-date";
 import { isPermissionKey } from "@/lib/permission-rules";
 import { can } from "@/lib/permissions";
 import { isUuid } from "@/lib/staff";
@@ -29,6 +29,7 @@ export default function RecordsPage({ searchParams }: PageProps<"/settings/recor
 }
 
 type Text = Messages["records"];
+type Stock = Messages["stock"];
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) || undefined;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -141,13 +142,7 @@ function Filters({ tab, filter, names, text }: { tab: string; filter: LogFilter;
   );
 }
 
-/** "21 Mangsir 2083, 10:45" in Nepal time. */
-function when(iso: string, lang: Lang): string {
-  const instant = new Date(iso);
-  const nepal = new Date(instant.getTime() + (5 * 60 + 45) * 60_000);
-  const time = `${String(nepal.getUTCHours()).padStart(2, "0")}:${String(nepal.getUTCMinutes()).padStart(2, "0")}`;
-  return `${formatBs(adToBs(nepalDate(instant)), lang)}, ${time}`;
-}
+const when = formatWhen;
 
 type ListProps = { filter: LogFilter; names: Names; lang: Lang; messages: Messages };
 
@@ -176,7 +171,7 @@ async function LogList({ filter, names, lang, messages }: ListProps) {
 }
 
 function LogEntry({ entry, names, lang, messages }: { entry: Entry; names: Names; lang: Lang; messages: Messages }) {
-  const { records: text } = messages;
+  const { records: text, stock } = messages;
   const row = entry.rows[0];
   const who = row.actorId ? (names.people.get(row.actorId) ?? "—") : text.system;
   const changes = entry.rows.length === 1 ? changesOf(row) : [];
@@ -198,13 +193,13 @@ function LogEntry({ entry, names, lang, messages }: { entry: Entry; names: Names
                 <span className="text-text-muted">{fieldLabel(c.field, text)}: </span>
                 {/* A new photo has no readable "before"; just say it changed. */}
                 {row.action === "insert" || (c.field === "photo_path" && c.to) ? (
-                  <span>{showValue(c.field, c.to, names, text)}</span>
+                  <span>{showValue(c.field, c.to, names, text, stock)}</span>
                 ) : (
                   <>
-                    <span className="text-text-muted line-through decoration-1">{showValue(c.field, c.from, names, text)}</span>
+                    <span className="text-text-muted line-through decoration-1">{showValue(c.field, c.from, names, text, stock)}</span>
                     <span aria-hidden="true"> → </span>
                     <span className="sr-only"> to </span>
-                    <span className="font-medium">{showValue(c.field, c.to, names, text)}</span>
+                    <span className="font-medium">{showValue(c.field, c.to, names, text, stock)}</span>
                   </>
                 )}
               </li>
@@ -246,6 +241,13 @@ function rowLabel(entry: Entry, names: Names, messages: Messages): string {
     case "product_variants":
     case "product_batches":
       return names.catalog.get(id(key.id)) ?? String(row.newValues?.name ?? row.oldValues?.name ?? "—");
+    case "locations":
+      return names.catalog.get(id(key.id)) ?? String(row.newValues?.name ?? "—");
+    case "stock_movements": {
+      // One stock line (T13): the size, and how many in or out.
+      const qty = Number(row.newValues?.qty ?? 0);
+      return `${names.catalog.get(id(row.newValues?.variant_id)) ?? "—"} · ${qty > 0 ? "+" : "−"}${Math.abs(qty)}`;
+    }
     case "product_costs":
       // Super Admin-only lines (T11): RLS shows them to him alone.
       return names.catalog.get(id(key.variant_id)) ?? "—";
@@ -258,13 +260,15 @@ function fieldLabel(field: string, text: Text): string {
   return field in text.fields ? text.fields[field as keyof Text["fields"]] : field;
 }
 
-function showValue(field: string, value: unknown, names: Names, text: Text): string {
+function showValue(field: string, value: unknown, names: Names, text: Text, stock: Stock): string {
   if (field === "allowed") return value === null ? text.followRole : value ? text.on : text.off;
   if (field === "is_on" || field === "is_active") return value ? text.on : text.off;
   if (field === "must_change_password" || field === "is_main") return value ? text.yes : text.no;
   if (value === null || value === undefined || value === "") return text.empty;
   if (field === "role_id") return names.roles.get(String(value)) ?? "—";
-  if (["category_id", "sub_category_id", "brand_id", "product_id", "variant_id"].includes(field)) return names.catalog.get(String(value)) ?? "—";
+  if (["category_id", "sub_category_id", "brand_id", "product_id", "variant_id", "batch_id", "location_id"].includes(field)) return names.catalog.get(String(value)) ?? "—";
+  if (field === "kind" && typeof value === "string" && value in stock.kinds) return stock.kinds[value as keyof Stock["kinds"]];
+  if (field === "reason" && typeof value === "string" && value in stock.reasonShort) return stock.reasonShort[value as keyof Stock["reasonShort"]];
   if (field === "mrp_paisa" || field === "price_paisa" || field === "cost_paisa") return formatRs(Number(value) / 100);
   if (field === "commission_pct") return `${value}%`;
   if (field === "qty_prices") {

@@ -109,7 +109,8 @@ test("the Products page lists, filters and searches products", async ({ page }) 
 
   // Photo cards with price, sizes and the "No price yet" badge.
   await expect(card(page, "E2E Cola")).toContainText("Rs 55 – Rs 100");
-  await expect(card(page, "E2E Cola")).toContainText("2 sizes");
+  // Cards show stock, as in the mockup (T13); the List view still has code and sizes.
+  await expect(card(page, "E2E Cola")).toContainText("Out of stock");
   await expect(card(page, "E2E Floor Cleaner")).toContainText("No price yet");
 
   // The category list narrows it, and is in the address.

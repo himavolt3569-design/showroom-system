@@ -43,3 +43,9 @@ export function formatRsShort(rupees: number): string {
   const decimal = tenths % 10 ? `.${tenths % 10}` : "";
   return withSign(rupees < 0, `Rs ${whole}${decimal} ${unit}`);
 }
+
+/** A number card's amount, as the mockup: in full (Rs 2,85,75,000) below 100 crore, then short (Rs 120 Cr). Takes paisa. */
+export function moneyCard(paisa: number): string {
+  const rupees = paisa / 100;
+  return Math.abs(rupees) >= 100 * CRORE ? formatRsShort(rupees) : formatRs(rupees);
+}
