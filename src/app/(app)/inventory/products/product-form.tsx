@@ -316,6 +316,18 @@ export function ProductForm({ start, categories, subCategories, brands, canPrice
               className={input}
             />
           </Field>
+
+          <Field id={field("warnDays")} label={text.warnDays} hint={text.warnDaysHint}>
+            <input
+              id={field("warnDays")}
+              inputMode="numeric"
+              autoComplete="off"
+              value={form.expiryWarnDays}
+              onChange={(e) => set({ expiryWarnDays: e.target.value })}
+              aria-invalid={has("badWarnDays") || undefined}
+              className={input}
+            />
+          </Field>
         </div>
       </section>
 

@@ -35,7 +35,7 @@ export const NAV: NavItem[] = [
       { key: "categories", href: "/inventory/categories", icon: Tags, phase: 1, permissions: PRODUCTS },
       { key: "stock", href: "/inventory/stock", icon: Package, phase: 1 },
       { key: "transfers", href: "/inventory/transfers", icon: ArrowLeftRight, phase: 2 },
-      { key: "expiry", href: "/inventory/expiry", icon: CalendarClock, phase: 1 },
+      { key: "expiry", href: "/inventory/expiry", icon: CalendarClock, phase: 1, permissions: ["expiry.view"] },
       { key: "barcodes", href: "/inventory/barcodes", icon: Barcode, phase: 1 },
     ],
   },

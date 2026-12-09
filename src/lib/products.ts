@@ -31,6 +31,8 @@ export type Product = {
   brandName: string | null;
   description: string | null;
   commissionPct: number | null;
+  /** Batches show as "Expiring soon" this many days before they expire (T12). */
+  expiryWarnDays: number;
   /** Public link to its photo, or null. */
   photoUrl: string | null;
   /** Where an online photo came from; null for an upload or no photo. */
@@ -44,12 +46,12 @@ type SizeRow = {
 };
 type ProductRow = {
   id: string; code: string; name: string; category_id: string; sub_category_id: string | null; brand_id: string | null;
-  description: string | null; commission_pct: number | string | null; photo_path: string | null; photo_credit: PhotoCredit | null;
+  description: string | null; commission_pct: number | string | null; expiry_warn_days: number; photo_path: string | null; photo_credit: PhotoCredit | null;
   categories: { name: string } | null; sub_categories: { name: string } | null; brands: { name: string } | null;
   product_variants: SizeRow[];
 };
 
-const COLUMNS = `id, code, name, category_id, sub_category_id, brand_id, description, commission_pct, photo_path, photo_credit,
+const COLUMNS = `id, code, name, category_id, sub_category_id, brand_id, description, commission_pct, expiry_warn_days, photo_path, photo_credit,
   categories(name), sub_categories(name), brands(name),
   product_variants(id, code, size, unit, pack_size, mrp_paisa, price_paisa, qty_prices, barcode, sort)`;
 
@@ -66,6 +68,7 @@ function toProduct(row: ProductRow): Product {
     brandName: row.brands?.name ?? null,
     description: row.description,
     commissionPct: row.commission_pct === null ? null : Number(row.commission_pct),
+    expiryWarnDays: row.expiry_warn_days,
     photoUrl: photoUrl(row.photo_path, "products"),
     photoCredit: row.photo_credit,
     sizes: [...row.product_variants]

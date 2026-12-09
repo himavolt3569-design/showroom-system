@@ -25,12 +25,12 @@ type LogDbRow = {
   new_values: Record<string, unknown> | null;
 };
 
-/** id → name, for people, roles and the catalog: categories, brands, products, sizes (deleted ones too). */
+/** id → name, for people, roles and the catalog: categories, brands, products, sizes, batches (deleted ones too). */
 export type Names = { people: Map<string, string>; roles: Map<string, string>; catalog: Map<string, string> };
 
 export async function loadNames(): Promise<Names> {
   const admin = createAdminClient();
-  const [people, roles, categories, subs, brands, products, sizes] = await Promise.all([
+  const [people, roles, categories, subs, brands, products, sizes, batches] = await Promise.all([
     admin.from("profiles").select("id, full_name"),
     admin.from("roles").select("id, name"),
     admin.from("categories").select("id, name"),
@@ -38,8 +38,9 @@ export async function loadNames(): Promise<Names> {
     admin.from("brands").select("id, name"),
     admin.from("products").select("id, code, name"),
     admin.from("product_variants").select("id, code, size, product_id"),
+    admin.from("product_batches").select("id, batch_no, variant_id"),
   ]);
-  for (const result of [people, roles, categories, subs, brands, products, sizes]) {
+  for (const result of [people, roles, categories, subs, brands, products, sizes, batches]) {
     if (result.error) throw new Error(`Couldn't read names for the log: ${result.error.message}`);
   }
   const catalog = new Map<string, string>();
@@ -55,6 +56,9 @@ export async function loadNames(): Promise<Names> {
   }
   for (const v of sizes.data as { id: string; code: string; size: string | null; product_id: string }[]) {
     catalog.set(v.id, `${productNames.get(v.product_id) ?? "—"} › ${v.size ?? v.code}`);
+  }
+  for (const b of batches.data as { id: string; batch_no: string; variant_id: string }[]) {
+    catalog.set(b.id, `${catalog.get(b.variant_id) ?? "—"} · ${b.batch_no}`);
   }
   return {
     people: new Map((people.data as { id: string; full_name: string }[]).map((p) => [p.id, p.full_name])),

@@ -3,6 +3,7 @@
 // The form sends text as typed; this turns it into what save_product() takes.
 
 import { tidyName } from "../catalog-rules";
+import { checkWarnDays } from "./batch";
 import { isUnit, MAX_SET_QTY, MAX_SETS, PACK_UNITS, rsToPaisa, type QtyPrice, type Unit } from "../product-rules";
 
 export const PRODUCT_NAME_MAX = 100;
@@ -35,10 +36,12 @@ export type ProductForm = {
   brandId: string;
   description: string;
   commissionPct: string;
+  /** Days before expiry that batches show as "Expiring soon" (T12). Empty = 30. */
+  expiryWarnDays: string;
   sizes: SizeForm[];
 };
 
-export type ProductProblem = "badName" | "noCategory" | "badDescription" | "badCommission" | "noSizes" | "tooManySizes";
+export type ProductProblem = "badName" | "noCategory" | "badDescription" | "badCommission" | "badWarnDays" | "noSizes" | "tooManySizes";
 export type SizeProblem =
   | "badSize" | "sameSize" | "badUnit" | "badPackSize" | "badMrp" | "badPrice" | "priceNeedsMrp" | "priceAboveMrp"
   | "badBarcode" | "sameBarcode" | "badQtyPrice" | "setNeedsPrice" | "setAboveMrp" | "setDearer" | "sameSetQty"
@@ -53,6 +56,7 @@ export type ProductPayload = {
   brand_id: string | null;
   description: string | null;
   commission_pct: number | null;
+  expiry_warn_days: number;
   variants: {
     id?: string;
     size: string | null;
@@ -100,6 +104,9 @@ export function checkProduct(form: ProductForm, { prices, costs = false }: { pri
     commission = PERCENT.test(commissionText) ? Number(commissionText) : NaN;
     if (!(commission >= 0 && commission <= 100)) problems.push("badCommission");
   }
+
+  const warnDays = checkWarnDays(form.expiryWarnDays ?? "");
+  if (warnDays === null) problems.push("badWarnDays");
 
   const sizes = form.sizes ?? [];
   if (!sizes.length) problems.push("noSizes");
@@ -192,6 +199,7 @@ export function checkProduct(form: ProductForm, { prices, costs = false }: { pri
       brand_id: uuidOrNull(form.brandId ?? ""),
       description: description || null,
       commission_pct: commission,
+      expiry_warn_days: warnDays!,
       variants,
     },
   };

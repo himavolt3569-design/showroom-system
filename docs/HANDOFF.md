@@ -1,10 +1,10 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-09, for a **fresh session** (developer's request), after **T11** (cost price and profit on cost, Prem Sir only) was built and checked.
+- **Written:** 2026-12-09, after **T12** (batches with expiry and warranty, and the Expiry Alerts page) was built and checked.
 - **State right now:**
-  - **T11's migration is pushed** to the database (developer's OK, 2026-12-08).
-  - **T11's code is NOT committed.** It sits in the working tree (files listed in section 2), waiting for the developer to click through it. **Don't throw it away and don't commit it without the developer's OK.**
-  - T1–T10 are committed and pushed to GitHub `main` (last commit `ff2e331`).
+  - **T12's migration is pushed** to the database (developer's OK, 2026-12-09).
+  - **T12's code is NOT committed.** It sits in the working tree (files listed in section 2), waiting for the developer to click through it. **Don't throw it away and don't commit it without the developer's OK.**
+  - T1–T11 are committed and pushed to GitHub `main` (last commit `4c6852a`, T11).
 - **For:** the next session, human or AI, starting with no memory of this one. Read this first, then:
   1. [tasks/todo.md](../tasks/todo.md): the work to do. **Follow the build order at its top** (T1–T11 are ticked).
   2. [tasks/plan.md](../tasks/plan.md): why it's built that way.
@@ -12,7 +12,7 @@
   4. [docs/DESIGN-SYSTEM.md](DESIGN-SYSTEM.md): the look.
   5. [AGENTS.md](../AGENTS.md): **read `node_modules/next/dist/docs/` before writing Next.js code** (Next 16.5 differs from older versions).
 - **Working folder:** `/home/praashon/Projects/showroom-system`
-- **Older, longer handoffs** are in git: discovery `61f256e`, design and planning `6b7cd54`, T1–T3 `1406786`, T4 `93abd0a`, T8 `115d3f8` (full T5–T8 notes), T9 `8d16a10` (full T9 notes), T10 `8732f06` / `ff2e331`.
+- **Older, longer handoffs** are in git: discovery `61f256e`, design and planning `6b7cd54`, T1–T3 `1406786`, T4 `93abd0a`, T8 `115d3f8` (full T5–T8 notes), T9 `8d16a10` (full T9 notes), T10 `8732f06` / `ff2e331`, T11 `4c6852a`.
 
 ---
 
@@ -48,9 +48,10 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | T8 | `115d3f8` | Categories, sub-categories, brands (`/inventory/categories`): type-or-pick box, big photo tiles, category photos (free online or upload), number cards as filters |
 | T9 | `7f77006` | Products and sizes: add/edit/delete, MRP and selling price, quantity prices, product photos, themed dropdowns. Details below. |
 | T10 | `e310e3b` | Products page as the Inventory mockup: photo grid, category list, filters in the address, List view. Details below. |
-| **T11** | **not committed** | **Cost price per size and profit on cost, Prem Sir only.** Migration pushed; code in the working tree. Details below. |
+| T11 | `4c6852a` | Cost price per size and profit on cost, Prem Sir only. Details below. |
+| **T12** | **not committed** | **Batches (batch number, expiry, warranty, own code), warning days per product, Batches card, Expiry Alerts page.** Migration pushed; code in the working tree. Details below. |
 
-**T11's uncommitted files** (`git status`): new `supabase/migrations/20261208133052_costs.sql`, `src/lib/profit.ts` + `profit.test.ts`, `src/lib/costs.ts`, `e2e/costs.spec.ts`; changed `src/app/(app)/inventory/products/{product-form.tsx, actions.ts, new/page.tsx, [id]/page.tsx}`, `src/app/(app)/settings/records/page.tsx`, `src/lib/validation/product.ts` + `.test.ts`, `src/messages/en.json`, `ne.json`, `tasks/todo.md`, `docs/HANDOFF.md`. Suggested commit message: `feat: cost price per size and profit on cost, Super Admin only (T11)`.
+**T12's uncommitted files** (`git status`): new `supabase/migrations/20261209052242_batches.sql`, `src/lib/expiry.ts` + `expiry.test.ts`, `src/lib/batches.ts`, `src/lib/validation/batch.ts` + `batch.test.ts`, `src/components/expiry-badge.tsx`, `src/app/(app)/inventory/expiry/page.tsx`, `src/app/(app)/inventory/products/batch-actions.ts`, `src/app/(app)/inventory/products/[id]/batches-card.tsx`, `e2e/batches.spec.ts`; changed `src/app/(app)/inventory/products/{product-form.tsx, new/page.tsx, [id]/page.tsx}`, `src/app/(app)/settings/records/{actions.ts, page.tsx}`, `src/components/shell/nav.ts`, `src/lib/audit.ts`, `src/lib/products.ts`, `src/lib/validation/product.ts` + `.test.ts`, `src/messages/en.json`, `ne.json`, `tasks/todo.md`, `docs/HANDOFF.md`. Suggested commit message: `feat: batches with expiry and warranty, and Expiry Alerts (T12)`.
 
 **T9 in short (what T11–T13 build on):**
 - **Tables:** `products` (code **P0001…**, name, category, optional sub-category and brand, description, `commission_pct` = default agent commission % of MRP, `photo_path`, `photo_credit`) and `product_variants` = sizes (code **P0001-1…**, `size` text or null for "one size", `unit`, `pack_size`, `mrp_paisa`, `price_paisa`, `qty_prices` jsonb, maker's `barcode`, `sort`). **Money is whole paisa** (Rs 150 = 15000).
@@ -80,7 +81,19 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 - **Change log:** `product_costs` lines are named "Cost price · Product › size", the value shown in Rs.
 - **Not done on purpose (keep T11 small):** no profit column on the Products list, no profit per quantity set. Ask before adding.
 
-**Tests now:** lint, build, **161 unit tests** and **23 end-to-end tests** pass (new: `e2e/costs.spec.ts`: Prem Sir sets a cost and sees profit/loss; staff with products, prices and change-log switches on get no field, and through the API with the public key get `[]` from `product_costs`, can't add/change/delete, `save_product` ignores their cost, and see no cost log lines). The SQL rules were also checked on PGlite (27 checks; harness in the session scratchpad, now gone).
+**T12 in short (what stock, labels, scanning and the dashboard build on):**
+- **Table `product_batches`** (`20261209052242_batches.sql`, pushed): `variant_id` → a size, `batch_no` (required, 1–40, tidied, **unique per size among live batches, any case**), `expires_on date` (optional), `warranty_months` (optional, 1–240), and our own **`code` made by the database: `P0001-1-B1`, `-B2`…** (for T16 labels and T17 scanning), the usual `created_*`, `updated_at`, `deleted_*`. `batch_check()` sets the code and refuses a batch on a deleted size or product (`size_deleted`); a batch never moves size. Logged with `audit_row('all', 'id')`, in Deleted items as "Product › size · batch number". **No stock quantities** (T13).
+- **Who:** read with `products.view`, `products.edit`, `expiry.view` or `stock.view`; add/change/delete with **`products.edit` or `stock.move`** (my call so the Storekeeper can add batches; easy to change). No delete grant.
+- **`products.expiry_warn_days`** (1–365, **default 30**, developer's choice 2026-12-09): set on the product form ("Warn before expiry (days)"); not a price, so `products.edit` is enough. `save_product()` was replaced again (now the latest): a product with `"expiry_warn_days"` gets it; without the key, new = 30, saved = kept.
+- **`expiry_batches()`** (security definer): every live batch with an expiry date, with product name, size and warn days, **only for `expiry.view`**, so the Expiry page works without "See products".
+- **Rules (`src/lib/expiry.ts`, tested):** a batch is usable **through** its expiry date. Today is **Nepal's date** (`nepalToday()` in `batches.ts`, read on the server and passed down). Expired = date before today; Expiring soon = today up to warn days ahead (the expiry day itself = "Expires today"); else OK. `formatExpiry()` shows "21 Mangsir 2083 (7 Dec 2026)".
+- **Product page:** a **Batches** card under the form (and under the read-only view): each batch with badge (red Expired / amber soon / green days left), pencil and bin; the add form (Size dropdown when there are 2+ sizes, Batch number, Expiry date as a date box with BS shown under it, Warranty months). With `stock.move` but not `products.edit`, the product stays read-only but the batch form shows.
+- **`/inventory/expiry`** (menu link now needs `expiry.view`): no mockup, so it copies the Products page: 3 number cards that filter (`?show=expired|soon|all`; default = expired + soon): **Expired** (burnt orange), **Expiring Soon** (tangerine), **Batches with Expiry** (green); one card with the table (Product, Size, Batch, Expires on, Status, Warranty), list cards on a phone; product names link only for people who can open products.
+- **Not done on purpose:** no notifications/bell for expiry (spec: "warnings go to Super Admin and the shop"; the bell and shops come later), no expiry on the Dashboard (T20), no batch picker at the counter (T23).
+
+**Tests now:** lint, build, **185 unit tests** and **25 end-to-end tests** pass (new: `e2e/batches.spec.ts`: Prem Sir adds a 20-day batch → "20 days left" under Expiring soon, one expired yesterday → "Expired yesterday", a duplicate number is refused, the Expired card filters, 10 warning days take the 20-day batch off the alerts, a deleted batch goes to Deleted items; staff without `expiry.view` get the no-access text and no menu link, with only `expiry.view` see names without links, with `products.view` + `stock.move` add a batch on a read-only product page, with `products.view` alone see batches but no form). The SQL rules were also checked on PGlite (**45 checks**; harness `run.mjs` in the session scratchpad, gone after the session).
+
+**T11 tests:** lint, build, 161 unit tests and 23 end-to-end tests passed (new: `e2e/costs.spec.ts`: Prem Sir sets a cost and sees profit/loss; staff with products, prices and change-log switches on get no field, and through the API with the public key get `[]` from `product_costs`, can't add/change/delete, `save_product` ignores their cost, and see no cost log lines). The SQL rules were also checked on PGlite (27 checks; harness in the session scratchpad, now gone).
 
 **Live data in the database** (made by the developer while trying things; leave alone unless asked): categories **Noodles**, **Harpic**, **bed**, **toilet cleaner**; brand **Noodles**; products **adfg** (P0016) and **toilet cleaner** (P0023). Test rows are named "E2E …" and sit in Deleted items.
 
@@ -127,7 +140,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `docs/designs/` | The client's AURA images, the logo sheet, `REVIEW.md` |
 | `docs/client-answers-*.md`, `docs/client-questions-2026-12-08.md` | Client answers; 13 open questions with "if unsure" defaults |
 
-**Database** (`supabase/migrations/`, all 10 pushed):
+**Database** (`supabase/migrations/`, all 11 pushed):
 
 | File | What |
 |---|---|
@@ -137,7 +150,8 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `…_catalog.sql`, `…_category_photos.sql` | T8 categories, sub-categories, brands, `pick_or_add_*()`, `category-photos` bucket |
 | `20261208063746_products.sql` | T9 products, sizes, `save_product()`, `may_set_prices()`, delete rules, latest `deleted_items` view. **The pattern to copy for new tables.** |
 | `20261208071209_product_photos.sql` | T9 product photo columns, `product-photos` bucket |
-| `20261208133052_costs.sql` | T11 `product_costs` (Super Admin only), `save_product()` with costs. **Latest `save_product`.** |
+| `20261208133052_costs.sql` | T11 `product_costs` (Super Admin only), `save_product()` with costs |
+| `20261209052242_batches.sql` | T12 `product_batches`, `products.expiry_warn_days`, `expiry_batches()`, `save_product()` with warn days (**latest `save_product`**), latest `deleted_items` view |
 
 **App code:**
 
@@ -162,6 +176,10 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `src/lib/catalog.ts`, `catalog-rules.ts` | Reading categories/sub-categories/brands (with product counts, except `loadSubCategories()`, whose counts are 0); name rules |
 | **`src/lib/products.ts`** | `loadProducts()`, `loadProduct()`, `productCounts()`, `priceRange()`, `listed()` → `ListedProduct` rows (with category, sub-category and brand ids) |
 | **`src/lib/profit.ts`**, **`src/lib/costs.ts`** | T11: profit on cost maths (tested); `canSeeCosts()`, `loadCosts()` (server only) |
+| **`src/lib/expiry.ts`**, **`src/lib/batches.ts`**, `src/lib/validation/batch.ts` | T12: expiry rules and BS/AD date text (tested); `loadBatches()`, `loadExpiryList()`, `nepalToday()` (server only); batch form and warn-days checks (tested) |
+| `src/components/expiry-badge.tsx` | Expired / Expiring soon / days-left badge, used by the Batches card and the Expiry page |
+| `src/app/(app)/inventory/expiry/page.tsx` | T12 Expiry Alerts page |
+| `src/app/(app)/inventory/products/batch-actions.ts`, `[id]/batches-card.tsx` | T12 `saveBatch`, `deleteBatch`; the Batches card |
 | **`src/lib/product-rules.ts`** | `UNITS`, `bestPrice`, `rsToPaisa` / `paisaToText`, `discountPct`, `compareSizes`, `unitFromSize` (all tested) |
 | `src/lib/product-filters.ts` | Products page filters in the address: `readFilters`, `filterProducts`, `filtersHref`, `isFiltered` (tested) |
 | `src/lib/validation/product.ts` | Product form checks → `save_product` payload; `emptySize()` |
@@ -178,6 +196,24 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 - **AI memory notes:** `~/.claude/projects/-home-praashon-Projects-showroom-system/memory/`.
 
 ## 4. What changed
+
+**T12 session (2026-12-09), in order:**
+1. Developer clicked through T11 → committed `4c6852a`, pushed.
+2. **Developer's answers:** warning days default **30**; batches are added on a **Batches card on the product page**.
+3. Tests first: `src/lib/expiry.test.ts` and `validation/batch.test.ts` (23), then warn-days tests in `validation/product.test.ts`; then the code.
+4. Wrote `20261209052242_batches.sql`, rebuilt the PGlite harness: **45 checks** pass (codes, duplicates, who may add/read, `expiry_batches()` for expiry-only staff and others, anon, no delete, delete/restore, `size_deleted`, change log).
+5. App: Batches card, Expiry Alerts page, warn days on the form, menu permission, change-log names, labels in English and Nepali. Lint, 185 unit tests, build pass.
+6. Showed the dry run; **developer:** "Yes, push" → migration pushed.
+7. `e2e/batches.spec.ts` passed; the full run showed it failed on a **second** run (an old deleted batch with the same name in Deleted items), fixed with a per-run batch name; passes on repeat. Full run: all other specs passed.
+8. Laptop and phone screenshots; moved "optional" from the batch labels into the hints so the 4 fields line up.
+9. Updated `tasks/todo.md` (T12 and Checkpoint C's first check ticked) and this handoff. **Not committed:** waiting for the developer's click-through.
+
+**Decisions made in T12 without asking (easy to change):**
+- Batches can be added by **"Add and edit products" or "Move stock"** (Storekeeper).
+- A batch number is **required**; expiry date and warranty are optional.
+- The expiry date is typed as **AD** (the date on the packet) with BS shown under it.
+- The Expiry page shows **expired + expiring soon** by default; the third card shows every dated batch.
+- Removing a size or product leaves its batches as they are (hidden with it; restoring a batch needs its size live).
 
 **T11 session (2026-12-08 → 09), in order:**
 1. Read the T10 handoff. Wrote the tests first: `src/lib/profit.test.ts` (16) and 6 cost tests in `validation/product.test.ts`; then the code.
@@ -246,20 +282,13 @@ These are also the **rules** for new work.
 
 Do these in order.
 
-1. **Finish T11 (needs the developer):**
-   - Ask the developer to click through: as Prem Sir, open a product, type a cost, see "Profit Rs X (Y% on cost)" (or a red "Loss"), save, reload; as a staff login, the same product has no Cost field.
-   - On their OK: **commit** the files listed in section 2, then **ask before pushing** (`GH_TOKEN="$(gh auth token -u himavolt3569-design)" git push origin main`).
-   - If they want changes first (per product instead of per size, a profit column on the Products list), make them, re-run the checks, and show screenshots again.
-2. **Start T12: batches with expiry and warranty, and "Expiring soon"** (todo.md "T12"; spec lines on batches and expiry: "Variant → Batch (expiry, own barcode)", "Expiry warnings go to Super Admin and the shop").
-   - **Table `product_batches`** (`pnpm supabase migration new batches`): `variant_id` → `product_variants`, batch number (text, unique per size among live rows), `expires_on date` (optional), warranty (e.g. `warranty_months` integer, optional), our own batch **code/barcode** made by the database (like `P0001-1-B1`, for T16 labels), the usual columns. **Follow the T9 pattern** (box below) with `has_permission('products.edit')` to add/change and `products.view` / `expiry.view` to read.
-   - **Warning days per product:** a column on `products` (e.g. `expiry_warn_days`, default 30?), set on the product form. **Ask the developer** (one question): default 30 days, or another number?
-   - **Expiry rules in `src/lib/expiry.ts`** (+ tests first): Expired (date before today, **Nepal time**), Expiring soon (within the warning days), OK; days left; show dates in **BS and AD** (`src/lib/nepali-date.ts`).
-   - **Page `/inventory/expiry`** ("Expiry Alerts" is already in the menu, `nav.ts`, now "Coming soon"): list of batches Expired / Expiring soon, needs `expiry.view`. Where batches are added: most likely a **Batches** card on the product page. **Ask the developer** which, with that as the first option.
-   - **Stock is T13:** batches have no quantity yet. Don't add stock numbers in T12.
-   - **Checks:** "a batch expiring in 20 days appears under Expiring soon; an expired one shows as Expired". PGlite checks for RLS, an e2e test, laptop + phone screenshots. **Push the migration only after showing the dry run and getting the developer's OK.** Then **Checkpoint C** in todo.md (a product with 2 sizes and a batch can be added, found and priced; staff can't see cost).
+1. **Finish T12 (needs the developer):**
+   - Ask the developer to click through: open a product, add a batch with an expiry date (see BS under the date box), see the badge; open **Inventory → Expiry Alerts**, tap the cards; change "Warn before expiry (days)" and see the list change.
+   - On their OK: **commit** the files listed in section 2 (this also completes **Checkpoint C**), then **ask before pushing**.
+2. **T13: warehouse stock in and out (the ledger)**, see todo.md "T13". Stock per size **and per batch** (`product_batches.id`); stock-in may create a batch on the spot (same rules as `saveBatch`). Refuse removing a size, or deleting a batch, that has stock. Fill the Products page's stock cards and the Stock column.
 3. **Prem Sir's real login:** the developer runs `pnpm admin:create --email <his email> --name "Prem Sir"`.
 4. **Send Prem Sir the client questions** ([client-questions-2026-12-08.md](client-questions-2026-12-08.md)) if not sent yet.
-5. **After T12:** T13 (stock ledger: fills the Products page's stock cards, the Stock column and stock badges; refuse removing a size that has stock), then T15, T16, T17, T23, T24 (build order in section 1).
+5. **After T13:** T15, T16, T17, T23, T24 (build order in section 1).
 6. **Possible later asks from the developer:** the mockup's "All Categories" dropdown instead of the brand one, different number cards on the Products page, a real small thumbnail for photos, a profit column for Prem Sir.
 7. **Next.js 16.5.1 is out.** Upgrade only if the developer asks.
 

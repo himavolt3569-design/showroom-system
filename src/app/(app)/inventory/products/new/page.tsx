@@ -34,7 +34,7 @@ async function NewProductContent() {
       {canEdit ? (
         <ProductForm
           start={{
-            form: { name: "", categoryId: "", subCategoryId: "", brandId: "", description: "", commissionPct: "", sizes: [emptySize()] },
+            form: { name: "", categoryId: "", subCategoryId: "", brandId: "", description: "", commissionPct: "", expiryWarnDays: "30", sizes: [emptySize()] },
             category: null, subCategory: null, brand: null, sizeCodes: {}, code: null, photoUrl: null, photoCredit: null,
           }}
           {...(await loadChoices())}

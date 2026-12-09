@@ -2,6 +2,7 @@ import { CircleAlert, CircleCheck } from "lucide-react";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
+import { loadBatches, nepalToday } from "@/lib/batches";
 import { canSeeCosts, loadCosts } from "@/lib/costs";
 import { formatRs } from "@/lib/format";
 import { fill, messagesFor, type Messages } from "@/lib/i18n";
@@ -12,10 +13,12 @@ import { loadProduct, type Product } from "@/lib/products";
 import { isUuid } from "@/lib/staff";
 import { ProductForm } from "../product-form";
 import { BackLink, loadChoices } from "../product-ui";
+import { BatchesCard } from "./batches-card";
 import { DeleteProduct } from "./delete-product";
 
-// One product (T9): the form to change it and its sizes, and Delete. Staff
-// who can only see products get a read-only view.
+// One product (T9): the form to change it and its sizes, its batches (T12),
+// and Delete. Staff who can only see products get a read-only view; with "Move
+// stock" they may still add batches.
 
 export default function ProductPage({ params, searchParams }: PageProps<"/inventory/products/[id]">) {
   return (
@@ -29,8 +32,8 @@ async function ProductContent({ params, searchParams }: Pick<PageProps<"/invento
   const [{ id }, query, lang] = await Promise.all([params, searchParams, getLang()]);
   const messages = messagesFor(lang);
   const text = messages.products;
-  const [canView, canEdit, canPrice, showCost] = await Promise.all([
-    can("products.view"), can("products.edit"), can("prices.edit"), canSeeCosts(),
+  const [canView, canEdit, canPrice, showCost, canMoveStock] = await Promise.all([
+    can("products.view"), can("products.edit"), can("prices.edit"), canSeeCosts(), can("stock.move"),
   ]);
 
   if (!canView && !canEdit) {
@@ -47,7 +50,23 @@ async function ProductContent({ params, searchParams }: Pick<PageProps<"/invento
   const product = isUuid(id) ? await loadProduct(id) : null;
   if (!product) notFound();
   // Prem Sir's costs (T11). Nobody else's page reads them, so they never reach their browser.
-  const costs = showCost ? await loadCosts(product.sizes.map((s) => s.id)) : new Map<string, number | null>();
+  const sizeIds = product.sizes.map((s) => s.id);
+  const [costs, batches, today] = await Promise.all([
+    showCost ? loadCosts(sizeIds) : new Map<string, number | null>(),
+    loadBatches(sizeIds),
+    nepalToday(),
+  ]);
+  const batchesCard = (
+    <BatchesCard
+      sizes={product.sizes.map((s, i) => ({ id: s.id, label: `${s.size ?? fill(text.sizeN, { n: i + 1 })} (${s.code})` }))}
+      batches={batches}
+      warnDays={product.expiryWarnDays}
+      today={today}
+      canEdit={canEdit || canMoveStock}
+      lang={lang}
+      text={messages.expiry}
+    />
+  );
   const added = typeof query.added === "string" && query.added === product.code;
   const photoFailed = added && query.photo === "failed";
 
@@ -88,6 +107,7 @@ async function ProductContent({ params, searchParams }: Pick<PageProps<"/invento
                 brandId: product.brandId ?? "",
                 description: product.description ?? "",
                 commissionPct: product.commissionPct === null ? "" : String(product.commissionPct),
+                expiryWarnDays: String(product.expiryWarnDays),
                 sizes: product.sizes.map((s) => ({
                   id: s.id,
                   size: s.size ?? "",
@@ -114,10 +134,14 @@ async function ProductContent({ params, searchParams }: Pick<PageProps<"/invento
             text={text}
             catalogText={messages.catalog}
           />
+          {batchesCard}
           <DeleteProduct id={product.id} name={product.name} text={text} catalogText={messages.catalog} />
         </>
       ) : (
-        <ProductView product={product} text={text} />
+        <>
+          <ProductView product={product} text={text} />
+          {batchesCard}
+        </>
       )}
     </div>
   );

@@ -9,17 +9,27 @@ const size = (over: Partial<SizeForm> = {}): SizeForm => ({
   qtyPrices: [{ qty: "2", price: "280" }, { qty: "3", price: "400" }], barcode: "8901396393401", ...over,
 });
 const form = (over: Partial<ProductForm> = {}): ProductForm => ({
-  name: "  Harpic  Toilet Cleaner ", categoryId: CAT, subCategoryId: "", brandId: BRAND, description: "", commissionPct: "20",
+  name: "  Harpic  Toilet Cleaner ", categoryId: CAT, subCategoryId: "", brandId: BRAND, description: "", commissionPct: "20", expiryWarnDays: "",
   sizes: [size(), size({ size: "1L", mrp: "300", price: "280", qtyPrices: [], barcode: "" })], ...over,
 });
 
 describe("checkProduct", () => {
+  it("sends the expiry warning days: empty is 30, 1–365 allowed (T12)", () => {
+    const days = (expiryWarnDays: string) => checkProduct(form({ expiryWarnDays }), { prices: true });
+    expect(days("60")).toMatchObject({ ok: true, payload: { expiry_warn_days: 60 } });
+    expect(days("")).toMatchObject({ ok: true, payload: { expiry_warn_days: 30 } });
+    expect(days("0")).toMatchObject({ ok: false, problems: ["badWarnDays"] });
+    expect(days("400")).toMatchObject({ ok: false, problems: ["badWarnDays"] });
+    // Not a price: staff who can't change prices may set it.
+    expect(checkProduct(form({ expiryWarnDays: "7" }), { prices: false })).toMatchObject({ ok: true, payload: { expiry_warn_days: 7 } });
+  });
+
   it("turns a good form into what the database takes", () => {
     const result = checkProduct(form(), { prices: true });
     expect(result).toEqual({
       ok: true,
       payload: {
-        name: "Harpic Toilet Cleaner", category_id: CAT, sub_category_id: null, brand_id: BRAND, description: null, commission_pct: 20,
+        name: "Harpic Toilet Cleaner", category_id: CAT, sub_category_id: null, brand_id: BRAND, description: null, commission_pct: 20, expiry_warn_days: 30,
         variants: [
           { size: "500ml", unit: "bottle", pack_size: 1, mrp_paisa: 16000, price_paisa: 15000,
             qty_prices: [{ qty: 2, price: 28000 }, { qty: 3, price: 40000 }], barcode: "8901396393401" },

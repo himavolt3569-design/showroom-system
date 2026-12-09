@@ -195,12 +195,12 @@ Open client questions for this are in [docs/client-questions-2026-12-08.md](../d
 - A batch table (variant, batch number, expiry, warranty, own barcode).
 - An "Expiring soon" list, using the warning days set per product.
 
-- [ ] A batch expiring in 20 days appears under Expiring soon. A batch that has expired shows as Expired.
+- [x] A batch expiring in 20 days appears under Expiring soon. A batch that has expired shows as Expired. (`e2e/batches.spec.ts`, `src/lib/expiry.test.ts`)
 
-**Depends on:** T9. **Files:** `supabase/migrations/*_batches.sql`, `src/app/(app)/inventory/expiry/*`. **Size:** S
+**Depends on:** T9. **Files:** `supabase/migrations/*_batches.sql`, `src/app/(app)/inventory/expiry/*`, `src/lib/expiry.ts`, `src/lib/batches.ts`, `src/lib/validation/batch.ts`, `products/[id]/batches-card.tsx`, `products/batch-actions.ts`. **Size:** S
 
 ### Checkpoint C
-- [ ] A product with 2 sizes and a batch can be added, found and priced. Staff can't see cost.
+- [x] A product with 2 sizes and a batch can be added, found and priced. Staff can't see cost. (`e2e/products.spec.ts`, `product-list.spec.ts`, `batches.spec.ts`, `costs.spec.ts`)
 - [ ] Review, then commit.
 
 ---
