@@ -216,7 +216,7 @@ Open client questions for this are in [docs/client-questions-2026-12-08.md](../d
 - [x] Stock on hand = the sum of movements, matched by a database test. (PGlite: 300 random lines; on hand = sum = expected.)
 - [x] A movement can't be edited or deleted. Corrections are new movements. (No grants, and a trigger refuses even the owner.)
 
-**Done 2026-12-09** (committed; waiting for the developer's click-through before push): migration `20261209064741_stock.sql` (pushed with OK), `src/lib/stock.ts`, `src/lib/stock-rules.ts`, `src/lib/validation/stock.ts` (+ tests), page `/inventory/stock`, stock on the Products and Categories pages, "Low stock at" per size. Developer's answers: counted in the size's own unit, whole numbers; out reasons "Sent to showroom", "Given out", "Other" + note; stock in needs a batch only when the size has dated batches; never below zero; low stock level per size, default 10. See HANDOFF.md.
+**Done 2026-12-09** (committed `0081847` and pushed; the developer's click-through still to come): migration `20261209064741_stock.sql` (pushed with OK), `src/lib/stock.ts`, `src/lib/stock-rules.ts`, `src/lib/validation/stock.ts` (+ tests), page `/inventory/stock`, stock on the Products and Categories pages, "Low stock at" per size. Developer's answers: counted in the size's own unit, whole numbers; out reasons "Sent to showroom", "Given out", "Other" + note; stock in needs a batch only when the size has dated batches; never below zero; low stock level per size, default 10. See HANDOFF.md.
 
 **Depends on:** T12. **Files:** `supabase/migrations/*_stock.sql`, `src/app/(app)/inventory/stock/*` (2–3 files), `src/lib/stock.ts` (+ test). **Size:** M
 

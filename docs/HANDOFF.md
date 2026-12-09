@@ -2,11 +2,10 @@
 
 - **Written:** 2026-12-09, after **T13** (the warehouse stock ledger) was built and tested.
 - **State right now:**
-  - **T1–T12 are committed and pushed** to GitHub `main` (T12 = `faef268`).
-  - **T13 is committed on `main` ("feat: warehouse stock ledger, Stock page and low stock (T13)"), NOT pushed yet.** Its migration `20261209064741_stock.sql` **is pushed** to the database (developer's OK, 2026-12-09), so all 12 migrations are live.
-  - **Next:** the developer clicks through T13 (`/inventory/stock`, Products page, a product's "Low stock at"), then push (ask first). Then **T15** (section 6).
+  - **T1–T13 are committed and pushed** to GitHub `main` (T13 = `0081847`, pushed 2026-12-09 at the developer's request). T13's migration `20261209064741_stock.sql` **is pushed** to the database (developer's OK, 2026-12-09), so all 12 migrations are live.
+  - **Next:** the developer clicks through T13 if not done yet (`/inventory/stock`, Products page, a product's "Low stock at"); fixes go in a new commit. Then **T15** (section 6).
 - **For:** the next session, human or AI, starting with no memory of this one. Read this first, then:
-  1. [tasks/todo.md](../tasks/todo.md): the work to do. **Follow the build order at its top** (T1–T12 are ticked).
+  1. [tasks/todo.md](../tasks/todo.md): the work to do. **Follow the build order at its top** (T1–T13 are ticked).
   2. [tasks/plan.md](../tasks/plan.md): why it's built that way.
   3. [docs/SPEC-draft.md](SPEC-draft.md): the business rules (section 5 "Stock movements" matters for T13).
   4. [docs/DESIGN-SYSTEM.md](DESIGN-SYSTEM.md): the look.
@@ -52,7 +51,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | T10 | `e310e3b` | Products page as the Inventory mockup: photo grid, category list, filters in the address, List view |
 | T11 | `4c6852a` | Cost price per size and profit on cost, Prem Sir only |
 | T12 | `faef268` | Batches (batch number, expiry, warranty, own code), warning days per product, Batches card on the product page, Expiry Alerts page |
-| T13 | *committed, not pushed* | Places (Main warehouse), the stock ledger (insert only), Stock page with Stock in / Stock out, "Low stock at" per size, stock on the Products and Categories pages, delete rules for anything with stock |
+| T13 | `0081847` | Places (Main warehouse), the stock ledger (insert only), Stock page with Stock in / Stock out, "Low stock at" per size, stock on the Products and Categories pages, delete rules for anything with stock |
 
 **What T15 and later build on:**
 
@@ -205,7 +204,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   2. Tests first (`stock-rules.test.ts`, `validation/stock.test.ts`, low-stock tests in `validation/product.test.ts`, `formatWhen`, `moneyCard`), then the code.
   3. `20261209064741_stock.sql`, **77 PGlite checks** (in/out, never below zero per pile, batch rules, new batch with stock, ledger final even for the owner, who sees what, delete rules, `save_product` low stock, change log, 300 random lines = sum). Pushed after the dry run and the developer's OK.
   4. App: `/inventory/stock`; menu "Stock" now needs `stock.view` or `stock.move`; Products page's Total Stock Value, Low Stock Alerts, Stock Alerts, Inventory Stock Overview (bar chart by category), Recent Stock Movements, "Stock: N" on cards and the List's Stock column; Categories page's two stock cards; "Low stock at" on the product form; change log names places and stock lines; "still has stock" messages for size/product/batch deletes. `formatWhen()` moved to `src/lib/nepali-date.ts`; `moneyCard()` in `format.ts`.
-  5. `e2e/stock.spec.ts` (2 tests, run twice); `product-list.spec.ts` updated (cards show stock, not "2 sizes"); laptop and phone screenshots. Committed on `main` at the developer's request; not pushed.
+  5. `e2e/stock.spec.ts` (2 tests, run twice); `product-list.spec.ts` updated (cards show stock, not "2 sizes"); laptop and phone screenshots. Committed `0081847` and pushed at the developer's request.
 
 **Decisions still standing (made without asking; easy to change if the client asks):**
 - **T9:** the product form copies the Add Staff form (no mockup); discount isn't stored (MRP and selling price are); commission % is per product (per-agent % is Phase 2); no automatic photo for products; a size picked from a sub-category is saved as text; a failed save still uses up a product number.
@@ -262,7 +261,7 @@ These are also the **rules** for new work.
 
 Do these in order.
 
-1. **Finish T13:** the developer clicks through `/inventory/stock` (stock in, stock out, a new batch with stock, the Low/Out cards), the Products page's stock parts and a product's "Low stock at"; then **push** (ask first; push as `himavolt3569-design`).
+1. **T13 click-through** (already pushed): the developer clicks through `/inventory/stock` (stock in, stock out, a new batch with stock, the Low/Out cards), the Products page's stock parts and a product's "Low stock at"; any fixes go in a new commit (ask before pushing; push as `himavolt3569-design`).
 2. **Prem Sir's real login:** the developer runs `pnpm admin:create --email <his email> --name "Prem Sir"`.
 3. **Send Prem Sir the client questions** ([client-questions-2026-12-08.md](client-questions-2026-12-08.md)) if not sent yet.
 4. **T15: suppliers and purchase bills, behind a Settings switch** (todo.md T15): with the switch off nothing about suppliers shows; with it on, **a purchase bill posts stock in against a supplier** through `stock_movements` (add a purchase reference, and widen the insert policy or post through a security-definer function). Ask the developer first, one question at a time, best guess first (e.g. does a bill update cost price? best guess: show the last bill's cost to Prem Sir, change his cost only if he says so).
