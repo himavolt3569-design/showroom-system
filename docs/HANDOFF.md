@@ -1,18 +1,20 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-09, after **T16** (barcode labels) was approved, committed and pushed. **Updated the same day: T17 (scanning) is built, tested, approved ("Looks good") and committed as `d44e0ca` (docs `555331f`) and **pushed** at the developer's request. Real-phone and USB-scanner tests are still the developer's to do.**
+- **Written:** 2026-12-09, after **T17** (scanning) was approved, committed and pushed. A fresh handoff for a new session that starts **T23**.
 - **State right now:**
-  - **T1–T13, T15 and T16 are committed and pushed** to GitHub `main` (T16 = `6a9bc2b`, docs `e26ec48`). Docs-only commits after `e26ec48` (such as this handoff) may be local and not pushed yet: check `git status -sb` and push them with the next push (ask first).
-  - **15 migrations, all pushed** (the last is `20261209134434_scanning.sql`, T17, pushed 2026-12-09 with the developer's OK).
-  - **T17 committed and pushed** (`d44e0ca`, docs `555331f`); the developer's device checklist is in section 6. **Next: T23** (showroom counter). **T14 (write-offs) is not skipped:** it comes after T24, as the client asked (build order below). Section 6 also says what T14 needs, in case the developer wants it sooner.
+  - **T1–T13, T15, T16 and T17 are committed and pushed** to GitHub `main` (T17 = `d44e0ca`, docs `555331f`). Docs-only commits after `555331f` (`acd6c78` "docs: T17 pushed" and this handoff) are **local, not pushed**: check `git status -sb` and push them with the next push (ask first).
+  - **15 migrations, all pushed** (the last is `20261209134434_scanning.sql`).
+  - **Next: T23, the showroom counter** (section 6 has the full build brief and the questions to ask). **T14 (write-offs) is not skipped:** it comes after T25 (build order below).
+  - **Still the developer's to do:** try T17 on a real Android phone, an iPhone and a USB scanner (checklist in section 6, step 1).
 - **For:** the next session, human or AI, starting with no memory of this one. Read this first, then:
-  1. [tasks/todo.md](../tasks/todo.md): the work to do. **Follow the build order at its top** (T1–T13, T15 and T16 are ticked).
+  1. [tasks/todo.md](../tasks/todo.md): the work to do. **Follow the build order at its top** (T1–T13, T15, T16 are ticked; T17 waits only for the real-device check).
   2. [tasks/plan.md](../tasks/plan.md): why it's built that way.
-  3. [docs/SPEC-draft.md](SPEC-draft.md): the business rules (section 5 "Key records": batch "own barcode, so scanning shows the expiry"; "Counter sales" Q49; "Printing" Q69; Q15).
-  4. [docs/DESIGN-SYSTEM.md](DESIGN-SYSTEM.md): the look.
-  5. [AGENTS.md](../AGENTS.md): **read `node_modules/next/dist/docs/` before writing Next.js code** (Next 16.5 differs from older versions).
+  3. [docs/SPEC-draft.md](SPEC-draft.md): the business rules (section 3 "Counter sales" Q49, "Printing" Q69; section 4 Q9 "who approves"; section 5 "Key records": Sale, Bill, Payment, stock movements; section 7 Phase 1's own-showroom counter).
+  4. [docs/client-questions-2026-12-08.md](client-questions-2026-12-08.md): **questions 1–4 and 13–15 decide T23** (use each "if unsure" answer until Prem Sir replies).
+  5. [docs/DESIGN-SYSTEM.md](DESIGN-SYSTEM.md): the look.
+  6. [AGENTS.md](../AGENTS.md): **read `node_modules/next/dist/docs/` before writing Next.js code** (Next 16.5 differs from older versions).
 - **Working folder:** `/home/praashon/Projects/showroom-system`
-- **Older, longer handoffs** are in git: discovery `61f256e`, design and planning `6b7cd54`, T1–T3 `1406786`, T4 `93abd0a`, T8 `115d3f8` (full T5–T8 notes), T9 `8d16a10` (full T9 notes), T10 `ff2e331`, T11 `4c6852a`, T12 `fd0bd92` (full T11 and T12 session notes), T13 `f82e8b3`, T15 `4c94292` (has the full T15 build brief that section 6 used to hold), T16 `99b3757` (has the full T16 build brief).
+- **Older, longer handoffs** are in git: discovery `61f256e`, design and planning `6b7cd54`, T1–T3 `1406786`, T4 `93abd0a`, T8 `115d3f8` (full T5–T8 notes), T9 `8d16a10` (full T9 notes), T10 `ff2e331`, T11 `4c6852a`, T12 `fd0bd92` (full T11 and T12 session notes), T13 `f82e8b3`, T15 `4c94292` (has the full T15 build brief that section 6 used to hold), T16 `99b3757` (has the full T16 build brief), T17 `9d31cdd` (has the T17 build brief).
 
 ---
 
@@ -30,7 +32,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 - **Hard requirements:** mobile-first, Nepali + English, BS + AD dates, lakh/crore amounts, offline for agents and shops (later phases), **nothing is ever really deleted, every change is recorded**, no public sign-up.
 - **Look:** copy the **layout of the client's AURA designs exactly** (`docs/designs/`). Change only the **colours** (PasalPal tokens), the **font** (Poppins) and the **logo**. The approved result is the [PasalPal screen mockups](https://claude.ai/artifact/Koubg8e8NmMQWxavVC8teR).
 - **3 phases:** (1) office and warehouse core, (2) agents and shops, (3) offline shop counter (POS).
-- **Build order** (client's request, 2026-12-08, developer's OK; confirmed again 2026-12-09): T7 → … → T13 (done) → **T15** → T16 → T17 → T23 (showroom counter, internet only) → T24 (staff "My sales" dashboard) → **T25 (alerts in the bell, added 2026-12-09)** → T14 → T18 → T19 → T20 → T21 → T22.
+- **Build order** (client's request, 2026-12-08, developer's OK; confirmed again 2026-12-09): T7 → … → T13, T15, T16, T17 (done) → **T23** (showroom counter, internet only) → T24 (staff "My sales" dashboard) → **T25 (alerts in the bell, added 2026-12-09)** → T14 → T18 → T19 → T20 → T21 → T22.
 - **Added 2026-12-09 (client wants "a big supermarket" counter):** written into todo.md T17 (any phone camera incl. iPhone, continuous scanning), T23 (expiry on each line, expired refused, change to give back, receipt prints on Sell, all logged) and new T25 (low stock, expiry and daily sales alerts). Client questions 14–15 ask what "the showroom sees the shop's sales" means and about Chrome's kiosk printing.
 
 ## 2. Where things started (and where they stand now)
@@ -55,9 +57,10 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | T12 | `faef268` | Batches (batch number, expiry, warranty, own code), warning days per product, Batches card on the product page, Expiry Alerts page |
 | T13 | `0081847` | Places (Main warehouse), the stock ledger (insert only), Stock page with Stock in / Stock out, "Low stock at" per size, stock on the Products and Categories pages, delete rules for anything with stock |
 | T15 | `cee1944` | Settings → General with the suppliers switch, Suppliers (balance owed, payments), Purchase bills (items, new batches, discount, optional 13% VAT) that post stock, cancel instead of edit, Prem Sir's "Use as my cost" |
+| T17 | `d44e0ca` | Scanning: **Scan** button in the top bar (a sheet over any page) and a `/scan` page for phones; camera (built-in `BarcodeDetector` or the `barcode-detector` package, reader file in `public/zxing/`) and USB scanner; `find_by_code()` (batch → size → maker's barcode → product); scan card with price, batch, expiry, stock by permission and Stock in/out, Print labels, Open product; "Add this barcode to a size" |
 | T16 | `6a9bc2b` | Barcode labels (`/inventory/barcodes`): own Code 128 encoder (SVG), A4 sheets of 65 and 58mm/80mm rolls through the browser's print window, printer switches on Settings → General, codes that can never change or be re-used, "Print labels" links on Stock rows, product batches and purchase bills |
 
-**What T17 and later build on:**
+**What T23 and later build on:**
 
 - **Products (T9):** `products` (code **P0001…**, name, category, optional sub-category and brand, description, `commission_pct` = default agent commission % of MRP, `photo_path`, `photo_credit`, `expiry_warn_days`) and `product_variants` = **sizes** (code **P0001-1…**, `size` text or null for "one size", `unit` such as bottle/carton, `pack_size`, `mrp_paisa`, `price_paisa`, `qty_prices` jsonb, maker's `barcode`, `sort`). **Money is whole paisa** (Rs 150 = 15000).
   - Selling price ≤ MRP; set prices 2–1000 pieces, ≤ MRP × qty; size names unique per product; barcodes unique among live sizes; a dozen is 12.
@@ -84,7 +87,13 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   - **Code:** `src/lib/stock-rules.ts` (sums, `stockState`, `stockValue`, `stockAlertOrder`; tested), `src/lib/validation/stock.ts` (`checkStockMove`, `checkLowStock`; tested), `src/lib/stock.ts` (server: `loadStockSizes`, `loadStockPiles`, `loadMovements`, **`loadStockSummary()`** for the number cards, `canSeeStock()`).
   - **Stock value:** at selling price for staff; **at cost for Prem Sir** (from `loadCosts`); sizes with stock but no price/cost are left out and counted in the card's note.
 
-- **Suppliers and purchases (T15):** see "T15 notes" in section 4.
+- **Suppliers and purchases (T15):** see "T15 notes" in section 4. **The pattern to copy for sales:** `purchase_bills` + `purchase_bill_items` are final (`purchase_is_final()`: only a one-time cancel, even for the owner), `save_purchase_bill(p jsonb)` (security definer, checks permission, writes bill + items + ledger lines in one go), `cancel_purchase_bill(id, reason)` (adds opposite ledger lines, refused with `not_enough` if the stock is gone), code `PB0001…` from a sequence.
+- **Scanning (T17), for the counter to reuse:**
+  - `find_by_code(code, place)` (anyone logged in; never cost; `on_hand` and batch `qty` only with `stock.view`/`stock.move`; `next_expiry` = earliest expiry still on the shelf; deleted → `match: "deleted"`). **It already takes a place:** pass the showroom.
+  - `src/components/scanner/`: `ScanPanel` (lookup screen), `CameraView` inside it (camera loop, same code ignored 1.5 s while in view, beep), `camera-reader.ts` (`getDetector`, `openCamera`, `cameraProblem`, `scanFeedback`). **For the counter, export `CameraView` and a code-box component and give them an `onCode` callback** instead of the lookup card.
+  - `src/lib/scan-rules.ts`: `tidyScan`, `isOurCode`, `acceptScan`, `cardExpiry`.
+  - The scan card's buttons: warehouse → **Stock in / Stock out**; T23 adds **Sell** at selling places.
+  - The Stock page starts its form from `?move=in|out&size=<id>&batch=<id>`.
 - **Codes and labels (T16):**
   - **Our codes:** products `P0001` (a sequence), sizes `P0001-1` (`product_variants.code`), batches `P0001-1-B1` (`product_batches.code`); all unique. Since T16 they **can't be changed and these rows can't be really deleted, even by the owner** (`code_is_final()`; batches were already guarded by `batch_check()`), so a printed code always finds the same item. The **maker's barcode** is `product_variants.barcode` (`^[0-9A-Za-z-]{4,40}$`, unique among live sizes): **T17 must find it too.**
   - **A label carries:** product name, size, selling price (MRP crossed out when higher), the Code 128 barcode with the code under it, and a batch's expiry in BS ("Exp 18 Magh 2086"). A batch's label has the **batch code**; a size with no batches (or stock with no batch) has the **size code**.
@@ -95,7 +104,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 **Tests now:** lint, build, **272 unit tests** pass; e2e: **37 tests** (`scan.spec.ts` run twice, full suite run 2026-12-09: all pass except `barcodes.spec.ts`, which fails only because the live printer switches were changed to 80mm off / 58mm on and it expects the defaults; left as they are). SQL rules: **175 PGlite checks** (110 from T15 + 26 for T16 + 39 for T17) in **`supabase/checks/pglite-run.mjs`** (how to run it is at its top).
 
-**Live data in the database** (made by the developer while trying things; leave alone unless asked): categories **Noodles**, **Harpic**, **bed**, **toilet cleaner**; brand **Noodles**; products **adfg** (P0016, with a batch **LOR1**, **13 ml on hand**: someone logged in as E2E Test Admin put 100 in and took 87 out on 2026-12-09, not this session's tests) and **toilet cleaner** (P0023). By the end of T16, adfg's batch LOR1 had **58 on hand** (the developer's own stock lines). Test rows are named "E2E …" and sit in Deleted items; **test stock lines stay in the ledger for ever** (emptied with "Other · E2E cleanup" lines), which is how a ledger works.
+**Live data in the database** (made by the developer while trying things; leave alone unless asked): categories **Noodles**, **Harpic**, **bed**, **toilet cleaner**; brand **Noodles**; products **adfg** (P0016, with a batch **LOR1**, **13 ml on hand**: someone logged in as E2E Test Admin put 100 in and took 87 out on 2026-12-09, not this session's tests) and **toilet cleaner** (P0023). By the end of T16, adfg's batch LOR1 (code **`P0016-1-B1`**, expires **2026-12-23**) had **58 on hand** (the developer's own stock lines). **Printer switches were changed on the live database** (not by a session): **A4 on, 58mm on, 80mm off**. `barcodes.spec.ts` expects 80mm on and fails until it is switched back; leave it unless the developer says. Test rows are named "E2E …" and sit in Deleted items; **test stock lines stay in the ledger for ever** (emptied with "Other · E2E cleanup" lines), which is how a ledger works.
 
 **Vercel:** https://showroomsystem.vercel.app/ works (checked 2026-12-08). Still open: which Vercel account is the final home, and whether **pasalpal.com** is bought (T22).
 
@@ -140,7 +149,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `docs/designs/` | The client's AURA images, the logo sheet, `REVIEW.md` |
 | `docs/client-answers-*.md`, `docs/client-questions-2026-12-08.md` | Client answers; 15 open questions with "if unsure" defaults (14–15 added 2026-12-09) |
 
-**Database** (`supabase/migrations/`, all 13 pushed):
+**Database** (`supabase/migrations/`, all 15 pushed):
 
 | File | What |
 |---|---|
@@ -229,7 +238,8 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   1. **Client's wider ask** (relayed by the developer): a "big supermarket" counter. Mapped onto tasks: written into todo.md T17, T23 (scan again and again, expiry on lines, expired refused, change to give back, receipt prints on Sell, **Sell** not stock out at selling places, a selling switch per place with a manual "Sold" stock out, **VAT: prices include VAT; Super Admin's company switch, then each place's own switch**) and a new **T25** (alerts in the bell). Client questions 14–15 added.
   2. **Developer's answers** (todo.md T17): Scan button in the top bar + `/scan` page; anyone logged in scans, stock only with stock permission, cost never; price on the card = what the customer pays; warehouse card shows Stock in/out, selling places will show Sell (T23); `barcode-detector` package approved; the rest "whatever is better" (best guesses in todo.md).
   3. Tests first (`scan-rules.test.ts`), then SQL with 39 PGlite checks, pushed after the dry run and the developer's OK, then the app. Text in English and Nepali (`scan` section, `nav.scan`, `shell.scan`).
-  4. **Proof:** `scan.spec.ts` passed twice; laptop and phone screenshots; a throwaway Playwright run with Chromium's fake camera (`--use-file-for-fake-video-capture`, a `.y4m` made from a Code 128 picture of `P0016-1-B1` with `rsvg-convert` + `ffmpeg`) read the label by itself through the package reader. **Not yet tried on a real phone or USB scanner.**
+  4. **Developer clicked through: "Looks good"** → committed `d44e0ca`, docs `555331f`, pushed at the developer's request; `acd6c78` "docs: T17 pushed" is local.
+  5. **Proof:** `scan.spec.ts` passed twice; laptop and phone screenshots; a throwaway Playwright run with Chromium's fake camera (`--use-file-for-fake-video-capture`, a `.y4m` made from a Code 128 picture of `P0016-1-B1` with `rsvg-convert` + `ffmpeg`) read the label by itself through the package reader. **Not yet tried on a real phone or USB scanner.**
 
 - **T16 notes (2026-12-09):**
   1. **Developer's answers** (also in todo.md T16): label = name, size, selling price (MRP crossed out if higher), barcode + code, batch expiry in BS; batch labels use the batch code, sizes with no batches the size code; A4 = **65 a sheet** (5 × 13, 38.1 × 21.2 mm); rolls = **one label a row, as tall as its content**; pick items and type a count each, **starting at what is on hand** (1 if none; at most 1,000 labels a print).
@@ -317,40 +327,71 @@ These are also the **rules** for new work.
 | **T16: `@page { size: 80mm auto }`** | Not valid CSS; the whole rule would be dropped. **Rule:** a roll printout sets only `@page { margin: 0 }` and keeps the printer's own paper. |
 | **T16: Playwright couldn't see the print view by role** | `#label-print` is `display: none` on screen, so it isn't in the accessibility tree. **Rule:** check print-only DOM with CSS locators (`locator("svg")`), and use `page.pdf()` for the real printout. |
 | **T16: PDF text looks letter-spaced in `pdftoppm` images** | Poppler's rendering of Chrome's embedded Poppins, not the page. The browser screenshot is normal. |
+| **T17: e2e test size insert failed** ("product_variants_check") | A size with a selling price must have an MRP (price ≤ MRP). **Rule:** test rows with `price_paisa` also set `mrp_paisa`, and throw the insert's error so it's visible. |
+| **T17: lint "Avoid calling setState() directly within an effect"** | React 19's hooks lint. **Rule:** read browser state (localStorage, `document.visibilityState`) with `useSyncExternalStore`; set state only in event handlers, async callbacks or effect cleanups. |
+| **T17: `barcodes.spec.ts` failed in the full run** | Not the code: the live printer switches had been changed to 80mm off. **Rule:** when a spec fails on a "missing option", check `company_settings` first; don't flip the developer's settings without asking. |
+| **T17: how to test the camera without a phone** | Chromium's fake camera: draw the label with `code128Bars()` as SVG → `rsvg-convert` to PNG → `ffmpeg -loop 1 -i label.png -t 4 -r 15 -pix_fmt yuv420p label.y4m`, then a throwaway spec with `launchOptions.args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--use-file-for-fake-video-capture=<file>"]` and `permissions: ["camera"]`. Desktop Chromium has no built-in reader, so this tests the package path. |
+| **T17: `node` can import `src/lib/*.ts` directly** | Node 26 strips types; it warns about module type but works. Handy for one-off scripts (`node script.mts`). |
 | Unknown addresses return 200, not 404 | The catch-all page decides while streaming. Harmless behind a login. |
 
 ## 6. Next step
 
 Do these in order.
 
-1. **T17 click-through, then commit.** The developer clicks through (laptop: top bar **Scan**; phone: green Scan button in the header → `/scan`) and tries real devices. **Checklist for the developer:**
-   - **Android phone (Chrome), on the Vercel address (https):** open `/scan`, press **Use camera**, allow the camera, hold a printed batch label in the box: the card should appear with a beep within about a second. Hold it still: it must not read again. Move to another label: it reads that one. Try a maker's barcode (Harpic, noodles). Turn the screen off and on: the camera comes back.
-   - **iPhone (Safari):** the same. iPhones have no built-in reader, so this uses the package; the first read may take 1–2 seconds while it loads.
-   - **USB scanner on the laptop:** press **Scan** in the top bar and scan a label without clicking anything: the card appears. Scan a few in a row.
-   - **Refused camera:** block the camera in the browser and press Use camera: a red message says how to allow it.
-   - **Unknown maker's barcode:** as Super Admin, scan one: "Add this barcode to a size" → pick the size → the next scan opens it.
-   - **Done:** the developer said "Looks good" → committed `d44e0ca` + docs `555331f`, pushed. Vercel builds from GitHub `main`, so the checklist can be run on the Vercel address once that build is live.
-   Earlier notes on T17, for reference: read the 2026-12-09 additions in todo.md T17 and T23 first: the scanner must also work on an iPhone and keep scanning item after item for the counter. todo.md T17: **scanning a printed label opens the product and shows its expiry**; **tested on a cheap Android phone and with a USB scanner**. Spec: batch "own barcode, so scanning shows the expiry" (section 5, Q15); counter "phone-camera barcode scanning plus a pick list" (Q49); client question 10's default: **the maker's barcode works too**. plan.md's risk table: "use the browser's barcode reader where it exists, with a JavaScript fallback; test on a cheap Android early".
-   - **What a scan must find, in this order:** a batch code (`product_batches.code`, e.g. `P0001-1-B1`) → that batch, its size and product, expiry; a size code (`product_variants.code`) → that size; the maker's barcode (`product_variants.barcode`) → that size; a product code (`P0001`) → the product. Trim, upper-case our codes. Live rows only; a deleted one could say "This item was deleted" (best guess).
-   - **Lookup in the database:** a security-definer function, e.g. `find_by_code(p_code text)`, returning product, size, batch, expiry, warn days, prices (never cost), on hand. **Who may call it** is a question below. Add its PGlite checks to `supabase/checks/pglite-run.mjs`; push only after the dry run and the developer's OK.
-   - **Ask the developer first, one question at a time, best guess first.** Suggested questions:
-     1. Where does scanning live? Best guess: a **Scan button in the top bar** (next to the search) on every page, opening a scanner sheet; a scan shows a **result card** (photo, name, size, price, batch, expiry badge with BS date, on hand) with buttons **Open product**, **Print labels**, **Stock in/out**; plus a `/scan` page for a phone.
-     2. Who can scan? Best guess: anyone logged in sees name, size and price; stock and expiry only with their permissions (`stock.view`/`stock.move`, `expiry.view`), as on other pages.
-     3. Camera reader: best guess **the browser's `BarcodeDetector` where it exists (Chrome on Android), else a JavaScript fallback**. Desktop Chrome on Linux/Windows and iPhone Safari have no `BarcodeDetector`, so laptops and iPhones need the fallback: e.g. `@zxing/browser` (or `zxing-wasm`). **Ask before adding a package.**
-     4. A maker's barcode that matches nothing: best guess, for people with "Add and edit products", offer **"Add this barcode to a size"** (pick product and size, saves `product_variants.barcode`); others see "Not found".
-     5. USB scanner: best guess it works wherever a scan box has focus (scanners type the code and press Enter), plus a page-wide listener while the scanner sheet is open. No setup needed.
-   - **Build for reuse:** one scanner component (camera + typed/USB input) that T18 (scan-to-count) and T23 (counter) will use. The camera needs HTTPS (Vercel and `localhost` are fine) and the person's permission: say clearly when it's refused. Stop the camera when the sheet closes.
-   - **Tests:** lookup rules first (Vitest: tidying the code, which match wins), PGlite checks for the function (who sees what, deleted rows, maker's barcode), an e2e spec (run twice) that types a code + Enter like a USB scanner and checks the result card and expiry. Camera: Chromium can use a fake camera (`--use-fake-device-for-media-stream --use-file-for-fake-video-capture=<file.y4m>`, made from a printed label image) if the developer wants it automated. **The developer must try a real Android phone and a USB scanner** (todo.md asks for it): give them a short checklist.
-   - **Later ways in:** the Stock form ("scan to pick the size") and the purchase bill's item rows.
-2. **Then:** T23 (showroom counter: uses `bestPrice`, the scanner component, and the printer switches + print pattern for receipts; posts `sale` lines to the ledger), T24 ("My sales"), **T14**, then T18–T22.
-3. **T14 (adjustments and write-offs), when its turn comes or if the developer moves it up.** todo.md T14: a write-off needs **a reason and a photo**, **waits for Super Admin approval**, and only then moves stock; write-offs show in a **loss list in Rs at cost, Super Admin only**.
+1. **The developer tries T17 on real devices** (on the Vercel address, https, after Vercel has built `main`). Not blocking T23, but report problems before the counter relies on the scanner:
+   - **Android (Chrome):** `/scan` → **Use camera** → allow → hold a printed batch label in the box: card + beep within about a second. Holding still must not read again; another label reads at once. Try a maker's barcode (Harpic, noodles). Screen off and on: the camera comes back.
+   - **iPhone (Safari):** the same; the first read may take 1–2 s while the reader loads.
+   - **USB scanner on the laptop:** top bar **Scan**, scan labels without clicking: a card each time.
+   - **Camera blocked:** a red message says how to allow it.
+   - **Unknown maker's barcode** (as Super Admin): "Add this barcode to a size" → pick the size → the next scan opens it.
+   - Then tick T17's last box in todo.md.
+
+2. **Start T23: the showroom counter (POS), internet needed.** Read todo.md T23 first: the 2026-12-09 additions there are the client's "big supermarket" wishes and the developer's answers (Sell, VAT, selling switch). **Ask the developer one question at a time, best guess first, before building.** Record each answer in todo.md T23.
+
+   **Already decided (don't ask again):**
+   - Scan again and again (camera or USB) or pick from a list; each scan adds the item or adds 1 to its line; price filled in; the total updates at once.
+   - Quantity prices: **`bestPrice(qty, unitPrice, sets, mrp)`** in `src/lib/product-rules.ts` (5 Harpic with 1/2/3 = 150/280/400 → Rs 680).
+   - Expiry on each line (BS); "Expiring soon" badge; **expired stock refused** unless someone with the permission allows it (which permission: a question).
+   - **Cash: type the cash received → change to give back** (and how much is short); saved and printed.
+   - **The receipt prints straight after Sell** (the print window; kiosk printing in the setup guide, client question 15).
+   - **Sell, not stock out:** a sale is one `sale` ledger line per item (negative qty), tied to the sale, so stock drops at once.
+   - **VAT:** prices already include VAT; VAT never changes what the customer pays; the receipt shows the VAT inside (Rs 150 → Rs 17.26 = 150 × 13/113). **Two switches:** Super Admin's company switch on Settings → General (`company_settings.sales_vat_on`, default off), and only while it's on, each place's own switch (`locations.vat_on`, default on). VAT only where both are on.
+   - **Selling switch per place** (`locations.selling_on`): off → the scan card shows Stock out, and stock out gets a new reason **"Sold"** (`stock_movements.reason` check and `src/lib/validation/stock.ts`).
+   - Sales can't be edited; a cancel needs a reason and permission and puts the stock back. Everything is logged with who did it.
+
+   **Questions to ask (one at a time, best guess first):**
+   1. **Showroom stock** (client question 3): best guess a **separate place "Showroom"** (`locations` row, kind `showroom`) filled by a **warehouse → showroom transfer**. The menu already has **Stock Transfer** (`/inventory/transfers`, phase 2 in `nav.ts`): build it now. A transfer = two `transfer` lines (− at the warehouse, + at the showroom, same batch) through a security-definer `transfer_stock(p jsonb)`, refused with `not_enough`. Also: a place picker on the Stock page once there are two places (the Stock page and `stock_sizes()`/`stock_piles()` already take a place).
+   2. **Who sells and what they need:** best guess **"Make sales" (`sales.create`)**, already given to Manager and Salesman; **cancel needs `sales.cancel`** (Manager); **price change or discount needs `discounts.give`** (no role by default, client question 13). These keys exist but are **phase 2** in `permissions` (SQL) and `src/lib/permission-rules.ts`: move them to phase 1.
+   3. **Payment:** best guess cash, eSewa, Khalti, bank (QR/transfer), and **mixed** (split across methods); only recorded, no online payment link (that's "Later" in the spec). Change due only for cash.
+   4. **Bill number and receipt content:** best guess numbers `S0001…` that never reset (like `PB0001`), and the receipt shows company name, address, phone, PAN/VAT number, bill number, BS date and time, seller's name, lines (name, size, qty, price, line total, set price used), total, VAT inside (only when charged), paid by method, cash received, change, "Thank you". **Company details don't exist yet** (the side menu's phone is hard-coded in `side-menu.tsx`): add name/address/phone/PAN to `company_settings` on Settings → General (Super Admin). Does he want the bill number to restart each fiscal year (Nepal bills often do)? Ask.
+   5. **Which batch is sold:** best guess **the batch scanned** when a batch label is scanned; otherwise **first-expiring first** (FEFO) automatically, splitting across batches when one runs out; expired batches skipped.
+   6. **Expired item scanned:** best guess refused with a red message; someone with `discounts.give` (or a new `sales.expired` permission?) can allow it with a reason. Ask which.
+   7. **Counter layout:** there is **no POS mockup** among the approved mockups (check the [mockups canvas](https://claude.ai/artifact/Koubg8e8NmMQWxavVC8teR) with the artifact tools `list_files`/`read_file` first, and `docs/designs/`). Best guess: laptop = left: scanner + code box + item grid/list with search and category chips (pick list); right: the bill (lines with − qty +, expiry badge, line total), totals, payment, cash received → change, big **Sell** button. Phone = the bill as a bottom sheet with the total always visible. Copy the look of the Products page (photo grid) and the purchase bill form (item rows, live totals).
+   8. **Cancel:** best guess `sales.cancel` + reason, only the whole sale, adds opposite `sale` lines (+qty) like `cancel_purchase_bill()`. Returns of single items are Phase 2 ("Exceptions: returns with approval").
+
+   **Build sketch (adjust to the answers):**
+   - **Tables** (T9/T15 pattern; final like bills): `sales` (code `S0001`, `location_id`, `sold_by` = `audit_actor()`, `created_at`, subtotal/discount/VAT/total paisa, `vat_charged`, cash received, change, `cancelled_at/by/reason`), `sale_items` (variant, batch, qty, unit price, set prices used, line total, sort), `sale_payments` (method, amount) for mixed. `company_settings.sales_vat_on`, company details; `locations.vat_on`, `locations.selling_on`.
+   - **`save_sale(p jsonb)`** (security definer): checks `sales.create`, the place's selling switch; **works the prices out itself** (a SQL `best_price()` that gives the same answers as `bestPrice()`; test both on the same cases, Harpic first); picks batches (FEFO), refuses expired and `not_enough`; writes sale, items, payments and the `sale` ledger lines in one go; returns the code. Never trust totals from the browser. `cancel_sale(id, reason)`.
+   - **RLS:** a seller reads their own sales (T24 builds on it); `sales.cancel` and Super Admin read all. Cost never on a sale screen (profit is Prem Sir's, from `product_costs`, later).
+   - **Speed ("a scan adds the item in under a second"):** load the showroom's sellable items once when the counter opens (a security-definer `counter_items(place)`: sizes, batches, prices, set prices, on hand, codes and makers' barcodes) and match scans **in the browser**; fall back to `find_by_code()` for an unknown code. Refresh after each sale.
+   - **Receipt:** reuse T16's print pattern (`beforeprint` → portal into `<body>`, `@page`, `globals.css` hides the rest; see `label-workspace.tsx`), probably generalised to one `#print-root`; printers from `loadPrinterSwitches()` / `printersOn()` (80mm first; **the live database has 80mm off right now**). Open the print window straight after Sell.
+   - **Menu:** "POS & Billing" (`/pos`, phase 3 in `nav.ts`) becomes phase 1 with `permissions: ["sales.create"]`; the scan card gets **Sell** at selling places (adds to the counter's bill).
+   - **Split if it grows** (todo.md says L): **T23a** showroom place + transfers + switches + "Sold" reason; **T23b** counter + `save_sale`; **T23c** receipt + cancel. Click-through and commit after each.
+   - **Tests:** Vitest for price/VAT/change maths (`vatInside(15000) = 1726`, change and "short"); PGlite checks (prices worked out in SQL, FEFO split, `not_enough`, expired refused, switches, VAT inside only when both switches are on, cancel puts stock back and is final, who reads which sales, ledger lines and log name the seller); e2e run twice (USB-style code + Enter adds lines, 5 Harpic = Rs 680, cash Rs 1,000 → change Rs 320 on screen and in the print view, cancel, phone layout with no sideways scroll); laptop and phone screenshots.
+
+3. **Then:** T24 ("My sales"), **T25** (alerts in the bell), **T14** (write-offs), then T18–T22.
+
+4. **T14 (adjustments and write-offs), when its turn comes or if the developer moves it up.** todo.md T14: a write-off needs **a reason and a photo**, **waits for Super Admin approval**, and only then moves stock; write-offs show in a **loss list in Rs at cost, Super Admin only**.
    - Permission `stock.adjust` exists (Manager and Storekeeper by default). The ledger already allows kinds `adjust` and `write_off`, but people can insert only `in`/`out`: post them **through a security-definer function** (as T15 did with `purchase`), not a wider insert policy.
    - Likely tables: a `stock_adjustments` request (place, size, batch, qty, reason, note, photo in a private bucket, status pending/approved/refused, who asked, who decided, when). Approval adds the ledger line and is refused if the stock is gone (`not_enough`). Requests are final like bills: no edits; refused or withdrawn with a reason.
    - Loss at cost uses `product_costs` (Prem Sir-only, T11), so the loss list is Super Admin only, in RLS too.
-   - Questions to ask then: which reasons ("Damaged", "Expired", "Lost", "Other" + note?); is the photo required for every reason; can Prem Sir's own write-offs skip approval (best guess: yes, approved when he makes them); does "adjust" (a count correction) need approval too, or is that T18 scan-to-count.
-4. **Waiting on the developer:** Prem Sir's real login (`pnpm admin:create --email <his email> --name "Prem Sir"`); send Prem Sir [client-questions-2026-12-08.md](client-questions-2026-12-08.md) if not sent yet.
-5. **Possible later asks:** supplier statements (print), linking a payment to a bill, a supplier filter on the Purchase list, VAT reports; the mockup's "All Categories" dropdown instead of the brand one, a place picker once there are more warehouses, a Settings page for places, a searchable size picker on the Stock form, expiry and low-stock warnings in the bell.
-6. **Next.js 16.5.1 is out.** Upgrade only if the developer asks.
+   - Questions to ask then: which reasons ("Damaged", "Expired", "Lost", "Other" + note?); is the photo required for every reason; can Prem Sir's own write-offs skip approval (best guess: yes); does "adjust" (a count correction) need approval too, or is that T18 scan-to-count.
+
+5. **Waiting on the developer / client:** Prem Sir's real login (`pnpm admin:create --email <his email> --name "Prem Sir"`); send Prem Sir [client-questions-2026-12-08.md](client-questions-2026-12-08.md) (now 15 questions; **14–15 added 2026-12-09**). The developer will show Prem Sir the work so far and bring back changes.
+
+6. **Possible later asks:** supplier statements (print), linking a payment to a bill, a supplier filter on the Purchase list, VAT reports; the mockup's "All Categories" dropdown instead of the brand one, a Settings page for places, a searchable size picker on the Stock form; "scan to pick the size" on the Stock form and purchase bill rows.
+
+7. **Next.js 16.5.1 is out.** Upgrade only if the developer asks.
 
 **Every new table follows the T9 pattern** (see `20261208063746_products.sql` and `20261209052242_batches.sql`): `deleted_at`/`deleted_by` + `stamp_deleted()`, `touch_updated_at()`, `audit_row('all', 'id')` (`'super_admin'` for Prem Sir-only tables), RLS with `has_permission('…')` (`is_super_admin()` for Prem Sir-only tables), column grants, a line in the `deleted_items` view (copy the latest one from `…_batches.sql`), the table in `RESTORABLE` (`records/actions.ts`), its name in `records.tables` and its columns in `records.fields` in both message files, `deleted_at is null` everywhere live rows are listed, `can('…')` in pages, hidden menu items, and secret-key writes through `createAdminClient(me.id)` so the log names the person. **Exception:** a ledger such as `stock_movements` is insert-only and never soft-deleted (see `…_stock.sql`).
 
