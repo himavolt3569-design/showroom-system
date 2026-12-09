@@ -1,4 +1,4 @@
-// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17 adds its own). Docker is not
+// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a and T23b add their own). Docker is not
 // running here, so migrations are tested on PGlite instead of `supabase start`.
 //   cd <scratch folder> && npm i @electric-sql/pglite@0.3
 //   cp <repo>/supabase/checks/pglite-run.mjs . && node pglite-run.mjs <repo>/supabase/migrations
@@ -707,6 +707,180 @@ await check("stock out: \"Sold\" only where the counter isn't used; \"Sent to sh
   const e2 = await out(wh.id, "showroom");
   ok("Sent to showroom refused: use a transfer", /use_transfer/.test(e2 ?? ""), e2);
   ok("Given out still works", (await out(wh.id, "given")) === null);
+});
+
+
+// ---------------------------------------------------------------- T23b the counter: best_price(), save_sale(), counter_items()
+
+const bp = async (q, qty, unit, sets, mrp = null) =>
+  (await q(null, `select public.best_price($1, $2, $3::jsonb, $4) as r`, [qty, unit, JSON.stringify(sets), mrp]))[0].r;
+const HARPIC_SETS = [{ qty: 2, price: 28000 }, { qty: 3, price: 40000 }];
+
+await check("best_price() gives bestPrice()'s answers", async ({ q }) => {
+  const totals = [];
+  for (const n of [0, 1, 2, 3, 4, 5, 7]) totals.push((await bp(q, n, 15000, HARPIC_SETS)).total);
+  ok("Harpic 0–5, 7", totals.join() === "0,15000,28000,40000,55000,68000,95000", totals.join());
+  const five = await bp(q, 5, 15000, HARPIC_SETS);
+  ok("5 = 3 + 2, biggest set first", JSON.stringify(five.parts) === JSON.stringify([{ qty: 3, count: 1, price: 40000 }, { qty: 2, count: 1, price: 28000 }]), JSON.stringify(five));
+  ok("never worse than greedy: 6 = 3 + 3", (await bp(q, 6, 15000, [{ qty: 4, price: 50000 }, { qty: 3, price: 33000 }])).total === 66000);
+  ok("a dearer set is ignored", (await bp(q, 2, 15000, [{ qty: 2, price: 35000 }])).total === 30000);
+  const capped = await bp(q, 2, 20000, [], 15000);
+  ok("never above MRP × qty", capped.total === 30000 && capped.parts[0].price === 15000 && capped.parts[0].count === 2, JSON.stringify(capped));
+  const tie = await bp(q, 2, 15000, [{ qty: 2, price: 30000 }]);
+  ok("on a tie, the bigger set", tie.parts.length === 1 && tie.parts[0].qty === 2, JSON.stringify(tie));
+  ok("single pieces", JSON.stringify((await bp(q, 7, 15000, [])).parts) === JSON.stringify([{ qty: 1, count: 7, price: 15000 }]));
+});
+
+/** Prices on S1 (Rs 50, MRP 60) and S2 (Rs 150, MRP 160, Harpic sets); batches on S2 at the showroom. */
+const counterSetup = async (q) => {
+  const { wh, sr } = await places(q);
+  await q("admin", `update public.product_variants set price_paisa = 5000, mrp_paisa = 6000 where id = $1`, [S1]);
+  await q("admin", `update public.product_variants set price_paisa = 15000, mrp_paisa = 16000, qty_prices = $2::jsonb where id = $1`, [S2, JSON.stringify(HARPIC_SETS)]);
+  const early = (await one(`insert into public.product_batches (variant_id, batch_no, expires_on) values ($1, 'E1', '2027-01-15') returning id, code`, [S2]));
+  const old = (await one(`insert into public.product_batches (variant_id, batch_no, expires_on) values ($1, 'X1', '2026-01-01') returning id, code`, [S2]));
+  await moveIn(q, "store", { location_id: sr.id, variant_id: S2, batch_id: B2, qty: 10 });
+  await moveIn(q, "store", { location_id: sr.id, variant_id: S2, batch_id: early.id, qty: 3 });
+  await moveIn(q, "store", { location_id: sr.id, variant_id: S2, batch_id: old.id, qty: 4 });
+  await moveIn(q, "store", { location_id: sr.id, variant_id: S1, qty: 20 });
+  return { wh, sr, early: early.id, old: old.id };
+};
+const sale = (sr, over = {}) => ({
+  location_id: sr.id, expected_total_paisa: 68000,
+  lines: [{ variant_id: S2, qty: 5 }], payments: [{ method: "cash", amount_paisa: 68000 }], ...over,
+});
+const sell = async (q, who, json) => (await q(who, `select public.save_sale($1::jsonb) as r`, [JSON.stringify(json)]))[0].r;
+const trySell = (err, who, json) => err(who, `select public.save_sale($1::jsonb)`, [JSON.stringify(json)]);
+
+await check("a sale: 5 Harpic = Rs 680, cash Rs 1,000 → change Rs 320, first-expiring first", async ({ q }) => {
+  const { sr, early } = await counterSetup(q);
+  const r = await sell(q, "manager", sale(sr, { cash_received_paisa: 100000, customer_name: "  Ram   Bahadur ", customer_phone: "9841000000" }));
+  ok("returns S0001, total and change", r.code === "S0001" && Number(r.total_paisa) === 68000 && Number(r.change_paisa) === 32000, JSON.stringify(r));
+  const s = (await q(null, `select * from public.sales where id = $1`, [r.id]))[0];
+  ok("sale row", Number(s.subtotal_paisa) === 68000 && Number(s.discount_paisa) === 0 && Number(s.total_paisa) === 68000
+    && Number(s.cash_received_paisa) === 100000 && Number(s.change_paisa) === 32000 && s.sold_by === U.manager
+    && s.vat_charged === false && Number(s.vat_paisa) === 0 && s.customer_name === "Ram Bahadur" && s.customer_phone === "9841000000", JSON.stringify(s));
+  const item = (await q(null, `select * from public.sale_items where sale_id = $1`, [r.id]))[0];
+  ok("item: qty, price, sets used, line", item.qty === 5 && Number(item.price_paisa) === 15000 && item.typed_price_paisa === null
+    && Number(item.line_paisa) === 68000 && item.sets_used.length === 2, JSON.stringify(item));
+  const lines = await q(null, `select batch_id, qty, kind, reason, location_id, created_by from public.stock_movements where sale_item_id = $1 order by qty`, [item.id]);
+  ok("ledger: E1 (3) then L1 (2), expired X1 skipped", lines.length === 2 && lines.some((l) => l.batch_id === early && l.qty === -3)
+    && lines.some((l) => l.batch_id === B2 && l.qty === -2) && lines.every((l) => l.kind === "sale" && l.reason === null && l.location_id === sr.id && l.created_by === U.manager), JSON.stringify(lines));
+  ok("showroom stock dropped by 5", (await pile(q, sr.id, S2, early)) === 0 && (await pile(q, sr.id, S2, B2)) === 8);
+  const pay = await q(null, `select method, amount_paisa from public.sale_payments where sale_id = $1`, [r.id]);
+  ok("payment", pay.length === 1 && pay[0].method === "cash" && Number(pay[0].amount_paisa) === 68000);
+  const list = await q("store", `select kind, sale_code from public.stock_movement_list(10, $1) where kind = 'sale'`, [sr.id]);
+  ok("movement list names the sale", list.length === 2 && list.every((l) => l.sale_code === "S0001"), JSON.stringify(list));
+  const log = await q(null, `select table_name, actor_id from public.audit_log where table_name in ('sales', 'sale_items', 'sale_payments') and action = 'insert'`);
+  ok("sale, item and payment logged with the seller", log.length === 3 && log.every((l) => l.actor_id === U.manager), JSON.stringify(log));
+  const r2 = await sell(q, "manager", sale(sr, { lines: [{ variant_id: S1, qty: 1 }], expected_total_paisa: 5000, payments: [{ method: "esewa", amount_paisa: 5000 }] }));
+  ok("next bill S0002, no cash: no change", r2.code === "S0002" && Number(r2.change_paisa) === 0);
+});
+
+await check("a scanned batch label sells that batch first; mixed payment", async ({ q }) => {
+  const { sr, early } = await counterSetup(q);
+  const r = await sell(q, "manager", sale(sr, {
+    lines: [{ variant_id: S2, qty: 4, batches: [{ batch_id: B2, qty: 2 }] }], expected_total_paisa: 55000,
+    payments: [{ method: "cash", amount_paisa: 20000 }, { method: "khalti", amount_paisa: 35000 }], cash_received_paisa: 50000,
+  }));
+  ok("change only on the cash part", Number(r.change_paisa) === 30000, JSON.stringify(r));
+  ok("L1 −2 (scanned), then E1 −2", (await pile(q, sr.id, S2, B2)) === 8 && (await pile(q, sr.id, S2, early)) === 1);
+  ok("two payments", (await q(null, `select count(*)::int as n from public.sale_payments where sale_id = $1`, [r.id]))[0].n === 2);
+});
+
+await check("save_sale() refuses what doesn't add up", async ({ q, err }) => {
+  const { wh, sr } = await counterSetup(q);
+  const e = async (over, who = "manager") => (await trySell(err, who, sale(sr, over))) ?? "";
+  ok("prices changed", /price_changed/.test(await e({ expected_total_paisa: 70000 })));
+  ok("payments not the total", /not_paid/.test(await e({ payments: [{ method: "cash", amount_paisa: 60000 }] })));
+  ok("a method twice", /bad_payments/.test(await e({ payments: [{ method: "cash", amount_paisa: 30000 }, { method: "cash", amount_paisa: 38000 }] })));
+  ok("cash short", /cash_short/.test(await e({ cash_received_paisa: 50000 })));
+  ok("cash received with no cash part", /bad_payments/.test(await e({ payments: [{ method: "bank", amount_paisa: 68000 }], cash_received_paisa: 70000 })));
+  ok("more than the good stock (13 good, 4 expired)", /not_enough/.test(await e({ lines: [{ variant_id: S2, qty: 14 }], expected_total_paisa: 14 * 16000 })));
+  ok("same size twice", /same_size_twice/.test(await e({ lines: [{ variant_id: S2, qty: 1 }, { variant_id: S2, qty: 1 }] })));
+  ok("no lines", /no_items/.test(await e({ lines: [] })));
+  ok("bad qty", /bad_qty/.test(await e({ lines: [{ variant_id: S2, qty: 1.5 }] })));
+  ok("bad phone", /bad_customer/.test(await e({ customer_phone: "abc" })));
+  ok("warehouse doesn't sell", /selling_off/.test(await e({ location_id: wh.id })));
+  ok("store can't sell", /not_allowed/.test(await e({}, "store")));
+  ok("accountant can't sell", /not_allowed/.test(await e({}, "accountant")));
+  ok("nothing written", (await q(null, `select count(*)::int as n from public.sales`))[0].n === 0 && (await q(null, `select count(*)::int as n from public.stock_movements where kind = 'sale'`))[0].n === 0);
+  ok("anon can't call it", (await q(null, `select has_function_privilege('anon', 'public.save_sale(jsonb)', 'execute') as x`))[0].x === false);
+});
+
+await check("expired stock: refused; allowed with Sell expired stock and a reason", async ({ q, err }) => {
+  const { sr, old } = await counterSetup(q);
+  const scanned = { lines: [{ variant_id: S2, qty: 1, batches: [{ batch_id: old, qty: 1 }] }], expected_total_paisa: 15000, payments: [{ method: "cash", amount_paisa: 15000 }] };
+  ok("a scanned expired batch is refused", /expired/.test((await trySell(err, "manager", sale(sr, scanned))) ?? ""));
+  ok("a reason without the permission", /no_expired/.test((await trySell(err, "manager", sale(sr, { ...scanned, lines: [{ ...scanned.lines[0], expired_reason: "Customer asked" }] }))) ?? ""));
+  const r = await sell(q, "admin", sale(sr, { ...scanned, lines: [{ ...scanned.lines[0], expired_reason: "  Customer   asked " }] }));
+  ok("Super Admin sells it with a reason", /^S\d{4}$/.test(r.code) && (await pile(q, sr.id, S2, old)) === 3, JSON.stringify(r));
+  ok("the reason is kept", (await q(null, `select expired_reason from public.sale_items where sale_id = $1`, [r.id]))[0].expired_reason === "Customer asked");
+  // Only expired stock left: "expired", not "not_enough".
+  await q(null, `insert into public.stock_movements (location_id, variant_id, batch_id, qty, kind, reason) values ($1, $2, $3, -10, 'out', 'given'), ($1, $2, $4, -3, 'out', 'given')`,
+    [sr.id, S2, B2, (await one(`select id from public.product_batches where batch_no = 'E1'`)).id]);
+  ok("only expired left", /expired/.test((await trySell(err, "manager", sale(sr, { lines: [{ variant_id: S2, qty: 1 }], expected_total_paisa: 15000, payments: [{ method: "cash", amount_paisa: 15000 }] }))) ?? ""));
+});
+
+await check("discount and typed price need Give discounts; VAT only when both switches are on", async ({ q, err }) => {
+  const { sr } = await counterSetup(q);
+  ok("manager: no discount", /no_discount/.test((await trySell(err, "manager", sale(sr, { discount_paisa: 3000, expected_total_paisa: 65000, payments: [{ method: "cash", amount_paisa: 65000 }] }))) ?? ""));
+  ok("manager: no typed price", /no_price_change/.test((await trySell(err, "manager", sale(sr, { lines: [{ variant_id: S2, qty: 5, typed_price_paisa: 12000 }], expected_total_paisa: 60000, payments: [{ method: "cash", amount_paisa: 60000 }] }))) ?? ""));
+  ok("typed above MRP", /over_mrp/.test((await trySell(err, "admin", sale(sr, { lines: [{ variant_id: S2, qty: 1, typed_price_paisa: 17000 }], expected_total_paisa: 17000, payments: [{ method: "cash", amount_paisa: 17000 }] }))) ?? ""));
+  ok("discount above subtotal", /bad_discount/.test((await trySell(err, "admin", sale(sr, { discount_paisa: 70000, expected_total_paisa: 0, payments: [] }))) ?? ""));
+  const a = await sell(q, "admin", sale(sr, { discount_paisa: 3000, expected_total_paisa: 65000, payments: [{ method: "cash", amount_paisa: 65000 }] }));
+  const sa = (await q(null, `select subtotal_paisa, discount_paisa, total_paisa, vat_charged, vat_paisa from public.sales where id = $1`, [a.id]))[0];
+  ok("Super Admin's discount; company VAT off → none", Number(sa.discount_paisa) === 3000 && Number(sa.total_paisa) === 65000 && sa.vat_charged === false && Number(sa.vat_paisa) === 0, JSON.stringify(sa));
+  const t = await sell(q, "admin", sale(sr, { lines: [{ variant_id: S2, qty: 2, typed_price_paisa: 12000 }], expected_total_paisa: 24000, payments: [{ method: "bank", amount_paisa: 24000 }] }));
+  const ti = (await q(null, `select typed_price_paisa, line_paisa from public.sale_items where sale_id = $1`, [t.id]))[0];
+  ok("typed price × qty", Number(ti.typed_price_paisa) === 12000 && Number(ti.line_paisa) === 24000, JSON.stringify(ti));
+  await q("admin", `update public.company_settings set sales_vat_on = true where id`);
+  const v = await sell(q, "manager", sale(sr, { lines: [{ variant_id: S2, qty: 1 }], expected_total_paisa: 15000, payments: [{ method: "cash", amount_paisa: 15000 }] }));
+  const sv = (await q(null, `select vat_charged, vat_paisa from public.sales where id = $1`, [v.id]))[0];
+  ok("both on: VAT inside Rs 150 = Rs 17.26", sv.vat_charged === true && Number(sv.vat_paisa) === 1726, JSON.stringify(sv));
+  await q("admin", `update public.locations set vat_on = false where id = $1`, [sr.id]);
+  const n = await sell(q, "manager", sale(sr, { lines: [{ variant_id: S2, qty: 1 }], expected_total_paisa: 15000, payments: [{ method: "cash", amount_paisa: 15000 }] }));
+  ok("place switch off: no VAT", (await q(null, `select vat_charged from public.sales where id = $1`, [n.id]))[0].vat_charged === false);
+});
+
+await check("who reads which sales; counter_items()", async ({ q }) => {
+  const { sr, early } = await counterSetup(q);
+  await q(null, `insert into public.person_permissions (profile_id, permission_key, allowed) values ($1, 'sales.create', true)`, [U.store]);
+  const mine = await sell(q, "store", sale(sr, { lines: [{ variant_id: S1, qty: 2 }], expected_total_paisa: 10000, payments: [{ method: "cash", amount_paisa: 10000 }] }));
+  await sell(q, "manager", sale(sr));
+  const storeSees = await q("store", `select id from public.sales`);
+  ok("a seller reads only their own sale", storeSees.length === 1 && storeSees[0].id === mine.id, JSON.stringify(storeSees));
+  ok("and only its items", (await q("store", `select id from public.sale_items`)).length === 1 && (await q("store", `select id from public.sale_payments`)).length === 1);
+  ok("Cancel sales reads all (manager)", (await q("manager", `select id from public.sales`)).length === 2);
+  ok("Super Admin reads all", (await q("admin", `select id from public.sales`)).length === 2);
+  ok("accountant reads none", (await q("accountant", `select id from public.sales`)).length === 0);
+
+  const items = await q("store", `select * from public.counter_items($1)`, [sr.id]);
+  const s2 = items.find((i) => i.variant_id === S2);
+  const s1 = items.find((i) => i.variant_id === S1);
+  ok("priced sizes, with codes and prices", items.length === 2 && s2.variant_code && Number(s2.price_paisa) === 15000 && Number(s2.mrp_paisa) === 16000 && s2.qty_prices.length === 2, JSON.stringify(items));
+  ok("loose stock at the place", Number(s1.loose_qty) === 18 && s1.batches.length === 0, JSON.stringify(s1));
+  ok("batches with stock there (E1 sold out), earliest first, with seq", s2.batches.length === 2 && s2.batches[0].batch_no === "X1" && s2.batches[1].qty === 8
+    && !s2.batches.some((b) => b.id === early) && s2.batches.every((b) => b.seq > 0 && /-B\d+$/.test(b.code)), JSON.stringify(s2.batches));
+  ok("no cost in it", !("cost_paisa" in s2));
+  ok("no Make sales: nothing", (await q("accountant", `select * from public.counter_items($1)`, [sr.id])).length === 0);
+});
+
+await check("sales are final; nobody writes them by hand", async ({ q, err }) => {
+  const { sr } = await counterSetup(q);
+  const r = await sell(q, "manager", sale(sr));
+  const e1 = await err(null, `update public.sales set note = 'x' where id = $1`, [r.id]);
+  ok("a sale can't change, even for the owner", /sale_is_final/.test(e1 ?? ""), e1);
+  const e2 = await err(null, `delete from public.sale_items where sale_id = $1`, [r.id]);
+  ok("items can't be deleted, even for the owner", /sale_is_final/.test(e2 ?? ""), e2);
+  const e3 = await err("admin", `insert into public.sales (location_id, subtotal_paisa, total_paisa) values ($1, 0, 0)`, [sr.id]);
+  ok("no sales by hand", /permission denied/.test(e3 ?? ""), e3);
+  const e4 = await err("manager", `insert into public.stock_movements (location_id, variant_id, qty, kind) values ($1, $2, -1, 'sale')`, [sr.id, S1]);
+  ok("no sale lines by hand", e4 !== null, e4);
+  const e5 = await err(null, `insert into public.stock_movements (location_id, variant_id, qty, kind) values ($1, $2, -1, 'sale')`, [sr.id, S1]);
+  ok("a sale line needs its sale item", /stock_movements_sale_check/.test(e5 ?? ""), e5);
+  ok("cancelling once is the only change (for T23c)", (await err(null, `update public.sales set cancelled_at = now(), cancel_reason = 'Wrong' where id = $1`, [r.id])) === null);
+  const e6 = await err(null, `update public.sales set cancelled_at = now(), cancel_reason = 'Again' where id = $1`, [r.id]);
+  ok("and only once", /already_cancelled/.test(e6 ?? ""), e6);
 });
 
 console.log(`${passed} passed, ${failed} failed`);

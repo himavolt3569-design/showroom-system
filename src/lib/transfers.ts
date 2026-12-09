@@ -1,5 +1,5 @@
 import "server-only";
-import { loadPictures } from "./pictures";
+import { loadItemPreviews, loadPictures, type ItemPreview } from "./pictures";
 import type { Unit } from "./product-rules";
 import { loadPlaces, loadStockPiles, loadStockSizes, type Place, type StockPile, type StockSize } from "./stock";
 import { createClient } from "./supabase/server";
@@ -20,6 +20,8 @@ export type Transfer = {
   itemCount: number;
   qtyTotal: number;
   byName: string | null;
+  /** What the slip carries, in its own order (name, size, picture). */
+  items: ItemPreview[];
 };
 
 export type TransferLine = {
@@ -48,7 +50,7 @@ type TransferRow = {
 
 const toTransfer = (r: TransferRow): Transfer => ({
   id: r.id, code: r.code, at: r.created_at, fromId: r.from_id, fromName: r.from_name, toId: r.to_id, toName: r.to_name,
-  note: r.note, itemCount: r.item_count, qtyTotal: Number(r.qty_total), byName: r.created_by_name,
+  note: r.note, itemCount: r.item_count, qtyTotal: Number(r.qty_total), byName: r.created_by_name, items: [],
 });
 
 /** The newest slips first. */
@@ -56,7 +58,9 @@ export async function loadTransfers(limit = 100): Promise<Transfer[]> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("stock_transfer_list", { p_limit: limit });
   if (error) throw new Error(`Couldn't read transfers: ${error.message}`);
-  return (data as TransferRow[]).map(toTransfer);
+  const transfers = (data as TransferRow[]).map(toTransfer);
+  const items = await loadItemPreviews({ table: "stock_transfer_items", parent: "transfer_id" }, transfers.map((t) => t.id));
+  return transfers.map((t) => ({ ...t, items: items.get(t.id) ?? [] }));
 }
 
 type LineRow = {

@@ -1,5 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
+import { ItemPictures, ItemSummary, itemName } from "@/components/item-preview";
 import { fill, type Lang, type Messages } from "@/lib/i18n";
 import type { Bill } from "@/lib/purchases";
 import { BillStatus, dayLabel, rs } from "../suppliers/supplier-ui";
@@ -21,7 +22,7 @@ export function BillTable({ bills, showSupplier = true, lang, text }: { bills: B
               <th className="px-3.5 py-2">{text.colDate}</th>
               <th className="px-2.5 py-2">{text.colBill}</th>
               {showSupplier && <th className="px-2.5 py-2">{text.colSupplier}</th>}
-              <th className="px-2.5 py-2 text-right">{text.colItems}</th>
+              <th className="px-2.5 py-2">{text.colItems}</th>
               <th className="px-2.5 py-2 text-right">{text.colTotal}</th>
               <th className="px-2.5 py-2">{text.colStatus}</th>
             </tr>
@@ -39,7 +40,7 @@ export function BillTable({ bills, showSupplier = true, lang, text }: { bills: B
                     <Link href={`/suppliers/${b.supplierId}`} className="hover:text-green hover:underline">{b.supplierName}</Link>
                   </td>
                 )}
-                <td className="px-2.5 py-2 text-right whitespace-nowrap">{items(b.itemCount, text)}</td>
+                <td className="px-2.5 py-2"><ItemSummary items={b.items} text={text} fallback={items(b.itemCount, text)} /></td>
                 <td className={`px-2.5 py-2 text-right font-semibold whitespace-nowrap ${b.cancelledAt ? "line-through decoration-1" : ""}`}>{rs(b.total)}</td>
                 <td className="px-2.5 py-2"><BillStatus cancelled={Boolean(b.cancelledAt)} text={text} /></td>
               </tr>
@@ -52,11 +53,18 @@ export function BillTable({ bills, showSupplier = true, lang, text }: { bills: B
         {bills.map((b) => (
           <li key={b.id} className="border-b border-divider last:border-b-0">
             <Link href={`/purchase/${b.id}`} className="flex min-h-16 items-center gap-3 py-2.5">
+              <ItemPictures items={b.items} size="size-11" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-body-sm font-semibold">
                   {b.code}
                   {showSupplier && ` · ${b.supplierName}`}
                 </span>
+                {b.items[0] && (
+                  <span className="block truncate text-caption">
+                    {itemName(b.items[0], text)}
+                    {b.items.length > 1 && ` ${fill(text.moreItems, { count: b.items.length - 1 })}`}
+                  </span>
+                )}
                 <span className="block truncate text-caption text-text-muted">{b.billNo} · {dayLabel(b.billDate, lang)}</span>
                 <span className="mt-1 flex flex-wrap items-center gap-2">
                   <span className={`text-body-sm font-semibold ${b.cancelledAt ? "text-text-muted line-through decoration-1" : ""}`}>{rs(b.total)}</span>

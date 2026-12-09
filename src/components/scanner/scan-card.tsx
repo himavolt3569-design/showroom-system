@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ArrowUpFromLine, Barcode, CalendarX2, ExternalLink, PackageX } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Barcode, CalendarX2, ExternalLink, PackageX, ShoppingCart } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { primaryButton, secondaryButton } from "@/app/(app)/settings/staff/staff-ui";
@@ -147,8 +147,18 @@ function SizeDetails({ size, found, allowed, today, lang, text, expiryText, unit
         </section>
       )}
 
-      {(allowed.printLabels || allowed.moveStock) && (
+      {(allowed.printLabels || allowed.moveStock || (allowed.sell && size.price)) && (
         <div className="mt-3 flex flex-wrap gap-2">
+          {/* T23b: "Sell" opens the counter with this item on the bill. */}
+          {allowed.sell && size.price ? (
+            <Link
+              href={`/pos?code=${encodeURIComponent(found.variantId === size.id ? found.code : size.code)}`}
+              className={`inline-flex items-center justify-center gap-2 rounded-control bg-tangerine px-5 text-body font-bold text-charcoal hover:brightness-95 ${smallButton}`}
+            >
+              <ShoppingCart size={18} strokeWidth={1.9} aria-hidden="true" />
+              {text.sell}
+            </Link>
+          ) : null}
           {allowed.moveStock && (
             <>
               <Link href={stockLink("in")} className={`${primaryButton} ${smallButton}`}>

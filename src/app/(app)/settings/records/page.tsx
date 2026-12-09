@@ -272,6 +272,17 @@ function rowLabel(entry: Entry, names: Names, messages: Messages): string {
       const v = row.newValues ?? row.oldValues;
       return `${names.catalog.get(id(v?.transfer_id)) ?? "—"} · ${names.catalog.get(id(v?.variant_id)) ?? "—"} × ${Number(v?.qty ?? 0)}`;
     }
+    case "sales":
+      // A counter sale (T23b): "S0001 (Showroom)".
+      return names.catalog.get(id(key.id)) ?? String(row.newValues?.code ?? "—");
+    case "sale_items": {
+      const v = row.newValues ?? row.oldValues;
+      return `${names.catalog.get(id(v?.sale_id)) ?? "—"} · ${names.catalog.get(id(v?.variant_id)) ?? "—"} × ${Number(v?.qty ?? 0)}`;
+    }
+    case "sale_payments": {
+      const v = row.newValues ?? row.oldValues;
+      return `${names.catalog.get(id(v?.sale_id)) ?? "—"}${v?.amount_paisa ? ` · ${formatRs(Number(v.amount_paisa) / 100)}` : ""}`;
+    }
     default:
       return JSON.stringify(key);
   }
@@ -284,16 +295,16 @@ function fieldLabel(field: string, text: Text): string {
 function showValue(field: string, value: unknown, names: Names, text: Text, stock: Stock): string {
   if (field === "allowed") return value === null ? text.followRole : value ? text.on : text.off;
   if (["is_on", "is_active", "suppliers_on", "sales_vat_on", "selling_on", "vat_on"].includes(field)) return value ? text.on : text.off;
-  if (field === "with_vat") return value ? text.yes : text.no;
+  if (field === "with_vat" || field === "vat_charged") return value ? text.yes : text.no;
   if (field === "must_change_password" || field === "is_main") return value ? text.yes : text.no;
   if (value === null || value === undefined || value === "") return text.empty;
   if (field === "role_id") return names.roles.get(String(value)) ?? "—";
   if (["category_id", "sub_category_id", "brand_id", "product_id", "variant_id", "batch_id", "location_id", "supplier_id", "bill_id",
-    "from_location_id", "to_location_id", "transfer_id"].includes(field)) return names.catalog.get(String(value)) ?? "—";
+    "from_location_id", "to_location_id", "transfer_id", "sale_id"].includes(field)) return names.catalog.get(String(value)) ?? "—";
   if (field === "kind" && typeof value === "string" && value in stock.kinds) return stock.kinds[value as keyof Stock["kinds"]];
   if (field === "reason" && typeof value === "string" && value in stock.reasonShort) return stock.reasonShort[value as keyof Stock["reasonShort"]];
   if (field.endsWith("_paisa")) return formatRs(Number(value) / 100);
-  if (field === "cancelled_by" || field === "created_by") return names.people.get(String(value)) ?? "—";
+  if (field === "cancelled_by" || field === "created_by" || field === "sold_by") return names.people.get(String(value)) ?? "—";
   if (field === "commission_pct") return `${value}%`;
   if (field === "qty_prices") {
     const sets = Array.isArray(value) ? (value as { qty: number; price: number }[]) : [];

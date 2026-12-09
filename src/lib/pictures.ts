@@ -3,6 +3,7 @@ import { cache } from "react";
 import { getCurrentUser } from "./auth";
 import { photoUrl } from "./photo-search";
 import { createAdminClient } from "./supabase/admin";
+import { createClient } from "./supabase/server";
 
 // The picture shown beside a product wherever it is listed (developer,
 // 2026-12-09: "if there is product and category, show the image"): the
@@ -32,3 +33,56 @@ export const loadPictures = cache(async (): Promise<PictureOf> => {
   }
   return (key) => map.get(key) ?? null;
 });
+
+// ------------------------------------------------- What a slip or bill holds
+
+/** One item of a slip or bill, for showing in a list row (name, size, picture). */
+export type ItemPreview = { productName: string; size: string | null; qty: number; photoUrl: string | null };
+
+type SizeName = { productId: string; productName: string; size: string | null };
+
+/** sizeId → product name and size, for every size (deleted ones too, for old slips and bills). */
+const loadSizeNames = cache(async (): Promise<Map<string, SizeName>> => {
+  await getCurrentUser();
+  const admin = createAdminClient();
+  const { data, error } = await admin.from("product_variants").select("id, size, product_id, products(name)");
+  if (error) throw new Error(`Couldn't read product names: ${error.message}`);
+  const map = new Map<string, SizeName>();
+  for (const v of data as unknown as { id: string; size: string | null; product_id: string; products: { name: string } | null }[]) {
+    map.set(v.id, { productId: v.product_id, productName: v.products?.name ?? "—", size: v.size });
+  }
+  return map;
+});
+
+/**
+ * The items of each listed slip or bill, in their own order. The item rows are
+ * read as the logged-in person, so the table's own rules (RLS) decide who sees
+ * them; only the names and pictures come from the catalog.
+ */
+export async function loadItemPreviews(
+  from: { table: "stock_transfer_items"; parent: "transfer_id" } | { table: "purchase_bill_items"; parent: "bill_id" },
+  ids: string[],
+): Promise<Map<string, ItemPreview[]>> {
+  const out = new Map<string, ItemPreview[]>();
+  if (ids.length === 0) return out;
+  const supabase = await createClient();
+  const [items, names, picture] = await Promise.all([
+    supabase.from(from.table).select(`${from.parent}, variant_id, qty, sort`).in(from.parent, ids).order("sort"),
+    loadSizeNames(),
+    loadPictures(),
+  ]);
+  if (items.error) throw new Error(`Couldn't read the items: ${items.error.message}`);
+  for (const row of items.data as unknown as Record<string, string | number>[]) {
+    const parent = String(row[from.parent]);
+    const name = names.get(String(row.variant_id));
+    const list = out.get(parent) ?? [];
+    list.push({
+      productName: name?.productName ?? "—",
+      size: name?.size ?? null,
+      qty: Number(row.qty),
+      photoUrl: name ? picture(name.productId) : null,
+    });
+    out.set(parent, list);
+  }
+  return out;
+}

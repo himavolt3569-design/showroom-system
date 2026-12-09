@@ -1,0 +1,70 @@
+import { Suspense } from "react";
+import { PageSkeleton } from "@/components/coming-soon";
+import { nepalToday } from "@/lib/batches";
+import { messagesFor } from "@/lib/i18n";
+import { getLang } from "@/lib/i18n-server";
+import { can } from "@/lib/permissions";
+import { loadCounterItems, salesVatOn } from "@/lib/sales";
+import { loadPlaces } from "@/lib/stock";
+import { Counter } from "./counter";
+
+// POS & Billing (T23b): the counter. Copies the approved brand board's tablet
+// POS (project/BrandBoard.dc.html in the mockups canvas; the client's own
+// design docs/designs/WhatsApp Image 2026-12-04 at 21.02.30.jpeg): the place
+// box in the top row, then a search box with a scan button over a photo grid
+// on the left, and "Current Bill (n)" with Clear, lines, Subtotal, Discount,
+// Total and an orange Pay Now on the right. Only colours, Poppins and the logo
+// differ. On a phone the bill is a bottom bar with the total and Pay Now.
+// Needs "Make sales" and a place that sells at the counter (`?place=<id>`).
+// `?code=<code>` (the scan card's "Sell") starts the bill with that item.
+
+export default function PosPage({ searchParams }: PageProps<"/pos">) {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <PosContent searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+
+async function PosContent({ searchParams }: Pick<PageProps<"/pos">, "searchParams">) {
+  const [lang, params, allowed] = await Promise.all([getLang(), searchParams, can("sales.create")]);
+  const messages = messagesFor(lang);
+  const text = messages.pos;
+
+  const notice = (body: string) => (
+    <>
+      <h1 className="mt-2 mb-4 text-title">{text.title}</h1>
+      <section className="rounded-card bg-surface p-6 shadow-card">
+        <p className="text-body text-text-muted">{body}</p>
+      </section>
+    </>
+  );
+  if (!allowed) return notice(text.noAccess);
+
+  const places = (await loadPlaces()).filter((p) => p.sellingOn);
+  if (places.length === 0) return notice(text.noPlace);
+  const place = places.find((p) => p.id === one(params.place)) ?? places[0];
+
+  const [items, today, vatSwitch, canDiscount, canSellExpired] = await Promise.all([
+    loadCounterItems(place.id), nepalToday(), salesVatOn(), can("discounts.give"), can("sales.expired"),
+  ]);
+
+  return (
+    <Counter
+      // A fresh counter (and bill) for each place.
+      key={place.id}
+      places={places.map((p) => ({ id: p.id, name: p.name, href: p.id === places[0].id ? "/pos" : `/pos?place=${p.id}` }))}
+      placeId={place.id}
+      startItems={items}
+      startCode={one(params.code) ?? null}
+      today={today}
+      vatCharged={vatSwitch && place.vatOn}
+      canDiscount={canDiscount}
+      canSellExpired={canSellExpired}
+      lang={lang}
+      text={{ pos: text, expiry: messages.expiry, scan: messages.scan, units: { unitOne: messages.stock.unitOne, unitMany: messages.stock.unitMany } }}
+    />
+  );
+}

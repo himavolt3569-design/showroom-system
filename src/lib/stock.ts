@@ -86,6 +86,9 @@ export type Movement = {
   transferId: string | null;
   transferCode: string | null;
   otherPlace: string | null;
+  /** For a sale line (T23b): the sale's bill number. */
+  saleId: string | null;
+  saleCode: string | null;
 };
 
 type SizeRow = {
@@ -135,6 +138,7 @@ type MovementRow = {
   location_name: string; variant_id: string; variant_code: string; size: string | null; unit: Unit;
   product_id: string; product_code: string; product_name: string; batch_no: string | null; created_by_name: string | null; bill_code: string | null;
   transfer_id: string | null; transfer_code: string | null; other_place: string | null;
+  sale_id: string | null; sale_code: string | null;
 };
 
 /** The newest stock lines first, at one place or all. */
@@ -150,6 +154,7 @@ export async function loadMovements(limit = 50, place: PlaceChoice = "all"): Pro
     variantId: r.variant_id, variantCode: r.variant_code, size: r.size, unit: r.unit,
     productId: r.product_id, productCode: r.product_code, productName: r.product_name, photoUrl: picture(r.product_id), batchNo: r.batch_no, byName: r.created_by_name, billCode: r.bill_code,
     transferId: r.transfer_id, transferCode: r.transfer_code, otherPlace: r.other_place,
+    saleId: r.sale_id, saleCode: r.sale_code,
   }));
 }
 

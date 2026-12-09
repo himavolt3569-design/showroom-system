@@ -3,7 +3,7 @@ import { cache } from "react";
 import { getCurrentUser } from "./auth";
 import { nepalToday } from "./batches";
 import { can } from "./permissions";
-import { loadPictures } from "./pictures";
+import { loadItemPreviews, loadPictures, type ItemPreview } from "./pictures";
 import type { Unit } from "./product-rules";
 import { bsMonthRange } from "./purchase-rules";
 import { createAdminClient } from "./supabase/admin";
@@ -130,6 +130,8 @@ export type Bill = {
   total: number;
   note: string | null;
   itemCount: number;
+  /** What the bill brought in, in its own order (name, size, picture); filled by loadBills(). */
+  items: ItemPreview[];
   createdAt: string;
   createdBy: string | null;
   cancelledAt: string | null;
@@ -152,7 +154,7 @@ const BILL_COLUMNS =
 const toBill = (r: BillRow): Bill => ({
   id: r.id, code: r.code, supplierId: r.supplier_id, supplierName: r.suppliers?.name ?? "—", billNo: r.bill_no, billDate: r.bill_date,
   subtotal: Number(r.subtotal_paisa), discount: Number(r.discount_paisa), withVat: r.with_vat, vat: Number(r.vat_paisa),
-  total: Number(r.total_paisa), note: r.note, itemCount: r.purchase_bill_items?.[0]?.count ?? 0,
+  total: Number(r.total_paisa), note: r.note, itemCount: r.purchase_bill_items?.[0]?.count ?? 0, items: [],
   createdAt: r.created_at, createdBy: r.created_by, cancelledAt: r.cancelled_at, cancelledBy: r.cancelled_by, cancelReason: r.cancel_reason,
 });
 
@@ -163,7 +165,9 @@ export async function loadBills({ supplierId, limit = 200 }: { supplierId?: stri
   if (supplierId) query = query.eq("supplier_id", supplierId);
   const { data, error } = await query;
   if (error) throw new Error(`Couldn't read purchase bills: ${error.message}`);
-  return (data as unknown as BillRow[]).map(toBill);
+  const bills = (data as unknown as BillRow[]).map(toBill);
+  const items = await loadItemPreviews({ table: "purchase_bill_items", parent: "bill_id" }, bills.map((b) => b.id));
+  return bills.map((b) => ({ ...b, items: items.get(b.id) ?? [] }));
 }
 
 export type BillLine = {

@@ -50,7 +50,7 @@ export type ScanFound = {
 export type ScanResult = ScanFound | { match: "deleted"; code: string; productName: string } | { match: null; code: string };
 
 /** What the scan card may offer, from the person's permissions. */
-export type ScanAllowed = { openProduct: boolean; printLabels: boolean; moveStock: boolean; addBarcode: boolean };
+export type ScanAllowed = { openProduct: boolean; printLabels: boolean; moveStock: boolean; addBarcode: boolean; /** T23b: "Make sales" opens the counter with the item. */ sell: boolean };
 
 type Row = {
   match: ScanResult["match"]; code: string; product_name?: string; variant_id?: string | null; batch_id?: string | null; see_stock?: boolean;
@@ -97,6 +97,7 @@ export async function scanAllowed(): Promise<ScanAllowed> {
     printLabels: mine.has("barcodes.print"),
     moveStock: mine.has("stock.move"),
     addBarcode: mine.has("products.edit"),
+    sell: mine.has("sales.create"),
   };
 }
 

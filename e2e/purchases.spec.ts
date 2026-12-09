@@ -185,6 +185,14 @@ test("supplier, bill with VAT and a new batch, payment, cancel, delete", async (
   await litreRow.getByRole("button", { name: "Use as my cost" }).click();
   await expect(litreRow.getByText("Same", { exact: true }).filter({ visible: true })).toBeVisible();
 
+  // The bills list names what was bought, with pictures.
+  await page.goto("/purchase");
+  const listRow = main.getByRole("row").filter({ hasText: billCode });
+  await expect(listRow).toContainText(`${product} · 1L × 24`);
+  await expect(listRow).toContainText("+1 more");
+  await expect(listRow.locator('span[aria-hidden="true"]').first()).toBeVisible();
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/purchase-list.png` });
+
   // The stock lines name the bill.
   await page.goto("/inventory/stock");
   const moves = main.getByRole("region", { name: "Recent Stock Movements" }).getByRole("row").filter({ hasText: product });

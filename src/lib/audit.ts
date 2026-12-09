@@ -25,12 +25,12 @@ type LogDbRow = {
   new_values: Record<string, unknown> | null;
 };
 
-/** id → name, for people, roles and the catalog: categories, brands, products, sizes, batches, places, bills, transfer slips (deleted ones too). */
+/** id → name, for people, roles and the catalog: categories, brands, products, sizes, batches, places, bills, transfer slips, sales (deleted ones too). */
 export type Names = { people: Map<string, string>; roles: Map<string, string>; catalog: Map<string, string> };
 
 export async function loadNames(): Promise<Names> {
   const admin = createAdminClient();
-  const [people, roles, categories, subs, brands, products, sizes, batches, locations, suppliers, bills, transfers] = await Promise.all([
+  const [people, roles, categories, subs, brands, products, sizes, batches, locations, suppliers, bills, transfers, sales] = await Promise.all([
     admin.from("profiles").select("id, full_name"),
     admin.from("roles").select("id, name"),
     admin.from("categories").select("id, name"),
@@ -43,8 +43,9 @@ export async function loadNames(): Promise<Names> {
     admin.from("suppliers").select("id, name"),
     admin.from("purchase_bills").select("id, code, bill_no"),
     admin.from("stock_transfers").select("id, code, from_location_id, to_location_id"),
+    admin.from("sales").select("id, code, location_id"),
   ]);
-  for (const result of [people, roles, categories, subs, brands, products, sizes, batches, locations, suppliers, bills, transfers]) {
+  for (const result of [people, roles, categories, subs, brands, products, sizes, batches, locations, suppliers, bills, transfers, sales]) {
     if (result.error) throw new Error(`Couldn't read names for the log: ${result.error.message}`);
   }
   const catalog = new Map<string, string>();
@@ -69,6 +70,9 @@ export async function loadNames(): Promise<Names> {
   for (const b of bills.data as { id: string; code: string; bill_no: string }[]) catalog.set(b.id, `${b.code} (${b.bill_no})`);
   for (const t of transfers.data as { id: string; code: string; from_location_id: string; to_location_id: string }[]) {
     catalog.set(t.id, `${t.code} (${catalog.get(t.from_location_id) ?? "—"} → ${catalog.get(t.to_location_id) ?? "—"})`);
+  }
+  for (const s of sales.data as { id: string; code: string; location_id: string }[]) {
+    catalog.set(s.id, `${s.code} (${catalog.get(s.location_id) ?? "—"})`);
   }
   return {
     people: new Map((people.data as { id: string; full_name: string }[]).map((p) => [p.id, p.full_name])),

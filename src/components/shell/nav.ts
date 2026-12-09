@@ -28,7 +28,7 @@ const PURCHASE = ["purchase.manage"] as const;
 export const NAV: NavItem[] = [
   { key: "dashboard", href: "/", icon: House, phase: 1 },
   { key: "branches", href: "/branches", icon: Store, phase: 2 },
-  { key: "pos", href: "/pos", icon: ShoppingCart, phase: 3 },
+  { key: "pos", href: "/pos", icon: ShoppingCart, phase: 1, permissions: ["sales.create"] },
   {
     key: "inventory",
     icon: Package,

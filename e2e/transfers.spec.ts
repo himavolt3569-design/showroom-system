@@ -107,9 +107,13 @@ test("send stock to the showroom and back on transfer slips", async ({ page }) =
   await expect(slipRow).toContainText("12 pieces");
   await expect(main.getByText(`E2E test slip ${lot}`).filter({ visible: true })).toBeVisible();
 
-  // The list shows it.
+  // The list shows it, with what it carries: picture, name, size and quantity.
   await page.goto("/inventory/transfers");
-  await expect(main.getByRole("row").filter({ hasText: code })).toContainText("Showroom");
+  const listRow = main.getByRole("row").filter({ hasText: code });
+  await expect(listRow).toContainText("Showroom");
+  await expect(listRow).toContainText(`${size} × 12`);
+  await expect(listRow.locator('span[aria-hidden="true"]').first()).toBeVisible();
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/transfers-list.png` });
 
   // Stock: 18 left at the warehouse, 12 at the showroom, same batch.
   await page.goto("/inventory/stock");

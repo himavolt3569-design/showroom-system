@@ -265,13 +265,17 @@ function AddBarcode({ code, text, onAdded }: { code: string; text: ScanText; onA
 }
 
 /** The camera: off until asked (remembered on this device), then reads by itself. */
-function CameraView({ text, onRead }: { text: ScanText; onRead: (code: string) => void }) {
+/**
+ * The camera, reading one code after another into `onRead`. Also used by the
+ * counter (T23b), where `autoStart` turns it on as soon as it shows.
+ */
+export function CameraView({ text, onRead, autoStart = false }: { text: ScanText; onRead: (code: string) => void; autoStart?: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
   // Turned on last time on this device? Then it starts again by itself.
   const stored = useSyncExternalStore(onStorage, () => localStorage.getItem(CAMERA_KEY), () => null);
   // Off while the page is hidden (another app, screen off); back on when it returns.
   const visible = useSyncExternalStore(onVisibility, () => document.visibilityState === "visible", () => true);
-  const [choice, setChoice] = useState<boolean | null>(null);
+  const [choice, setChoice] = useState<boolean | null>(autoStart ? true : null);
   const wanted = (choice ?? stored === "on") && visible;
   const [ready, setReady] = useState(false);
   const phase = !wanted ? "off" : ready ? "on" : "starting";
