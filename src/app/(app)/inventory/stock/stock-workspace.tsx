@@ -201,7 +201,7 @@ function MoveForm({ place, start, sizes, piles, lang, text }: {
         <Field id={field("size")} label={text.size} className="sm:col-span-2">
           <Select
             id={field("size")}
-            options={sizes.map((s) => ({ value: s.variantId, label: `${sizeName(s, text)} (${s.variantCode})` }))}
+            options={sizes.map((s) => ({ value: s.variantId, label: `${sizeName(s, text)} (${s.variantCode})`, photo: s.photoUrl }))}
             value={form.variantId}
             onChange={(variantId) => {
               setProblems([]);

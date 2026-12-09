@@ -3,7 +3,7 @@ import { cache } from "react";
 import { getCurrentUser } from "./auth";
 import { nepalToday } from "./batches";
 import { can } from "./permissions";
-import { photoUrl } from "./photo-search";
+import { loadPictures } from "./pictures";
 import type { Unit } from "./product-rules";
 import { bsMonthRange } from "./purchase-rules";
 import { createAdminClient } from "./supabase/admin";
@@ -175,6 +175,8 @@ export type BillLine = {
   productId: string;
   productCode: string;
   productName: string;
+  /** The product's photo, or its category's. */
+  photoUrl: string | null;
   batchNo: string | null;
   batchCode: string | null;
   expiresOn: string | null;
@@ -192,9 +194,10 @@ type LineRow = {
 
 export async function loadBill(id: string): Promise<{ bill: Bill; lines: BillLine[] } | null> {
   const supabase = await createClient();
-  const [bill, lines] = await Promise.all([
+  const [bill, lines, picture] = await Promise.all([
     supabase.from("purchase_bills").select(BILL_COLUMNS).eq("id", id).maybeSingle(),
     supabase.rpc("purchase_bill_lines", { p_bill: id }),
+    loadPictures(),
   ]);
   if (bill.error) throw new Error(`Couldn't read the bill: ${bill.error.message}`);
   if (lines.error) throw new Error(`Couldn't read the bill's items: ${lines.error.message}`);
@@ -203,7 +206,7 @@ export async function loadBill(id: string): Promise<{ bill: Bill; lines: BillLin
     bill: toBill(bill.data as unknown as BillRow),
     lines: (lines.data as LineRow[]).map((r) => ({
       itemId: r.item_id, variantId: r.variant_id, variantCode: r.variant_code, size: r.size, unit: r.unit,
-      productId: r.product_id, productCode: r.product_code, productName: r.product_name,
+      productId: r.product_id, productCode: r.product_code, productName: r.product_name, photoUrl: picture(r.product_id),
       batchNo: r.batch_no, batchCode: r.batch_code, expiresOn: r.expires_on,
       qty: r.qty, unitCost: Number(r.unit_cost_paisa), line: Number(r.line_paisa),
     })),
@@ -275,7 +278,7 @@ export type PurchaseBatch = { batchId: string; variantId: string; batchNo: strin
 
 export async function loadPurchaseChoices(): Promise<{ sizes: PurchaseSize[]; batches: PurchaseBatch[] }> {
   const supabase = await createClient();
-  const [sizes, batches] = await Promise.all([supabase.rpc("purchase_sizes"), supabase.rpc("purchase_batches")]);
+  const [sizes, batches, picture] = await Promise.all([supabase.rpc("purchase_sizes"), supabase.rpc("purchase_batches"), loadPictures()]);
   if (sizes.error) throw new Error(`Couldn't read sizes: ${sizes.error.message}`);
   if (batches.error) throw new Error(`Couldn't read batches: ${batches.error.message}`);
   return {
@@ -284,7 +287,7 @@ export async function loadPurchaseChoices(): Promise<{ sizes: PurchaseSize[]; ba
       photo_path: string | null; dated_batches: boolean;
     }[]).map((r) => ({
       variantId: r.variant_id, variantCode: r.variant_code, size: r.size, unit: r.unit, productName: r.product_name,
-      productCode: r.product_code, photoUrl: photoUrl(r.photo_path, "products"), datedBatches: r.dated_batches,
+      productCode: r.product_code, photoUrl: picture(r.product_code), datedBatches: r.dated_batches,
     })),
     batches: (batches.data as { batch_id: string; variant_id: string; batch_no: string; batch_code: string; expires_on: string | null }[]).map((r) => ({
       batchId: r.batch_id, variantId: r.variant_id, batchNo: r.batch_no, batchCode: r.batch_code, expiresOn: r.expires_on,

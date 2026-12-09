@@ -256,7 +256,7 @@ function ItemRow({ n, row, problems, sizes, batches, cost, line, canRemove, onCh
         <Field id={`${id}-size`} label={text.size} className="sm:col-span-2 lg:col-span-3">
           <Select
             id={`${id}-size`}
-            options={sizes.map((s) => ({ value: s.variantId, label: `${s.productName} · ${s.size ?? stockText.oneSize} (${s.variantCode})` }))}
+            options={sizes.map((s) => ({ value: s.variantId, label: `${s.productName} · ${s.size ?? stockText.oneSize} (${s.variantCode})`, photo: s.photoUrl }))}
             value={row.variantId}
             onChange={(variantId) => onChange({ variantId, batch: "" })}
             placeholder={text.pickSize}

@@ -3,6 +3,7 @@
 import { Camera, CameraOff, CircleAlert, History, Loader2, ScanLine, Search, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { primaryButton, secondaryButton } from "@/app/(app)/settings/staff/staff-ui";
+import { Photo } from "@/app/(app)/inventory/products/product-table";
 import { addMakerBarcode, findSizes, scanCode, type ScanAnswer, type SizeChoice } from "@/app/(app)/scan/actions";
 import { fill, type Lang, type Messages } from "@/lib/i18n";
 import type { ScanAllowed } from "@/lib/scan";
@@ -228,7 +229,10 @@ function AddBarcode({ code, text, onAdded }: { code: string; text: ScanText; onA
             {choices.map((c) => (
               <li key={c.variantId}>
                 {c.barcode ? (
-                  <p className="text-body-sm text-text-muted">{label(c)} · {fill(text.addHas, { barcode: c.barcode })}</p>
+                  <p className="flex items-center gap-2.5 text-body-sm text-text-muted">
+                    <Photo url={c.photoUrl} size="size-9" contain />
+                    {label(c)} · {fill(text.addHas, { barcode: c.barcode })}
+                  </p>
                 ) : (
                   <button
                     type="button"
@@ -246,6 +250,7 @@ function AddBarcode({ code, text, onAdded }: { code: string; text: ScanText; onA
                     }
                     className={`${secondaryButton} w-full justify-start text-left whitespace-normal`}
                   >
+                    <Photo url={c.photoUrl} size="size-9" contain />
                     {fill(text.addPick, { name: label(c) })}
                   </button>
                 )}

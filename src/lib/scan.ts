@@ -1,7 +1,7 @@
 import "server-only";
 import { nepalToday } from "./batches";
 import { getMyPermissions } from "./permissions";
-import { photoUrl } from "./photo-search";
+import { loadPictures } from "./pictures";
 import type { QtyPrice, Unit } from "./product-rules";
 import { createClient } from "./supabase/server";
 
@@ -67,7 +67,7 @@ const num = (v: number | string | null | undefined) => (v === null || v === unde
 /** Looks a tidied code up. */
 export async function findByCode(code: string): Promise<ScanResult> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("find_by_code", { p_code: code });
+  const [{ data, error }, picture] = await Promise.all([supabase.rpc("find_by_code", { p_code: code }), loadPictures()]);
   if (error) throw new Error(`Couldn't look the code up: ${error.message}`);
   const r = data as Row | null;
   if (!r || r.match === null) return { match: null, code };
@@ -79,7 +79,7 @@ export async function findByCode(code: string): Promise<ScanResult> {
     variantId: r.variant_id ?? null,
     batchId: r.batch_id ?? null,
     seeStock: Boolean(r.see_stock),
-    product: { id: p.id, code: p.code, name: p.name, photoUrl: photoUrl(p.photo_path, "products"), warnDays: p.expiry_warn_days },
+    product: { id: p.id, code: p.code, name: p.name, photoUrl: picture(p.id), warnDays: p.expiry_warn_days },
     sizes: (r.sizes ?? []).map((s) => ({
       id: s.id, code: s.code, size: s.size, unit: s.unit, mrp: num(s.mrp_paisa), price: num(s.price_paisa),
       qtyPrices: s.qty_prices ?? [], barcode: s.barcode, onHand: num(s.on_hand), nextExpiry: s.next_expiry,

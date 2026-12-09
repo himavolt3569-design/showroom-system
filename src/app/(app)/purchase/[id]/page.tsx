@@ -12,6 +12,7 @@ import { formatWhen } from "@/lib/nepali-date";
 import { can } from "@/lib/permissions";
 import { loadBill, loadBillPlaceName, loadPeopleNames, purchasesOn } from "@/lib/purchases";
 import { isUuid } from "@/lib/staff";
+import { Photo } from "../../inventory/products/product-table";
 import { qtyText } from "../../inventory/stock/stock-ui";
 import { secondaryButton } from "../../settings/staff/staff-ui";
 import { BackLink, BillStatus, PurchaseClosed, dayLabel, rs } from "../../suppliers/supplier-ui";
@@ -122,8 +123,13 @@ async function BillContent({ params }: Pick<PageProps<"/purchase/[id]">, "params
               {lines.map((l) => (
                 <tr key={l.itemId} className="border-b border-divider text-body-sm last:border-b-0">
                   <td className="px-3.5 py-2">
-                    <Link href={`/inventory/products/${l.productId}`} className="font-medium hover:text-green hover:underline">{sizeName(l)}</Link>
-                    <span className="block text-caption text-text-muted">{l.variantCode}</span>
+                    <span className="flex items-center gap-3">
+                      <Photo url={l.photoUrl} size="size-10" contain />
+                      <span>
+                        <Link href={`/inventory/products/${l.productId}`} className="font-medium hover:text-green hover:underline">{sizeName(l)}</Link>
+                        <span className="block text-caption text-text-muted">{l.variantCode}</span>
+                      </span>
+                    </span>
                   </td>
                   <td className="px-2.5 py-2">{batch(l)}</td>
                   <td className="px-2.5 py-2 text-right whitespace-nowrap">{qtyText(l.qty, l.unit, messages.stock)}</td>
@@ -139,7 +145,10 @@ async function BillContent({ params }: Pick<PageProps<"/purchase/[id]">, "params
         <ul className="mt-2 md:hidden">
           {lines.map((l) => (
             <li key={l.itemId} className="border-b border-divider py-2.5 last:border-b-0">
-              <span className="block text-body-sm font-semibold">{sizeName(l)}</span>
+              <span className="flex items-center gap-3">
+                <Photo url={l.photoUrl} size="size-10" contain />
+                <span className="text-body-sm font-semibold">{sizeName(l)}</span>
+              </span>
               <span className="block text-caption text-text-muted">{l.variantCode}{l.batchNo && ` · ${batch(l)}`}</span>
               <span className="mt-1 flex justify-between gap-3 text-body-sm">
                 <span>{qtyText(l.qty, l.unit, messages.stock)} × {rs(l.unitCost)}</span>

@@ -1,5 +1,5 @@
 import "server-only";
-import { photoUrl } from "./photo-search";
+import { loadPictures } from "./pictures";
 import type { Unit } from "./product-rules";
 import { loadPlaces, loadStockPiles, loadStockSizes, type Place, type StockPile, type StockSize } from "./stock";
 import { createClient } from "./supabase/server";
@@ -68,9 +68,10 @@ type LineRow = {
 /** One slip and its items, or null if there is no such slip (or no permission). */
 export async function loadTransfer(id: string): Promise<{ transfer: Transfer; lines: TransferLine[] } | null> {
   const supabase = await createClient();
-  const [head, lines] = await Promise.all([
+  const [head, lines, picture] = await Promise.all([
     supabase.rpc("stock_transfer_list", { p_limit: 1, p_id: id }),
     supabase.rpc("stock_transfer_lines", { p_id: id }),
+    loadPictures(),
   ]);
   if (head.error) throw new Error(`Couldn't read the transfer: ${head.error.message}`);
   if (lines.error) throw new Error(`Couldn't read the transfer: ${lines.error.message}`);
@@ -80,7 +81,7 @@ export async function loadTransfer(id: string): Promise<{ transfer: Transfer; li
     transfer: toTransfer(row),
     lines: (lines.data as LineRow[]).map((r) => ({
       id: r.item_id, variantId: r.variant_id, variantCode: r.variant_code, size: r.size, unit: r.unit,
-      productId: r.product_id, productCode: r.product_code, productName: r.product_name, photoUrl: photoUrl(r.photo_path, "products"), warnDays: r.expiry_warn_days,
+      productId: r.product_id, productCode: r.product_code, productName: r.product_name, photoUrl: picture(r.product_id), warnDays: r.expiry_warn_days,
       batchId: r.batch_id, batchNo: r.batch_no, batchCode: r.batch_code, expiresOn: r.expires_on, qty: r.qty,
     })),
   };

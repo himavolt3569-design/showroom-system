@@ -1,6 +1,7 @@
 import "server-only";
 import type { QtyPrice, Unit } from "./product-rules";
 import { photoUrl, type PhotoCredit } from "./photo-search";
+import { pickPicture } from "./pictures";
 import { createClient } from "./supabase/server";
 
 // Reading products and their sizes (T9). Runs as the logged-in person, so RLS
@@ -37,6 +38,8 @@ export type Product = {
   expiryWarnDays: number;
   /** Public link to its photo, or null. */
   photoUrl: string | null;
+  /** What lists show: its own photo, else its category's (pictures.ts). */
+  pictureUrl: string | null;
   /** Where an online photo came from; null for an upload or no photo. */
   photoCredit: PhotoCredit | null;
   sizes: ProductSize[];
@@ -49,12 +52,12 @@ type SizeRow = {
 type ProductRow = {
   id: string; code: string; name: string; category_id: string; sub_category_id: string | null; brand_id: string | null;
   description: string | null; commission_pct: number | string | null; expiry_warn_days: number; photo_path: string | null; photo_credit: PhotoCredit | null;
-  categories: { name: string } | null; sub_categories: { name: string } | null; brands: { name: string } | null;
+  categories: { name: string; photo_path: string | null } | null; sub_categories: { name: string } | null; brands: { name: string } | null;
   product_variants: SizeRow[];
 };
 
 const COLUMNS = `id, code, name, category_id, sub_category_id, brand_id, description, commission_pct, expiry_warn_days, photo_path, photo_credit,
-  categories(name), sub_categories(name), brands(name),
+  categories(name, photo_path), sub_categories(name), brands(name),
   product_variants(id, code, size, unit, pack_size, mrp_paisa, price_paisa, qty_prices, barcode, sort, low_stock_at)`;
 
 function toProduct(row: ProductRow): Product {
@@ -72,6 +75,7 @@ function toProduct(row: ProductRow): Product {
     commissionPct: row.commission_pct === null ? null : Number(row.commission_pct),
     expiryWarnDays: row.expiry_warn_days,
     photoUrl: photoUrl(row.photo_path, "products"),
+    pictureUrl: pickPicture(row.photo_path, row.categories?.photo_path ?? null),
     photoCredit: row.photo_credit,
     sizes: [...row.product_variants]
       .sort((a, b) => a.sort - b.sort)
@@ -160,7 +164,7 @@ export function listed(products: Product[], stock: Map<string, number> | null = 
     return {
       id: p.id, code: p.code, name: p.name, categoryId: p.categoryId, categoryName: p.categoryName,
       subCategoryId: p.subCategoryId, brandId: p.brandId, brandName: p.brandName,
-      sizeCount: p.sizes.length, photoUrl: p.photoUrl, low: range?.low ?? null, high: range?.high ?? null,
+      sizeCount: p.sizes.length, photoUrl: p.pictureUrl, low: range?.low ?? null, high: range?.high ?? null,
       stock: stock ? p.sizes.reduce((sum, s) => sum + (stock.get(s.id) ?? 0), 0) : null,
     };
   });

@@ -1,7 +1,7 @@
 import "server-only";
 import { io } from "next/cache";
 import { dayText, todayInNepal } from "./expiry";
-import { photoUrl } from "./photo-search";
+import { loadPictures } from "./pictures";
 import { createClient } from "./supabase/server";
 
 // Reading batches (T12). Runs as the logged-in person, so RLS decides: "See
@@ -63,7 +63,7 @@ type ExpiryDbRow = BatchRow & {
  */
 export async function loadExpiryList(): Promise<ExpiryRow[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("expiry_batches");
+  const [{ data, error }, picture] = await Promise.all([supabase.rpc("expiry_batches"), loadPictures()]);
   if (error) throw new Error(`Couldn't read expiry dates: ${error.message}`);
   return (data as ExpiryDbRow[]).map((r) => ({
     ...toBatch(r),
@@ -73,7 +73,7 @@ export async function loadExpiryList(): Promise<ExpiryRow[]> {
     productId: r.product_id,
     productCode: r.product_code,
     productName: r.product_name,
-    photoUrl: photoUrl(r.photo_path, "products"),
+    photoUrl: picture(r.product_id),
     warnDays: r.warn_days,
   }));
 }

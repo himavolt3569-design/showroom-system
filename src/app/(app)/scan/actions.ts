@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { nameKey } from "@/lib/catalog-rules";
 import { can } from "@/lib/permissions";
+import { pickPicture } from "@/lib/pictures";
 import { findByCode, nepalToday, scanAllowed, type ScanAllowed, type ScanResult } from "@/lib/scan";
 import { isOurCode, tidyScan } from "@/lib/scan-rules";
 import { isUuid } from "@/lib/staff";
@@ -29,7 +30,11 @@ export async function scanCode(raw: string): Promise<ScanAnswer> {
   }
 }
 
-export type SizeChoice = { variantId: string; productName: string; productCode: string; size: string | null; barcode: string | null };
+export type SizeChoice = {
+  variantId: string; productName: string; productCode: string; size: string | null; barcode: string | null;
+  /** The product's photo, or its category's. */
+  photoUrl: string | null;
+};
 
 /** Sizes whose product name or code has the typed text, for "Add this barcode to a size". */
 export async function findSizes(query: string): Promise<SizeChoice[]> {
@@ -38,7 +43,7 @@ export async function findSizes(query: string): Promise<SizeChoice[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("products")
-    .select("name, code, product_variants(id, size, barcode, sort, deleted_at)")
+    .select("name, code, photo_path, categories(photo_path), product_variants(id, size, barcode, sort, deleted_at)")
     .is("deleted_at", null)
     .order("name")
     .limit(300);
@@ -46,14 +51,19 @@ export async function findSizes(query: string): Promise<SizeChoice[]> {
     console.error("findSizes:", error.message);
     return [];
   }
-  type Row = { name: string; code: string; product_variants: { id: string; size: string | null; barcode: string | null; sort: number; deleted_at: string | null }[] };
-  return (data as Row[])
+  type Row = {
+    name: string; code: string; photo_path: string | null; categories: { photo_path: string | null } | null;
+    product_variants: { id: string; size: string | null; barcode: string | null; sort: number; deleted_at: string | null }[] };
+  return (data as unknown as Row[])
     .filter((p) => nameKey(p.name).includes(key) || nameKey(p.code).includes(key))
     .flatMap((p) =>
       p.product_variants
         .filter((v) => v.deleted_at === null)
         .sort((a, b) => a.sort - b.sort)
-        .map((v) => ({ variantId: v.id, productName: p.name, productCode: p.code, size: v.size, barcode: v.barcode })),
+        .map((v) => ({
+          variantId: v.id, productName: p.name, productCode: p.code, size: v.size, barcode: v.barcode,
+          photoUrl: pickPicture(p.photo_path, p.categories?.photo_path ?? null),
+        })),
     )
     .slice(0, 30);
 }

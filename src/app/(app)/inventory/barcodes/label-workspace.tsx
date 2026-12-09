@@ -11,6 +11,7 @@ import { A4_SHEET, MAX_LABELS, ROLLS, checkCount, expandLabels, type Printer } f
 import type { LabelItem } from "@/lib/labels";
 import { adToBs, formatBs } from "@/lib/nepali-date";
 import { primaryButton } from "../../settings/staff/staff-ui";
+import { Photo } from "../products/product-table";
 import { A4Sheets, RollLabels, pageStyle } from "./label-sheet";
 
 // The Barcodes page's working part (T16): choose sizes and batches, set a
@@ -173,6 +174,7 @@ function ItemPicker({ items, chosen, onAdd, loose, lang, text }: {
             const added = chosen.some((c) => c.code === i.code);
             return (
               <li key={i.code} className="flex min-h-16 items-center gap-3 border-b border-divider py-2.5 last:border-b-0">
+                <Photo url={i.photoUrl} size="size-11" contain />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-body-sm font-semibold">{i.productName}</span>
                   <span className="block truncate text-caption text-text-muted">{i.size ?? text.oneSize} · {i.code}</span>
@@ -217,6 +219,7 @@ function ChosenRow({ item, loose, value, invalid, onCount, onRemove, lang, text 
   const name = `${itemName(item, text)} (${item.code})`;
   return (
     <li className="flex min-h-16 items-center gap-3 border-b border-divider py-2.5 last:border-b-0">
+      <Photo url={item.photoUrl} size="size-11" contain />
       <span className="min-w-0 flex-1">
         <label htmlFor={id} className="block truncate text-body-sm font-semibold">{item.productName}</label>
         <span className="block truncate text-caption text-text-muted">{item.size ?? text.oneSize} · {item.code}</span>

@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { getCurrentUser } from "./auth";
 import { sortLabelItems, type PrinterSwitches } from "./label-rules";
+import { loadPictures } from "./pictures";
 import type { Unit } from "./product-rules";
 import { createClient } from "./supabase/server";
 
@@ -17,6 +18,8 @@ export type LabelItem = {
   productId: string;
   productCode: string;
   productName: string;
+  /** The product's photo, or its category's. */
+  photoUrl: string | null;
   size: string | null;
   unit: Unit;
   /** Paisa, or null. */
@@ -40,12 +43,12 @@ const paisa = (v: number | string | null) => (v === null ? null : Number(v));
 /** Every live size and batch that can be labelled: by product name, then code. */
 export async function loadLabelItems(): Promise<LabelItem[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("label_items");
+  const [{ data, error }, picture] = await Promise.all([supabase.rpc("label_items"), loadPictures()]);
   if (error) throw new Error(`Couldn't read what can be labelled: ${error.message}`);
   return sortLabelItems(
     (data as ItemRow[]).map((r) => ({
       code: r.code, variantId: r.variant_id, batchId: r.batch_id, productId: r.product_id, productCode: r.product_code,
-      productName: r.product_name, size: r.size, unit: r.unit, mrp: paisa(r.mrp_paisa), price: paisa(r.price_paisa),
+      productName: r.product_name, photoUrl: picture(r.product_id), size: r.size, unit: r.unit, mrp: paisa(r.mrp_paisa), price: paisa(r.price_paisa),
       batchNo: r.batch_no, expiresOn: r.expires_on, onHand: Number(r.on_hand),
     })),
   );

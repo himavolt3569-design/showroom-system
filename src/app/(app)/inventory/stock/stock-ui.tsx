@@ -1,5 +1,6 @@
 import { CircleAlert, CircleCheck, PackageX } from "lucide-react";
 import Link from "next/link";
+import { Photo } from "../products/product-table";
 import { fill, type Lang, type Messages } from "@/lib/i18n";
 import { formatWhen } from "@/lib/nepali-date";
 import type { Unit } from "@/lib/product-rules";
@@ -89,8 +90,13 @@ export function MovementTable({ moves, full = false, canOpen, lang, text }: {
               <tr key={m.id} className="border-t border-divider text-[13px] align-top">
                 <td className="px-2.5 py-1.5 whitespace-nowrap">{formatWhen(m.at, lang)}</td>
                 <td className={`px-2.5 py-1.5 ${full ? "" : "whitespace-nowrap"}`}>
-                  {product(m)}
-                  {full && m.note && <span className="block text-caption text-text-muted">{m.note}</span>}
+                  <span className="flex items-center gap-2.5">
+                    <Photo url={m.photoUrl} size={full ? "size-9" : "size-8"} contain />
+                    <span>
+                      {product(m)}
+                      {full && m.note && <span className="block text-caption text-text-muted">{m.note}</span>}
+                    </span>
+                  </span>
                 </td>
                 <td className="px-2.5 py-1.5 whitespace-nowrap">{full || m.kind === "purchase" || m.kind === "transfer" ? kindText(m, text) : text.kinds[m.kind]}</td>
                 <td className="px-2.5 py-1.5 text-right">{qty(m)}</td>
@@ -105,8 +111,9 @@ export function MovementTable({ moves, full = false, canOpen, lang, text }: {
       {full && (
         <ul className="mt-2 md:hidden">
           {moves.map((m) => (
-            <li key={m.id} className="flex items-start justify-between gap-3 border-b border-divider py-2.5 last:border-b-0">
-              <span className="min-w-0">
+            <li key={m.id} className="flex items-start gap-3 border-b border-divider py-2.5 last:border-b-0">
+              <Photo url={m.photoUrl} size="size-10" contain />
+              <span className="min-w-0 flex-1">
                 <span className="block truncate text-body-sm">{product(m)}</span>
                 <span className="block text-caption text-text-muted">
                   {kindText(m, text)}

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, ImageOff } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { LIST_CLASS, openBeside, optionClass } from "./floating";
 
@@ -15,7 +15,24 @@ import { LIST_CLASS, openBeside, optionClass } from "./floating";
  * with it. With `name`, the value is sent with the form.
  */
 
-export type SelectOption = { value: string; label: string };
+/**
+ * `photo`: a product's picture (pictures.ts), shown small before the label in
+ * the list and in the box. Leave it out for choices that have no pictures.
+ */
+export type SelectOption = { value: string; label: string; photo?: string | null };
+
+/** A small square picture, or an empty one with an icon when there is none. */
+function Thumb({ url, size }: { url: string | null; size: string }) {
+  if (url) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={url} alt="" loading="lazy" decoding="async" className={`${size} shrink-0 rounded-md bg-surface object-contain`} />;
+  }
+  return (
+    <span aria-hidden="true" className={`${size} flex shrink-0 items-center justify-center rounded-md bg-green-tint text-green`}>
+      <ImageOff size={14} strokeWidth={1.5} />
+    </span>
+  );
+}
 
 type Props = {
   id?: string;
@@ -120,6 +137,7 @@ export function Select({ id, name, options, value, defaultValue, onChange, place
         onBlur={() => setOpen(false)}
         className={`flex w-full items-center gap-2 rounded-control border border-input-border bg-surface pr-3 pl-4 text-left text-charcoal aria-expanded:border-green aria-expanded:outline-2 aria-expanded:outline-green aria-invalid:border-danger disabled:bg-surface-muted disabled:text-text-muted ${height} ${className}`}
       >
+        {selected >= 0 && options[selected].photo !== undefined && <Thumb url={options[selected].photo ?? null} size="size-7" />}
         <span className={`min-w-0 flex-1 truncate ${selected < 0 ? "text-text-muted" : ""}`}>
           {selected >= 0 ? options[selected].label : (placeholder ?? "")}
         </span>
@@ -140,6 +158,7 @@ export function Select({ id, name, options, value, defaultValue, onChange, place
             onMouseMove={() => setActive(index)}
             className={optionClass(index === active)}
           >
+            {option.photo !== undefined && <Thumb url={option.photo ?? null} size="size-9" />}
             <span className={`min-w-0 flex-1 truncate ${index === selected ? "font-semibold" : ""}`}>{option.label}</span>
             {index === selected && <Check size={18} strokeWidth={2} aria-hidden="true" className="shrink-0 text-green" />}
           </li>

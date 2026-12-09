@@ -2,7 +2,7 @@ import "server-only";
 import { io } from "next/cache";
 import { canSeeCosts, loadCosts } from "./costs";
 import { can } from "./permissions";
-import { photoUrl } from "./photo-search";
+import { loadPictures } from "./pictures";
 import type { Unit } from "./product-rules";
 import { stockState, stockValue, type StockState } from "./stock-rules";
 import { createClient } from "./supabase/server";
@@ -76,6 +76,8 @@ export type Movement = {
   productId: string;
   productCode: string;
   productName: string;
+  /** The product's photo, or its category's (pictures.ts). */
+  photoUrl: string | null;
   batchNo: string | null;
   byName: string | null;
   /** For a purchase line (T15): our number of the bill it came from. */
@@ -94,7 +96,10 @@ type SizeRow = {
 
 export async function loadStockSizes(place: PlaceChoice): Promise<StockSize[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("stock_sizes", place === "all" ? { p_all: true } : { p_location: place });
+  const [{ data, error }, picture] = await Promise.all([
+    supabase.rpc("stock_sizes", place === "all" ? { p_all: true } : { p_location: place }),
+    loadPictures(),
+  ]);
   if (error) throw new Error(`Couldn't read stock: ${error.message}`);
   return (data as SizeRow[]).map((r) => {
     const onHand = Number(r.on_hand);
@@ -102,7 +107,7 @@ export async function loadStockSizes(place: PlaceChoice): Promise<StockSize[]> {
       variantId: r.variant_id, variantCode: r.variant_code, size: r.size, unit: r.unit, packSize: r.pack_size,
       lowAt: r.low_stock_at, price: r.price_paisa === null ? null : Number(r.price_paisa),
       productId: r.product_id, productCode: r.product_code, productName: r.product_name,
-      photoUrl: photoUrl(r.photo_path, "products"), categoryId: r.category_id, categoryName: r.category_name,
+      photoUrl: picture(r.product_id), categoryId: r.category_id, categoryName: r.category_name,
       onHand, datedBatches: r.dated_batches, state: stockState(onHand, r.low_stock_at),
     };
   });
@@ -135,12 +140,15 @@ type MovementRow = {
 /** The newest stock lines first, at one place or all. */
 export async function loadMovements(limit = 50, place: PlaceChoice = "all"): Promise<Movement[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("stock_movement_list", { p_limit: limit, ...(place === "all" ? {} : { p_location: place }) });
+  const [{ data, error }, picture] = await Promise.all([
+    supabase.rpc("stock_movement_list", { p_limit: limit, ...(place === "all" ? {} : { p_location: place }) }),
+    loadPictures(),
+  ]);
   if (error) throw new Error(`Couldn't read stock movements: ${error.message}`);
   return (data as MovementRow[]).map((r) => ({
     id: r.id, at: r.created_at, kind: r.kind, reason: r.reason, note: r.note, qty: r.qty, locationName: r.location_name,
     variantId: r.variant_id, variantCode: r.variant_code, size: r.size, unit: r.unit,
-    productId: r.product_id, productCode: r.product_code, productName: r.product_name, batchNo: r.batch_no, byName: r.created_by_name, billCode: r.bill_code,
+    productId: r.product_id, productCode: r.product_code, productName: r.product_name, photoUrl: picture(r.product_id), batchNo: r.batch_no, byName: r.created_by_name, billCode: r.bill_code,
     transferId: r.transfer_id, transferCode: r.transfer_code, otherPlace: r.other_place,
   }));
 }
