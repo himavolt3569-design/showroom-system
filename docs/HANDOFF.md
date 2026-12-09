@@ -1,10 +1,10 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-09, after **T16** (barcode labels) was approved, committed and pushed. **Updated the same day: T17 (scanning) is built, tested, approved ("Looks good") and committed as `d44e0ca` (+ this docs commit); not pushed to GitHub yet (ask first). Real-phone and USB-scanner tests are still the developer's to do.**
+- **Written:** 2026-12-09, after **T16** (barcode labels) was approved, committed and pushed. **Updated the same day: T17 (scanning) is built, tested, approved ("Looks good") and committed as `d44e0ca` (docs `555331f`) and **pushed** at the developer's request. Real-phone and USB-scanner tests are still the developer's to do.**
 - **State right now:**
   - **T1–T13, T15 and T16 are committed and pushed** to GitHub `main` (T16 = `6a9bc2b`, docs `e26ec48`). Docs-only commits after `e26ec48` (such as this handoff) may be local and not pushed yet: check `git status -sb` and push them with the next push (ask first).
   - **15 migrations, all pushed** (the last is `20261209134434_scanning.sql`, T17, pushed 2026-12-09 with the developer's OK).
-  - **T17 committed** (`d44e0ca`), not pushed; the developer's device checklist is in section 6. **Next: T23** (showroom counter). **T14 (write-offs) is not skipped:** it comes after T24, as the client asked (build order below). Section 6 also says what T14 needs, in case the developer wants it sooner.
+  - **T17 committed and pushed** (`d44e0ca`, docs `555331f`); the developer's device checklist is in section 6. **Next: T23** (showroom counter). **T14 (write-offs) is not skipped:** it comes after T24, as the client asked (build order below). Section 6 also says what T14 needs, in case the developer wants it sooner.
 - **For:** the next session, human or AI, starting with no memory of this one. Read this first, then:
   1. [tasks/todo.md](../tasks/todo.md): the work to do. **Follow the build order at its top** (T1–T13, T15 and T16 are ticked).
   2. [tasks/plan.md](../tasks/plan.md): why it's built that way.
@@ -329,7 +329,7 @@ Do these in order.
    - **USB scanner on the laptop:** press **Scan** in the top bar and scan a label without clicking anything: the card appears. Scan a few in a row.
    - **Refused camera:** block the camera in the browser and press Use camera: a red message says how to allow it.
    - **Unknown maker's barcode:** as Super Admin, scan one: "Add this barcode to a size" → pick the size → the next scan opens it.
-   - **Done:** the developer said "Looks good" → committed `d44e0ca` and a docs commit. **Push** when the developer asks (the Vercel site gets the scanner only after a push); then run this checklist on real devices.
+   - **Done:** the developer said "Looks good" → committed `d44e0ca` + docs `555331f`, pushed. Vercel builds from GitHub `main`, so the checklist can be run on the Vercel address once that build is live.
    Earlier notes on T17, for reference: read the 2026-12-09 additions in todo.md T17 and T23 first: the scanner must also work on an iPhone and keep scanning item after item for the counter. todo.md T17: **scanning a printed label opens the product and shows its expiry**; **tested on a cheap Android phone and with a USB scanner**. Spec: batch "own barcode, so scanning shows the expiry" (section 5, Q15); counter "phone-camera barcode scanning plus a pick list" (Q49); client question 10's default: **the maker's barcode works too**. plan.md's risk table: "use the browser's barcode reader where it exists, with a JavaScript fallback; test on a cheap Android early".
    - **What a scan must find, in this order:** a batch code (`product_batches.code`, e.g. `P0001-1-B1`) → that batch, its size and product, expiry; a size code (`product_variants.code`) → that size; the maker's barcode (`product_variants.barcode`) → that size; a product code (`P0001`) → the product. Trim, upper-case our codes. Live rows only; a deleted one could say "This item was deleted" (best guess).
    - **Lookup in the database:** a security-definer function, e.g. `find_by_code(p_code text)`, returning product, size, batch, expiry, warn days, prices (never cost), on hand. **Who may call it** is a question below. Add its PGlite checks to `supabase/checks/pglite-run.mjs`; push only after the dry run and the developer's OK.
