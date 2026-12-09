@@ -24,6 +24,39 @@ export async function clearTestRows(db: SupabaseClient) {
     if (error) console.warn(`Couldn't clear a test category: ${error.message}`);
   }
   await db.from("brands").update(gone).ilike("name", "E2E %").is("deleted_at", null);
+  await clearTestSuppliers(db);
+}
+
+/**
+ * Test suppliers (T15). A supplier with money to settle can't be deleted, and
+ * bills and payments are never changed, so a balance left by a failed run is
+ * settled first ("E2E cleanup"): live test bills are cancelled, money paid
+ * ahead by cancelling the test payments, anything still owed with a payment.
+ * Bills stay, cancelled or not, like every ledger line.
+ */
+async function clearTestSuppliers(db: SupabaseClient) {
+  const { data: suppliers } = await db.from("suppliers").select("id").ilike("name", "E2E %").is("deleted_at", null);
+  for (const { id } of (suppliers ?? []) as { id: string }[]) {
+    // Bills left live by a failed run: cancel them (the one change a bill
+    // allows). Their stock was already taken out above, line by line.
+    await db.from("purchase_bills").update({ cancelled_at: new Date().toISOString(), cancel_reason: "E2E cleanup" })
+      .eq("supplier_id", id).is("cancelled_at", null);
+    // Paid ahead: cancel the test payments (the one change a payment allows).
+    const before = await db.from("supplier_balances").select("balance_paisa").eq("supplier_id", id).single<{ balance_paisa: number }>();
+    if (Number(before.data?.balance_paisa ?? 0) < 0) {
+      await db.from("supplier_payments").update({ cancelled_at: new Date().toISOString(), cancel_reason: "E2E cleanup" })
+        .eq("supplier_id", id).is("cancelled_at", null);
+    }
+    const { data: balance } = await db.from("supplier_balances").select("balance_paisa").eq("supplier_id", id).single<{ balance_paisa: number }>();
+    const owed = Number(balance?.balance_paisa ?? 0);
+    if (owed > 0) {
+      await db.from("supplier_payments").insert({
+        supplier_id: id, paid_on: new Date().toISOString().slice(0, 10), amount_paisa: owed, method: "cash", note: "E2E cleanup",
+      });
+    }
+    const { error } = await db.from("suppliers").update({ deleted_at: new Date().toISOString() }).eq("id", id);
+    if (error) console.warn(`Couldn't clear a test supplier: ${error.message}`);
+  }
 }
 
 /**

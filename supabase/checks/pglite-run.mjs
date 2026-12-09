@@ -1,0 +1,395 @@
+// PGlite checks for the SQL rules (rebuilt in T15: 110 checks). Docker is not
+// running here, so migrations are tested on PGlite instead of `supabase start`.
+//   cd <scratch folder> && npm i @electric-sql/pglite@0.3
+//   cp <repo>/supabase/checks/pglite-run.mjs . && node pglite-run.mjs <repo>/supabase/migrations
+// It stubs the auth and storage schemas, runs every migration in order, then
+// runs each check in a transaction that is rolled back. Add checks per task.
+
+import { PGlite } from "@electric-sql/pglite";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const dir = process.argv[2];
+const db = new PGlite();
+
+await db.exec(`
+  create role anon nologin;
+  create role authenticated nologin;
+  create role service_role nologin bypassrls;
+  create schema auth;
+  create schema storage;
+  create schema extensions;
+  create table auth.users (id uuid primary key, email text, raw_app_meta_data jsonb default '{}', raw_user_meta_data jsonb default '{}');
+  create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid);
+  create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+  create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
+  create function auth.uid() returns uuid language sql stable as $$ select nullif(auth.jwt() ->> 'sub', '')::uuid $$;
+  grant usage on schema auth, storage, extensions, public to anon, authenticated, service_role;
+  grant execute on all functions in schema auth to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+`);
+
+for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
+  try {
+    await db.exec(readFileSync(join(dir, file), "utf8"));
+  } catch (e) {
+    console.error(`MIGRATION FAILED: ${file}: ${e.message}`);
+    process.exit(1);
+  }
+}
+console.log("migrations ok");
+
+// People.
+const U = {
+  admin: "00000000-0000-4000-8000-000000000001",
+  manager: "00000000-0000-4000-8000-000000000002",
+  store: "00000000-0000-4000-8000-000000000003",
+  accountant: "00000000-0000-4000-8000-000000000004",
+};
+for (const [name, id] of Object.entries(U)) {
+  await db.query(`insert into auth.users (id, email) values ($1, $2)`, [id, `${name}@t.test`]);
+}
+const role = async (name) => (await db.query(`select id from public.roles where name = $1`, [name])).rows[0].id;
+await db.query(`insert into public.profiles (id, full_name, email, role) values ($1, 'Admin', 'admin@t.test', 'super_admin')`, [U.admin]);
+await db.query(`insert into public.profiles (id, full_name, email, role_id) values ($1, 'Manager', 'manager@t.test', $2)`, [U.manager, await role("Manager")]);
+await db.query(`insert into public.profiles (id, full_name, email, role_id) values ($1, 'Store', 'store@t.test', $2)`, [U.store, await role("Storekeeper")]);
+await db.query(`insert into public.profiles (id, full_name, email, role_id) values ($1, 'Accountant', 'accountant@t.test', $2)`, [U.accountant, await role("Accountant")]);
+
+// Products: one size with no batches (S1), one with a dated batch (S2).
+const one = async (sql, params = []) => (await db.query(sql, params)).rows[0];
+const cat = (await one(`insert into public.categories (name) values ('Cleaners') returning id`)).id;
+const prod = (await one(`insert into public.products (name, category_id) values ('Harpic', $1) returning id`, [cat])).id;
+const S1 = (await one(`insert into public.product_variants (product_id, size, unit) values ($1, '500ml', 'bottle') returning id`, [prod])).id;
+const S2 = (await one(`insert into public.product_variants (product_id, size, unit) values ($1, '1L', 'bottle') returning id`, [prod])).id;
+const B2 = (await one(`insert into public.product_batches (variant_id, batch_no, expires_on) values ($1, 'L1', '2027-06-30') returning id`, [S2])).id;
+
+// ---------------------------------------------------------------- check tools
+let passed = 0;
+let failed = 0;
+function ok(name, cond, extra = "") {
+  if (cond) passed++;
+  else {
+    failed++;
+    console.log(`FAIL: ${name} ${extra}`);
+  }
+}
+
+/** One check: a transaction, rolled back at the end. */
+async function check(name, fn) {
+  await db.exec("begin");
+  try {
+    await fn(makeQ());
+  } catch (e) {
+    failed++;
+    console.log(`FAIL (threw): ${name}: ${e.message}`);
+  } finally {
+    await db.exec("rollback");
+  }
+}
+
+function makeQ() {
+  let n = 0;
+  const as = async (who) => {
+    await db.exec("reset role");
+    await db.query(`select set_config('request.jwt.claims', $1, true)`, [who ? JSON.stringify({ sub: U[who], role: "authenticated" }) : ""]);
+    if (who) await db.exec("set local role authenticated");
+  };
+  const q = async (who, sql, params = []) => {
+    await as(who);
+    const r = await db.query(sql, params);
+    await as(null);
+    return r.rows;
+  };
+  /** Runs sql and returns the error message, or null if it worked. */
+  const err = async (who, sql, params = []) => {
+    const sp = `sp${n++}`;
+    await db.exec(`savepoint ${sp}`);
+    try {
+      await as(who);
+      await db.query(sql, params);
+      await as(null);
+      await db.exec(`release savepoint ${sp}`);
+      return null;
+    } catch (e) {
+      await db.exec(`rollback to savepoint ${sp}`);
+      await as(null);
+      return `${e.code ?? ""} ${e.message}`;
+    }
+  };
+  return { q, err, as };
+}
+
+const switchOn = (q) => q("admin", `update public.company_settings set suppliers_on = true where id returning suppliers_on`);
+const addSupplier = async (q, who = "manager", name = "Reckitt Nepal") =>
+  (await q(who, `insert into public.suppliers (name) values ($1) returning id`, [name]))[0].id;
+const bill = (supplier, over = {}) =>
+  JSON.stringify({
+    supplier_id: supplier, bill_no: "INV-101", bill_date: "2026-12-08", discount_paisa: 5500, with_vat: true,
+    items: [
+      { variant_id: S1, qty: 24, unit_cost_paisa: 5000 },
+      { variant_id: S2, new_batch: { batch_no: "L2", expires_on: "2027-12-31" }, qty: 10, unit_cost_paisa: 12550 },
+    ],
+    ...over,
+  });
+const save = async (q, who, json) => (await q(who, `select public.save_purchase_bill($1::jsonb) as r`, [json]))[0].r;
+const onHand = async (q, variant) =>
+  Number((await q(null, `select coalesce(sum(qty), 0) as s from public.stock_movements where variant_id = $1`, [variant]))[0].s);
+
+// ---------------------------------------------------------------- checks
+
+await check("switch is off by default; nothing works", async ({ q, err }) => {
+  ok("off by default", (await q("manager", `select suppliers_on from public.company_settings`))[0]?.suppliers_on === false);
+  ok("everyone reads it (store)", (await q("store", `select suppliers_on from public.company_settings`)).length === 1);
+  ok("purchases_on false", (await q("admin", `select public.purchases_on() as v`))[0].v === false);
+  ok("may_purchase false even for Super Admin", (await q("admin", `select public.may_purchase() as v`))[0].v === false);
+  const e1 = await err("admin", `insert into public.suppliers (name) values ('X')`);
+  ok("off: Super Admin can't add a supplier", /row-level security/.test(e1 ?? ""), e1);
+  const s = (await q(null, `insert into public.suppliers (name) values ('Old') returning id`))[0].id;
+  ok("off: Super Admin reads no suppliers", (await q("admin", `select * from public.suppliers`)).length === 0);
+  const e2 = await err("admin", `select public.save_purchase_bill($1::jsonb)`, [bill(s)]);
+  ok("off: no bills", /purchases_off/.test(e2 ?? ""), e2);
+  const e3 = await err("manager", `select public.save_supplier_payment($1::jsonb)`, [JSON.stringify({ supplier_id: s, paid_on: "2026-12-08", amount_paisa: 100, method: "cash" })]);
+  ok("off: no payments", /purchases_off/.test(e3 ?? ""), e3);
+  ok("off: purchase_sizes empty", (await q("admin", `select * from public.purchase_sizes()`)).length === 0);
+});
+
+await check("only Super Admin switches it, and it is logged", async ({ q }) => {
+  const r = await q("manager", `update public.company_settings set suppliers_on = true where id returning id`);
+  ok("manager can't switch", r.length === 0);
+  ok("still off", (await q(null, `select suppliers_on from public.company_settings`))[0].suppliers_on === false);
+  ok("admin switches on", (await switchOn(q))[0]?.suppliers_on === true);
+  const log = await q(null, `select actor_id, new_values from public.audit_log where table_name = 'company_settings' and action = 'update'`);
+  ok("logged with actor", log.length === 1 && log[0].actor_id === U.admin && log[0].new_values.suppliers_on === true, JSON.stringify(log));
+});
+
+await check("suppliers: who may add and read; tidy; unique; checks", async ({ q, err }) => {
+  await switchOn(q);
+  const id = (await q("manager", `insert into public.suppliers (name, phone, address, pan_vat, contact_name) values ('  Reckitt   Nepal ', ' 9801234567 ', ' Balaju ', '301234567', ' Ram ') returning *`))[0];
+  ok("tidied", id.name === "Reckitt Nepal" && id.phone === "9801234567" && id.address === "Balaju" && id.contact_name === "Ram", JSON.stringify(id));
+  ok("created_by", id.created_by === U.manager);
+  ok("accountant reads", (await q("accountant", `select * from public.suppliers`)).length === 1);
+  ok("storekeeper reads none", (await q("store", `select * from public.suppliers`)).length === 0);
+  const e1 = await err("store", `insert into public.suppliers (name) values ('Y')`);
+  ok("storekeeper can't add", /row-level security/.test(e1 ?? ""), e1);
+  const e2 = await err("accountant", `insert into public.suppliers (name) values ('reckitt nepal')`);
+  ok("name unique, any case", /^23505/.test(e2 ?? ""), e2);
+  const e3 = await err("manager", `insert into public.suppliers (name, pan_vat) values ('Z', '12345')`);
+  ok("PAN must be 9 digits", /^23514/.test(e3 ?? ""), e3);
+  const e4 = await err("manager", `insert into public.suppliers (name, photo_path) values ('Z', '../x.png')`);
+  ok("photo path shape", /^23514/.test(e4 ?? ""), e4);
+  ok("good photo path", (await err("manager", `insert into public.suppliers (name, photo_path) values ('Z2', $1)`, [`${U.admin}/1733700000000.webp`])) === null);
+  const e5 = await err("manager", `insert into public.suppliers (name, created_by) values ('Q', $1)`, [U.admin]);
+  ok("no created_by from people", /permission denied/.test(e5 ?? ""), e5);
+  ok("logged", (await q(null, `select 1 from public.audit_log where table_name = 'suppliers' and action = 'insert' and actor_id = $1`, [U.manager])).length >= 1);
+});
+
+await check("a bill saves totals, items and stock lines", async ({ q, err }) => {
+  await switchOn(q);
+  const s = await addSupplier(q);
+  const r = await save(q, "manager", bill(s));
+  ok("code", /^PB\d{4}$/.test(r.code), r.code);
+  const b = (await q("manager", `select * from public.purchase_bills where id = $1`, [r.id]))[0];
+  ok("totals", Number(b.subtotal_paisa) === 245500 && Number(b.discount_paisa) === 5500 && Number(b.vat_paisa) === 31200 && Number(b.total_paisa) === 271200, JSON.stringify(b));
+  ok("by manager, at main warehouse", b.created_by === U.manager && b.location_id === (await q(null, `select public.default_location() as l`))[0].l);
+  const items = await q("manager", `select * from public.purchase_bill_items where bill_id = $1 order by sort`, [r.id]);
+  ok("2 items", items.length === 2 && Number(items[0].line_paisa) === 120000 && Number(items[1].line_paisa) === 125500);
+  ok("new batch made", items[1].batch_id && (await q(null, `select batch_no from public.product_batches where id = $1`, [items[1].batch_id]))[0].batch_no === "L2");
+  const lines = await q(null, `select * from public.stock_movements where purchase_item_id = any($1::uuid[]) order by qty desc`, [items.map((i) => i.id)]);
+  ok("2 purchase lines", lines.length === 2 && lines.every((l) => l.kind === "purchase" && l.created_by === U.manager && l.reason === null));
+  ok("on hand S1 24", (await onHand(q, S1)) === 24);
+  ok("on hand S2 10", (await onHand(q, S2)) === 10);
+  const list = await q("store", `select kind, qty, bill_code from public.stock_movement_list(10)`);
+  ok("stock list shows the bill", list.length === 2 && list.every((l) => l.bill_code === r.code), JSON.stringify(list));
+  const named = await q("accountant", `select * from public.purchase_bill_lines($1)`, [r.id]);
+  ok("bill lines with names", named.length === 2 && named[0].product_name === "Harpic" && named[1].batch_no === "L2");
+  ok("store: no bill lines", (await q("store", `select * from public.purchase_bill_lines($1)`, [r.id])).length === 0);
+  ok("store: no bills", (await q("store", `select * from public.purchase_bills`)).length === 0);
+  ok("no cost copied to product_costs", (await q(null, `select * from public.product_costs`)).length === 0);
+  ok("bill logged", (await q(null, `select 1 from public.audit_log where table_name = 'purchase_bills' and actor_id = $1`, [U.manager])).length === 1);
+  const bal = (await q("manager", `select * from public.supplier_balances where supplier_id = $1`, [s]))[0];
+  ok("balance = total", Number(bal.balance_paisa) === 271200 && Number(bal.billed_paisa) === 271200 && Number(bal.paid_paisa) === 0);
+  const e = await err("manager", `select public.save_purchase_bill($1::jsonb)`, [bill(s, { bill_no: " inv-101 " })]);
+  ok("same bill number for the same supplier refused", /^23505.*purchase_bills_no_key/.test(e ?? ""), e);
+  const s2 = await addSupplier(q, "manager", "Other");
+  ok("same number for another supplier ok", (await err("manager", `select public.save_purchase_bill($1::jsonb)`, [bill(s2, { items: [{ variant_id: S1, qty: 1, unit_cost_paisa: 1 }] , discount_paisa: 0 })])) === null);
+});
+
+await check("bill rules", async ({ q, err }) => {
+  await switchOn(q);
+  const s = await addSupplier(q);
+  const one = (over) => bill(s, { discount_paisa: 0, items: [{ variant_id: S1, qty: 1, unit_cost_paisa: 100 }], ...over });
+  const cases = [
+    ["dated size needs a batch", one({ items: [{ variant_id: S2, qty: 1, unit_cost_paisa: 100 }] }), /batch_needed/],
+    ["existing batch ok", one({ items: [{ variant_id: S2, batch_id: B2, qty: 1, unit_cost_paisa: 100 }] }), null],
+    ["batch of another size", one({ items: [{ variant_id: S1, batch_id: B2, qty: 1, unit_cost_paisa: 100 }] }), /batch_mismatch/],
+    ["future date", one({ bill_date: "2099-01-01" }), /bad_date/],
+    ["no date", one({ bill_date: null }), /bad_date/],
+    ["discount above items", one({ discount_paisa: 101 }), /bad_discount/],
+    ["discount = items ok", one({ discount_paisa: 100, bill_no: "D1" }), null],
+    ["minus discount", one({ discount_paisa: -1 }), /bad_discount/],
+    ["no items", one({ items: [] }), /no_items/],
+    ["qty 0", one({ items: [{ variant_id: S1, qty: 0, unit_cost_paisa: 100 }] }), /bad_qty/],
+    ["qty 1.5", one({ items: [{ variant_id: S1, qty: 1.5, unit_cost_paisa: 100 }] }), /bad_qty/],
+    ["qty as text", one({ items: [{ variant_id: S1, qty: "1", unit_cost_paisa: 100 }] }), /bad_qty/],
+    ["cost 0", one({ items: [{ variant_id: S1, qty: 1, unit_cost_paisa: 0 }] }), /bad_cost/],
+    ["empty bill no", one({ bill_no: "  " }), /^23514/],
+    ["no supplier", one({ supplier_id: null }), /supplier_deleted/],
+    ["101 items", one({ items: Array.from({ length: 101 }, () => ({ variant_id: S1, qty: 1, unit_cost_paisa: 1 })) }), /too_many_items/],
+  ];
+  let k = 0;
+  for (const [name, json0, want] of cases) {
+    const parsed = JSON.parse(json0);
+    const json = JSON.stringify({ ...parsed, bill_no: parsed.bill_no === "  " ? "  " : `C${k++}` });
+    const e = await err("manager", `select public.save_purchase_bill($1::jsonb)`, [json]);
+    ok(name, want === null ? e === null : want.test(e ?? ""), e);
+  }
+  const e1 = await err("store", `select public.save_purchase_bill($1::jsonb)`, [one({})]);
+  ok("storekeeper not allowed", /^42501.*not_allowed/.test(e1 ?? ""), e1);
+  ok("accountant allowed", (await err("accountant", `select public.save_purchase_bill($1::jsonb)`, [one({ bill_no: "A1" })])) === null);
+  // VAT rounding: 50 paisa → 6.5 → 7.
+  const r = await save(q, "manager", one({ bill_no: "V1", with_vat: true, items: [{ variant_id: S1, qty: 1, unit_cost_paisa: 50 }] }));
+  ok("vat rounds half up", Number((await q("manager", `select vat_paisa from public.purchase_bills where id = $1`, [r.id]))[0].vat_paisa) === 7);
+  // A deleted supplier, size or product.
+  const gone = await addSupplier(q, "manager", "Gone");
+  await q(null, `update public.suppliers set deleted_at = now() where id = $1`, [gone]);
+  const e2 = await err("manager", `select public.save_purchase_bill($1::jsonb)`, [one({ bill_no: "Z9", supplier_id: gone })]);
+  ok("deleted supplier refused", /supplier_deleted/.test(e2 ?? ""), e2);
+  const e3 = await err("manager", `select public.save_supplier_payment($1::jsonb)`, [JSON.stringify({ supplier_id: gone, paid_on: "2026-12-08", amount_paisa: 1, method: "cash" })]);
+  ok("no payment to a deleted supplier", /supplier_deleted/.test(e3 ?? ""), e3);
+});
+
+await check("deleted size refused; person switch off refused", async ({ q, err }) => {
+  await switchOn(q);
+  const s = await addSupplier(q);
+  const S3 = (await q(null, `insert into public.product_variants (product_id, size, unit) values ($1, '2L', 'bottle') returning id`, [prod]))[0].id;
+  await q(null, `update public.product_variants set deleted_at = now() where id = $1`, [S3]);
+  const e = await err("manager", `select public.save_purchase_bill($1::jsonb)`, [bill(s, { discount_paisa: 0, items: [{ variant_id: S3, qty: 1, unit_cost_paisa: 1 }] })]);
+  ok("deleted size", /size_deleted/.test(e ?? ""), e);
+  await q(null, `insert into public.person_permissions (profile_id, permission_key, allowed) values ($1, 'purchase.manage', false)`, [U.manager]);
+  const e2 = await err("manager", `select public.save_purchase_bill($1::jsonb)`, [bill(s)]);
+  ok("person switch off", /not_allowed/.test(e2 ?? ""), e2);
+  ok("person switch off: reads none", (await q("manager", `select * from public.suppliers`)).length === 0);
+});
+
+await check("people can't write bills, items or purchase lines directly", async ({ q, err }) => {
+  await switchOn(q);
+  const s = await addSupplier(q);
+  const loc = (await q(null, `select public.default_location() as l`))[0].l;
+  const e1 = await err("admin", `insert into public.purchase_bills (supplier_id, bill_no, bill_date, location_id, subtotal_paisa, total_paisa) values ($1, 'X', '2026-12-01', $2, 1, 1)`, [s, loc]);
+  ok("no insert on bills", /permission denied/.test(e1 ?? ""), e1);
+  const e2 = await err("manager", `insert into public.stock_movements (location_id, variant_id, qty, kind) values ($1, $2, 5, 'purchase')`, [loc, S1]);
+  ok("no purchase lines from people", /row-level security|permission denied/.test(e2 ?? ""), e2);
+  const e3 = await err("manager", `insert into public.supplier_payments (supplier_id, paid_on, amount_paisa, method) values ($1, '2026-12-01', 1, 'cash')`, [s]);
+  ok("no insert on payments", /permission denied/.test(e3 ?? ""), e3);
+  const r = await save(q, "manager", bill(s));
+  const e4 = await err("admin", `update public.purchase_bills set note = 'x' where id = $1`, [r.id]);
+  ok("no update on bills for people", /permission denied/.test(e4 ?? ""), e4);
+  const e5 = await err(null, `update public.purchase_bills set total_paisa = total_paisa where id = $1`, [r.id]);
+  ok("owner can't change a bill", /purchase_is_final/.test(e5 ?? ""), e5);
+  const e6 = await err(null, `delete from public.purchase_bill_items where bill_id = $1`, [r.id]);
+  ok("owner can't delete items", /purchase_is_final/.test(e6 ?? ""), e6);
+  const e7 = await err(null, `update public.purchase_bill_items set qty = 1 where bill_id = $1`, [r.id]);
+  ok("owner can't change items", /purchase_is_final/.test(e7 ?? ""), e7);
+  const e8 = await err(null, `truncate public.purchase_bills cascade`);
+  ok("no truncate", /ledger_is_final|purchase_is_final/.test(e8 ?? ""), e8);
+  const e9 = await err(null, `update public.purchase_bills set cancelled_at = now(), cancel_reason = 'x', note = 'sneaky' where id = $1`, [r.id]);
+  ok("cancel can't change other fields", /purchase_is_final/.test(e9 ?? ""), e9);
+});
+
+await check("cancel a bill: stock goes back out; reason; once; number free again", async ({ q, err }) => {
+  await switchOn(q);
+  const s = await addSupplier(q);
+  const r = await save(q, "manager", bill(s));
+  const e1 = await err("manager", `select public.cancel_purchase_bill($1, '  ')`, [r.id]);
+  ok("reason needed", /bad_reason/.test(e1 ?? ""), e1);
+  const e0 = await err("store", `select public.cancel_purchase_bill($1, 'x')`, [r.id]);
+  ok("storekeeper can't cancel", /not_allowed/.test(e0 ?? ""), e0);
+  await q("accountant", `select public.cancel_purchase_bill($1, ' wrong   supplier ')`, [r.id]);
+  const b = (await q("manager", `select * from public.purchase_bills where id = $1`, [r.id]))[0];
+  ok("cancelled by accountant", b.cancelled_at && b.cancelled_by === U.accountant && b.cancel_reason === "wrong supplier", JSON.stringify(b));
+  ok("S1 back to 0", (await onHand(q, S1)) === 0);
+  ok("S2 back to 0", (await onHand(q, S2)) === 0);
+  const lines = await q(null, `select qty, kind, created_by from public.stock_movements where qty < 0`);
+  ok("two minus purchase lines", lines.length === 2 && lines.every((l) => l.kind === "purchase" && l.created_by === U.accountant));
+  const e2 = await err("manager", `select public.cancel_purchase_bill($1, 'again')`, [r.id]);
+  ok("only once", /already_cancelled/.test(e2 ?? ""), e2);
+  ok("balance back to 0", Number((await q("manager", `select balance_paisa from public.supplier_balances where supplier_id = $1`, [s]))[0].balance_paisa) === 0);
+  ok("same bill number again ok", (await err("manager", `select public.save_purchase_bill($1::jsonb)`, [bill(s, { items: [{ variant_id: S1, qty: 1, unit_cost_paisa: 10000 }] })])) === null);
+  ok("cancel logged", (await q(null, `select 1 from public.audit_log where table_name = 'purchase_bills' and action = 'update' and actor_id = $1`, [U.accountant])).length === 1);
+});
+
+await check("cancel refused when the stock is gone", async ({ q, err }) => {
+  await switchOn(q);
+  const s = await addSupplier(q);
+  const r = await save(q, "manager", bill(s));
+  await q("manager", `select public.move_stock($1::jsonb)`, [JSON.stringify({ variant_id: S1, kind: "out", qty: 20, reason: "given" })]);
+  const e = await err("manager", `select public.cancel_purchase_bill($1, 'wrong')`, [r.id]);
+  ok("not_enough", /not_enough/.test(e ?? ""), e);
+  ok("bill still live", (await q("manager", `select cancelled_at from public.purchase_bills where id = $1`, [r.id]))[0].cancelled_at === null);
+  ok("S2 untouched", (await onHand(q, S2)) === 10);
+});
+
+await check("payments and balance; delete rule; deleted items", async ({ q, err }) => {
+  await switchOn(q);
+  const s = await addSupplier(q);
+  await save(q, "manager", bill(s));
+  const pay = (over = {}) => JSON.stringify({ supplier_id: s, paid_on: "2026-12-08", amount_paisa: 100000, method: "cheque", reference: " CHQ 12 ", ...over });
+  const p1 = (await q("accountant", `select public.save_supplier_payment($1::jsonb) as id`, [pay()]))[0].id;
+  const row = (await q("manager", `select * from public.supplier_payments where id = $1`, [p1]))[0];
+  ok("payment saved, tidy, by accountant", row.reference === "CHQ 12" && row.created_by === U.accountant, JSON.stringify(row));
+  ok("balance 171200", Number((await q("manager", `select balance_paisa from public.supplier_balances where supplier_id = $1`, [s]))[0].balance_paisa) === 171200);
+  for (const [name, json, want] of [
+    ["future", pay({ paid_on: "2099-01-01" }), /bad_date/],
+    ["amount 0", pay({ amount_paisa: 0 }), /^23514/],
+    ["amount text", pay({ amount_paisa: "5" }), /bad_amount/],
+    ["method", pay({ method: "gold" }), /^23514/],
+  ]) {
+    const e = await err("manager", `select public.save_supplier_payment($1::jsonb)`, [json]);
+    ok(`payment: ${name}`, want.test(e ?? ""), e);
+  }
+  const e0 = await err("store", `select public.save_supplier_payment($1::jsonb)`, [pay()]);
+  ok("storekeeper can't pay", /not_allowed/.test(e0 ?? ""), e0);
+  const e1 = await err("manager", `update public.suppliers set deleted_at = now() where id = $1`, [s]);
+  ok("can't delete with a balance", /supplier_has_balance/.test(e1 ?? ""), e1);
+  await q("manager", `select public.cancel_supplier_payment($1, 'bounced')`, [p1]);
+  ok("cancelled payment leaves balance", Number((await q("manager", `select balance_paisa from public.supplier_balances where supplier_id = $1`, [s]))[0].balance_paisa) === 271200);
+  const e2 = await err("manager", `select public.cancel_supplier_payment($1, 'again')`, [p1]);
+  ok("payment cancelled once", /already_cancelled/.test(e2 ?? ""), e2);
+  await q("manager", `select public.save_supplier_payment($1::jsonb)`, [pay({ amount_paisa: 271200, method: "cash", reference: null })]);
+  ok("delete when settled", (await err("manager", `update public.suppliers set deleted_at = now() where id = $1`, [s])) === null);
+  const del = (await q("admin", `select * from public.deleted_items where table_name = 'suppliers'`))[0];
+  ok("in Deleted items, stamped", del?.label === "Reckitt Nepal" && del.deleted_by === U.manager, JSON.stringify(del));
+  ok("restore", (await err("admin", `update public.suppliers set deleted_at = null where id = $1`, [s])) === null);
+  // Overpaid also counts as a balance.
+  await q("manager", `select public.save_supplier_payment($1::jsonb)`, [pay({ amount_paisa: 5, method: "cash", reference: null })]);
+  const e3 = await err("manager", `update public.suppliers set deleted_at = now() where id = $1`, [s]);
+  ok("can't delete when paid in advance", /supplier_has_balance/.test(e3 ?? ""), e3);
+});
+
+await check("switched off again: bills hidden and frozen", async ({ q, err }) => {
+  await switchOn(q);
+  const s = await addSupplier(q);
+  const r = await save(q, "manager", bill(s));
+  await q("admin", `update public.company_settings set suppliers_on = false where id`);
+  ok("bills hidden", (await q("manager", `select * from public.purchase_bills`)).length === 0);
+  ok("balances hidden", (await q("admin", `select * from public.supplier_balances`)).length === 0);
+  const e = await err("manager", `select public.cancel_purchase_bill($1, 'x')`, [r.id]);
+  ok("can't cancel", /purchases_off/.test(e ?? ""), e);
+  ok("stock lines still count", (await onHand(q, S1)) === 24);
+});
+
+await check("stock in and out still work as before (T13)", async ({ q, err }) => {
+  ok("in", (await err("store", `select public.move_stock($1::jsonb)`, [JSON.stringify({ variant_id: S1, kind: "in", qty: 5 })])) === null);
+  const e = await err("store", `select public.move_stock($1::jsonb)`, [JSON.stringify({ variant_id: S2, kind: "in", qty: 5 })]);
+  ok("in: dated size needs batch", /batch_needed/.test(e ?? ""), e);
+  ok("out", (await err("store", `select public.move_stock($1::jsonb)`, [JSON.stringify({ variant_id: S1, kind: "out", qty: 5, reason: "given" })])) === null);
+  const e2 = await err("store", `select public.move_stock($1::jsonb)`, [JSON.stringify({ variant_id: S1, kind: "out", qty: 1, reason: "given" })]);
+  ok("never below zero", /not_enough/.test(e2 ?? ""), e2);
+  const list = await q("store", `select kind, bill_code from public.stock_movement_list(5)`);
+  ok("list works, no bill", list.length === 2 && list.every((l) => l.bill_code === null));
+});
+
+console.log(`${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

@@ -147,9 +147,12 @@ const PHOTO_SIZE = 320;
 
 /**
  * Picks a photo and makes it small (a 320px square WebP) before it is sent, so
- * it uploads fast on a slow connection and fits the 500 KB limit.
+ * it uploads fast on a slow connection and fits the 500 KB limit. Also used
+ * by the Supplier form (T15).
  */
-function PhotoPicker({ text, photoUrl, invalid }: { text: Messages["staff"]; photoUrl: string | null; invalid: boolean }) {
+export function PhotoPicker({ text, photoUrl, invalid }: {
+  text: Pick<Messages["staff"], "photoAdd" | "photoChange" | "photoHint">; photoUrl: string | null; invalid: boolean;
+}) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(photoUrl);
   const inputId = useId();

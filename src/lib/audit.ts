@@ -30,7 +30,7 @@ export type Names = { people: Map<string, string>; roles: Map<string, string>; c
 
 export async function loadNames(): Promise<Names> {
   const admin = createAdminClient();
-  const [people, roles, categories, subs, brands, products, sizes, batches, locations] = await Promise.all([
+  const [people, roles, categories, subs, brands, products, sizes, batches, locations, suppliers, bills] = await Promise.all([
     admin.from("profiles").select("id, full_name"),
     admin.from("roles").select("id, name"),
     admin.from("categories").select("id, name"),
@@ -40,8 +40,10 @@ export async function loadNames(): Promise<Names> {
     admin.from("product_variants").select("id, code, size, product_id"),
     admin.from("product_batches").select("id, batch_no, variant_id"),
     admin.from("locations").select("id, name"),
+    admin.from("suppliers").select("id, name"),
+    admin.from("purchase_bills").select("id, code, bill_no"),
   ]);
-  for (const result of [people, roles, categories, subs, brands, products, sizes, batches, locations]) {
+  for (const result of [people, roles, categories, subs, brands, products, sizes, batches, locations, suppliers, bills]) {
     if (result.error) throw new Error(`Couldn't read names for the log: ${result.error.message}`);
   }
   const catalog = new Map<string, string>();
@@ -62,6 +64,8 @@ export async function loadNames(): Promise<Names> {
     catalog.set(b.id, `${catalog.get(b.variant_id) ?? "—"} · ${b.batch_no}`);
   }
   for (const l of locations.data as { id: string; name: string }[]) catalog.set(l.id, l.name);
+  for (const s of suppliers.data as { id: string; name: string }[]) catalog.set(s.id, s.name);
+  for (const b of bills.data as { id: string; code: string; bill_no: string }[]) catalog.set(b.id, `${b.code} (${b.bill_no})`);
   return {
     people: new Map((people.data as { id: string; full_name: string }[]).map((p) => [p.id, p.full_name])),
     roles: new Map((roles.data as { id: string; name: string }[]).map((r) => [r.id, r.name])),

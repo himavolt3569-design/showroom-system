@@ -37,8 +37,9 @@ export function StockBadge({ state, text }: { state: StockState; text: Text }) {
   );
 }
 
-/** "Stock in", or "Stock out · To showroom". */
-export function kindText(m: Pick<Movement, "kind" | "reason">, text: Text): string {
+/** "Stock in", "Stock out · To showroom", "Purchase · PB0003" or "Purchase cancelled · PB0003". */
+export function kindText(m: Pick<Movement, "kind" | "reason" | "qty" | "billCode">, text: Text): string {
+  if (m.kind === "purchase") return `${m.qty < 0 ? text.purchaseCancelled : text.kinds.purchase}${m.billCode ? ` · ${m.billCode}` : ""}`;
   return m.reason ? `${text.kinds[m.kind]} · ${text.reasonShort[m.reason]}` : text.kinds[m.kind];
 }
 
@@ -84,7 +85,7 @@ export function MovementTable({ moves, full = false, canOpen, lang, text }: {
                   {product(m)}
                   {full && m.note && <span className="block text-caption text-text-muted">{m.note}</span>}
                 </td>
-                <td className="px-2.5 py-1.5 whitespace-nowrap">{full ? kindText(m, text) : text.kinds[m.kind]}</td>
+                <td className="px-2.5 py-1.5 whitespace-nowrap">{full || m.kind === "purchase" ? kindText(m, text) : text.kinds[m.kind]}</td>
                 <td className="px-2.5 py-1.5 text-right">{qty(m)}</td>
                 {full && <td className="px-2.5 py-1.5">{m.batchNo ?? "—"}</td>}
                 <td className="px-2.5 py-1.5 whitespace-nowrap">{full ? (m.byName ?? "—") : m.locationName}</td>

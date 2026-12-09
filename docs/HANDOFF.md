@@ -1,10 +1,10 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-09, for a **fresh session** (developer's request), after **T13** (the warehouse stock ledger) was committed and pushed.
+- **Written:** 2026-12-09, after **T15** (suppliers and purchase bills) was built.
 - **State right now:**
-  - **T1–T13 are committed and pushed** to GitHub `main` (T13 = `0081847`, handoff `f82e8b3`). **All 12 migrations are pushed** to the database. The working tree is clean apart from this handoff.
-  - **Next: T15, suppliers and purchase bills** (section 6). The developer chose T15 over T14 on 2026-12-09: **T14 (write-offs) stays after T24**, as the client's build order says.
-  - The developer's click-through of T13 may still be to come; if they report a fix, do it first, in its own commit.
+  - **T1–T13 are committed and pushed** to GitHub `main` (T13 = `0081847`). The developer clicked through T13: nothing to fix.
+  - **T15 is built, tested and NOT committed** (working tree). Its migration `20261209082021_purchases.sql` **is pushed** (13 migrations live). **Waiting for the developer's click-through**, then commit (and push only if asked).
+  - **Next after the T15 commit: T16, barcode labels** (section 6). T14 (write-offs) stays after T24.
 - **For:** the next session, human or AI, starting with no memory of this one. Read this first, then:
   1. [tasks/todo.md](../tasks/todo.md): the work to do. **Follow the build order at its top** (T1–T13 are ticked).
   2. [tasks/plan.md](../tasks/plan.md): why it's built that way.
@@ -53,6 +53,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | T11 | `4c6852a` | Cost price per size and profit on cost, Prem Sir only |
 | T12 | `faef268` | Batches (batch number, expiry, warranty, own code), warning days per product, Batches card on the product page, Expiry Alerts page |
 | T13 | `0081847` | Places (Main warehouse), the stock ledger (insert only), Stock page with Stock in / Stock out, "Low stock at" per size, stock on the Products and Categories pages, delete rules for anything with stock |
+| T15 | *(not committed)* | Settings → General with the suppliers switch, Suppliers (balance owed, payments), Purchase bills (items, new batches, discount, optional 13% VAT) that post stock, cancel instead of edit, Prem Sir's "Use as my cost" |
 
 **What T15 and later build on:**
 
@@ -81,7 +82,9 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   - **Code:** `src/lib/stock-rules.ts` (sums, `stockState`, `stockValue`, `stockAlertOrder`; tested), `src/lib/validation/stock.ts` (`checkStockMove`, `checkLowStock`; tested), `src/lib/stock.ts` (server: `loadStockSizes`, `loadStockPiles`, `loadMovements`, **`loadStockSummary()`** for the number cards, `canSeeStock()`).
   - **Stock value:** at selling price for staff; **at cost for Prem Sir** (from `loadCosts`); sizes with stock but no price/cost are left out and counted in the card's note.
 
-**Tests now:** lint, build, **215 unit tests** and **27 end-to-end tests** pass (full e2e run 2026-12-09; `stock.spec.ts` run twice). SQL rules were checked on PGlite (**77 checks for T13**; the harness `run.mjs` lived in the session scratchpad and will be gone; see section 5 to rebuild it).
+- **Suppliers and purchases (T15):** see "T15 notes" in section 4.
+
+**Tests now:** lint, build, **242 unit tests** pass; e2e: **31 tests** (`purchases.spec.ts` run twice, plus stock, records and product-list re-run 2026-12-09). SQL rules: **110 PGlite checks for T15**, and the harness now lives in the repo: **`supabase/checks/pglite-run.mjs`** (how to run it is at its top).
 
 **Live data in the database** (made by the developer while trying things; leave alone unless asked): categories **Noodles**, **Harpic**, **bed**, **toilet cleaner**; brand **Noodles**; products **adfg** (P0016, with a batch **LOR1**, **13 ml on hand**: someone logged in as E2E Test Admin put 100 in and took 87 out on 2026-12-09, not this session's tests) and **toilet cleaner** (P0023). Test rows are named "E2E …" and sit in Deleted items; **test stock lines stay in the ledger for ever** (emptied with "Other · E2E cleanup" lines), which is how a ledger works.
 
@@ -201,7 +204,14 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   5. App: Batches card, Expiry Alerts page (menu link needs `expiry.view`), "Warn before expiry (days)" on the product form, change-log and Deleted-items names for batches, labels in English and Nepali.
   6. `e2e/batches.spec.ts` (2 tests), laptop and phone screenshots; developer clicked through → committed `faef268`, pushed; handoff `fd0bd92`.
 
-- **T13 (last session, 2026-12-09):**
+- **T15 notes (2026-12-09, this session):**
+  1. **Developer's answers** (also in todo.md T15): a bill never changes Prem Sir's cost (he sees it beside his own and can copy it); bills **and payments** with a balance per supplier; bills are **cancelled, never edited** (payments too); a supplier has name (only required), address, phone, PAN/VAT (9 digits), contact person, photo; **VAT 13% is a tick box per bill**, on (items − discount); everyone with "Manage purchases" sees every bill and its costs.
+  2. **Database** (`20261209082021_purchases.sql`): `company_settings` (one row, `suppliers_on`, default off; Super Admin changes it, everyone reads it), `purchases_on()`, **`may_purchase()`** = switch AND `purchase.manage` (every policy uses it, so **off means off for Prem Sir too**); `suppliers` (T9 pattern, private `supplier-photos` bucket, can't be deleted while the balance isn't 0); `purchase_bills` (code `PB0001…`, supplier's bill number unique per supplier among live bills, bill date AD and not after Nepal's today, totals checked by the table), `purchase_bill_items` (`line_paisa` generated), `supplier_payments` (cash, bank, cheque, wallet); all three are **final** (`purchase_is_final()`: only a one-time cancel is allowed, even for the owner); view `supplier_balances`. **Ledger:** new kind **`purchase`** with `stock_movements.purchase_item_id`; `stock_movement_check()` treats purchase + like stock in (batch needed for dated sizes); `stock_movement_list()` now also returns `bill_id`, `bill_code`. **Write functions** (security definer, check switch then permission): `save_purchase_bill(p)`, `cancel_purchase_bill(id, reason)` (refused with `not_enough` if the stock is gone), `save_supplier_payment(p)`, `cancel_supplier_payment(id, reason)`. **Read functions:** `purchase_sizes()`, `purchase_batches()`, `purchase_bill_lines(bill)`. Latest `deleted_items` view is in this file (adds suppliers).
+  3. **App:** `src/lib/purchases.ts` (`purchasesOn()`, `canPurchase()`, loaders, `loadPurchaseSummary()` for the 4 cards: suppliers, to pay, bought and paid this **BS month**), `src/lib/purchase-rules.ts` (`vatOn`, `billTotals`, `bsMonthRange`), `src/lib/validation/purchase.ts`. Pages copy the Stock page (no mockup): `/settings` (General: `SwitchList`, read-only for staff), `/purchase`, `/purchase/new` (type-or-pick supplier that can add one by name, item boxes, live totals, Prem Sir sees "Your cost" under each item), `/purchase/[id]` (cancel with reason, Prem Sir's "Use as my cost"), `/suppliers` (`?show=owed`), `/suppliers/new`, `/suppliers/[id]` (edit, balance, record and cancel payments, bills, delete). The menu hides Purchase and Suppliers when off (`app-shell.tsx` drops `purchase.manage`). Stock lines read "Purchase · PB0003" / "Purchase cancelled · PB0003". Change log names suppliers, bills, items, payments, company settings. The staff form's `PhotoPicker` is now exported and reused.
+  4. **Test data:** bills can't be deleted, so test runs used up bill numbers **PB0002–PB0009** (all cancelled, under "E2E …" suppliers, now deleted; two left live by failed runs were cancelled by hand with their "E2E cleanup" payments, and `clearTestRows()` now does that itself). The developer's own supplier **"test"** and bill **PB0001** (and later ones) are live data: leave them. `clearTestRows()` now settles and deletes "E2E …" suppliers.
+  5. **The switch is ON** in the live database (the developer turned it on while clicking through). The e2e spec puts it back as it found it.
+
+- **T13 (2026-12-09):**
   1. **Developer's answers** (one at a time): stock counted in the size's own unit, whole numbers; stock-out reasons "Sent to showroom", "Given out", "Other" + note (damaged → T14 write-offs); stock in needs a batch **only if the size has batches with an expiry date**; **never below zero**; "Low stock at" **per size, default 10**.
   2. Tests first (`stock-rules.test.ts`, `validation/stock.test.ts`, low-stock tests in `validation/product.test.ts`, `formatWhen`, `moneyCard`), then the code.
   3. `20261209064741_stock.sql`, **77 PGlite checks** (in/out, never below zero per pile, batch rules, new batch with stock, ledger final even for the owner, who sees what, delete rules, `save_product` low stock, change log, 300 random lines = sum). Pushed after the dry run and the developer's OK.
@@ -258,14 +268,21 @@ These are also the **rules** for new work.
 | **T13: test cleanup would have stopped working** | A product with stock can't be deleted, and stock lines can't be changed. **Rule:** `clearTestRows()` adds "out" lines to empty test stock first. |
 | **T13: e2e found two elements for a product name** | The name shows in Stock Alerts and Recent Stock Movements. **Rule:** cards on the Products page now have names (`aria-label`); scope to `getByRole("region", { name: "Stock Alerts" })`. A filtered Stock list is named after its filter ("Low on stock"). |
 | Dev overlay showed "1 Issue" on the other chat's dev server | No console errors or warnings on the Stock or Products pages, and `pnpm build` is clean; the handoff's "long-running dev server" false alarm. Re-check on a fresh server if it stays. |
+| **T15: the PGlite harness was lost again** | It lived in the scratchpad. **Rule:** it's in the repo now (`supabase/checks/pglite-run.mjs`); add each task's checks to it. |
+| **T15: a trigger read `cancelled_at` on a table that hasn't it** | Caught while writing: PL/pgSQL may evaluate every part of an `AND`. **Rule:** nest the `IF`s when a field exists only on some tables. |
+| **T15: the developer clicked through while e2e ran** | Both used E2E Test Admin and flipped the same company switch, so each broke the other. **Rule:** before running e2e that changes a company setting, ask the developer to pause. |
+| **T15: `getByText` found the old page too** | Next 16 keeps the previous page in the DOM, hidden, after a client navigation. **Rule:** add `.filter({ visible: true })` to every `getByText` (role queries already skip hidden ones). |
+| **T15: "Cancel payment" didn't open** | The dialog had a `key` that changed on the same click that opened it, so the opened one was thrown away. **Rule:** never key a `<dialog>` on the thing that opens it; reset its fields in `onClose`. |
+| **T15: gated menu links checked too early** | Gated links stream in after the page. **Rule:** `waitForLoadState("networkidle")` before asserting a link is absent. |
 | Unknown addresses return 200, not 404 | The catch-all page decides while streaming. Harmless behind a login. |
 
 ## 6. Next step
 
 Do these in order.
 
-1. **If the developer reports anything from the T13 click-through**, fix it first, in its own commit.
-2. **T15: suppliers and purchase bills, behind a Settings switch** (todo.md T15; spec "Suppliers and purchase bills are a setting that can be switched on or off", Q17: he makes his own goods and sometimes buys; Q20: suppliers, purchase bills and **what he owes suppliers**; client question 8's default: a purchase bill has supplier, bill number, date, items, quantity, cost, and **adds the items to stock**; question 9's default: own-factory goods stay a plain Stock in, no bill).
+1. **T15 click-through:** fix anything the developer reports, then commit T15 (migration, code, tests, `supabase/checks/`, todo, this handoff) with their OK; push only if asked.
+2. **Next: T16 (barcode labels)**, then T17, T23, T24, T14 (see item 4 below).
+3. *(Done, kept for reference.)* **T15: suppliers and purchase bills, behind a Settings switch** (todo.md T15; spec "Suppliers and purchase bills are a setting that can be switched on or off", Q17: he makes his own goods and sometimes buys; Q20: suppliers, purchase bills and **what he owes suppliers**; client question 8's default: a purchase bill has supplier, bill number, date, items, quantity, cost, and **adds the items to stock**; question 9's default: own-factory goods stay a plain Stock in, no bill).
    - **Checks (todo.md):** with the switch off, **nothing about suppliers shows anywhere**; with it on, a purchase bill posts stock in against a supplier.
    - **Ask the developer first, one question at a time, best guess first.** Suggested questions:
      1. Does a purchase bill **change the size's cost price** (Prem Sir only)? Best guess: no; show the bill's cost beside his cost and let him copy it.
@@ -280,10 +297,10 @@ Do these in order.
      - **Cost is Prem Sir-only (T11):** unit costs on bills are cost prices. Decide with the developer whether Manager/Accountant may see bill costs (they enter them!); best guess: they see the bills they enter, and the cost never reaches `product_costs` unless Prem Sir copies it.
    - **Pages:** check the mockups first (`list_files` on the mockups artifact; there may be no Purchase mockup); else copy the Stock page's look: `/purchase` (bills list with number cards, **New purchase bill** form with item rows), `/suppliers` (list + add/edit, balance if payments are in).
    - **Tests:** money and totals maths first (Vitest), PGlite checks (rebuild the harness, section 5): switch off refuses, bill posts the right stock lines, cancel reverses them, permissions, Prem Sir-only cost stays hidden. An e2e spec (run twice), laptop + phone screenshots. Push the migration only after the dry run and the developer's OK.
-3. **After T15:** T16 (barcode labels), T17 (scan), T23 (showroom counter, uses `bestPrice` and posts `sale` lines to the ledger), T24 ("My sales"), then **T14** (adjustments and write-offs: reason, photo, Super Admin approval; `adjust`/`write_off` lines in the same ledger), T18–T22.
-4. **Waiting on the developer:** Prem Sir's real login (`pnpm admin:create --email <his email> --name "Prem Sir"`); send Prem Sir [client-questions-2026-12-08.md](client-questions-2026-12-08.md) if not sent yet.
-5. **Possible later asks:** the mockup's "All Categories" dropdown instead of the brand one, a place picker once there are more warehouses, a Settings page for places, a searchable size picker on the Stock form, expiry and low-stock warnings in the bell.
-6. **Next.js 16.5.1 is out.** Upgrade only if the developer asks.
+4. **After T15:** T16 (barcode labels), T17 (scan), T23 (showroom counter, uses `bestPrice` and posts `sale` lines to the ledger), T24 ("My sales"), then **T14** (adjustments and write-offs: reason, photo, Super Admin approval; `adjust`/`write_off` lines in the same ledger), T18–T22.
+5. **Waiting on the developer:** Prem Sir's real login (`pnpm admin:create --email <his email> --name "Prem Sir"`); send Prem Sir [client-questions-2026-12-08.md](client-questions-2026-12-08.md) if not sent yet.
+6. **Possible later asks:** supplier statements (print), linking a payment to a bill, a supplier filter on the Purchase list, VAT reports; the mockup's "All Categories" dropdown instead of the brand one, a place picker once there are more warehouses, a Settings page for places, a searchable size picker on the Stock form, expiry and low-stock warnings in the bell.
+7. **Next.js 16.5.1 is out.** Upgrade only if the developer asks.
 
 **Every new table follows the T9 pattern** (see `20261208063746_products.sql` and `20261209052242_batches.sql`): `deleted_at`/`deleted_by` + `stamp_deleted()`, `touch_updated_at()`, `audit_row('all', 'id')` (`'super_admin'` for Prem Sir-only tables), RLS with `has_permission('…')` (`is_super_admin()` for Prem Sir-only tables), column grants, a line in the `deleted_items` view (copy the latest one from `…_batches.sql`), the table in `RESTORABLE` (`records/actions.ts`), its name in `records.tables` and its columns in `records.fields` in both message files, `deleted_at is null` everywhere live rows are listed, `can('…')` in pages, hidden menu items, and secret-key writes through `createAdminClient(me.id)` so the log names the person. **Exception:** a ledger such as `stock_movements` is insert-only and never soft-deleted (see `…_stock.sql`).
 

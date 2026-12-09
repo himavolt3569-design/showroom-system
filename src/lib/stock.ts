@@ -46,7 +46,7 @@ export type StockPile = {
 export type Movement = {
   id: string;
   at: string;
-  kind: "in" | "out" | "transfer" | "sale" | "return" | "adjust" | "write_off";
+  kind: "in" | "out" | "purchase" | "transfer" | "sale" | "return" | "adjust" | "write_off";
   reason: "showroom" | "given" | "other" | null;
   note: string | null;
   qty: number;
@@ -60,6 +60,8 @@ export type Movement = {
   productName: string;
   batchNo: string | null;
   byName: string | null;
+  /** For a purchase line (T15): our number of the bill it came from. */
+  billCode: string | null;
 };
 
 type SizeRow = {
@@ -104,7 +106,7 @@ const order = (p: StockPile) => `${p.batchId === null ? "2" : p.expiresOn ? "0" 
 type MovementRow = {
   id: string; created_at: string; kind: Movement["kind"]; reason: Movement["reason"]; note: string | null; qty: number;
   location_name: string; variant_id: string; variant_code: string; size: string | null; unit: Unit;
-  product_id: string; product_code: string; product_name: string; batch_no: string | null; created_by_name: string | null;
+  product_id: string; product_code: string; product_name: string; batch_no: string | null; created_by_name: string | null; bill_code: string | null;
 };
 
 /** The newest stock lines first. */
@@ -115,7 +117,7 @@ export async function loadMovements(limit = 50): Promise<Movement[]> {
   return (data as MovementRow[]).map((r) => ({
     id: r.id, at: r.created_at, kind: r.kind, reason: r.reason, note: r.note, qty: r.qty, locationName: r.location_name,
     variantId: r.variant_id, variantCode: r.variant_code, size: r.size, unit: r.unit,
-    productId: r.product_id, productCode: r.product_code, productName: r.product_name, batchNo: r.batch_no, byName: r.created_by_name,
+    productId: r.product_id, productCode: r.product_code, productName: r.product_name, batchNo: r.batch_no, byName: r.created_by_name, billCode: r.bill_code,
   }));
 }
 

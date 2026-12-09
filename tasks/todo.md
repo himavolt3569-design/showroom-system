@@ -227,10 +227,26 @@ Open client questions for this are in [docs/client-questions-2026-12-08.md](../d
 **Depends on:** T13. **Size:** M
 
 ### T15. Suppliers and purchase bills (behind a Settings switch)
-- [ ] With the switch off, nothing about suppliers shows anywhere.
-- [ ] With it on, a purchase bill posts stock in against a supplier.
+- [x] With the switch off, nothing about suppliers shows anywhere. (Menu links hidden, pages say it's off, the database refuses and hides everything, even for Prem Sir.)
+- [x] With it on, a purchase bill posts stock in against a supplier. (One "purchase" ledger line per item; cancel adds them back minus.)
 
-**Depends on:** T13, T6. **Size:** M
+**Built 2026-12-09** (not committed yet; waiting for the developer's click-through): migration `20261209082021_purchases.sql` (pushed with OK; 110 PGlite checks in `supabase/checks/pglite-run.mjs`), `src/lib/purchases.ts`, `src/lib/purchase-rules.ts`, `src/lib/validation/purchase.ts` (+ tests), pages `/settings` (General), `/purchase`, `/purchase/new`, `/purchase/[id]`, `/suppliers`, `/suppliers/new`, `/suppliers/[id]`, `e2e/purchases.spec.ts` (4 tests, run twice).
+
+**Developer's answers (2026-12-09):**
+1. A bill **does not change** the size's cost price. Prem Sir sees the bill's cost beside his own cost and can copy it with one click.
+2. Track **bills and payments**, with a balance owed per supplier. No supplier statements yet.
+3. A saved bill **can't be edited**: a wrong bill is **cancelled** (its stock goes back out with new lines; refused if that stock is gone) and entered again. Payments work the same way.
+4. A supplier has **name** (the only required field), address, phone, VAT/PAN number, contact person's name and photo.
+5. **VAT is optional per bill**: a tick box adds 13% on (items − discount).
+6. Everyone with "Manage purchases" sees **every bill and its costs**. Prem Sir's own cost price and profit stay hidden from them.
+
+**Design:**
+- **The switch:** a one-row `company_settings` table (`suppliers_on`, default off). Super Admin changes it on **Settings → General**; everyone reads it. `may_purchase()` = `purchase.manage` **and** the switch, used by every RLS policy and function, so with it off even Prem Sir can't add bills. The menu hides Purchase and Suppliers when it is off.
+- **Tables:** `suppliers` (T9 pattern: soft delete, log, Deleted items; can't be deleted while it owes or is owed money); `purchase_bills` (code `PB0001`, supplier, supplier's bill number unique per supplier among live bills, bill date AD shown BS, never in the future, discount, VAT tick, totals in paisa, `cancelled_at/by`, cancel reason); `purchase_bill_items` (size, batch or new batch, qty, unit cost); `supplier_payments` (date, amount, method, reference, note, cancellable). Supplier photos in a **private** bucket (a person's photo), shown with signed links like staff photos.
+- **Stock:** each item adds a ledger line of the new kind **`purchase`** with `purchase_item_id`; cancelling adds the same lines minus. Posted only by the security-definer functions `save_purchase_bill()` and `cancel_purchase_bill()`; the people-insert policy stays `in`/`out` only. The same rules as stock in (batch needed for dated sizes; never below zero on cancel).
+- **Pages:** no mockup has them, so they copy the Stock page: `/purchase` (number cards, bills list), `/purchase/new` (bill form with item rows and totals), `/purchase/[id]` (bill, cancel, Prem Sir's cost beside the bill's cost with Copy), `/suppliers` (list with balances), `/suppliers/new`, `/suppliers/[id]` (edit, balance, bills, payments, Record payment).
+
+**Depends on:** T13, T6. **Size:** L (bigger than planned: payments and VAT were added)
 
 ### Checkpoint D
 - [ ] Stock on hand is right after in, out, an adjustment and a write-off. Review, then commit.

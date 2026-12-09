@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { messagesFor, type Messages } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { getMyPermissions } from "@/lib/permissions";
+import { purchasesOn } from "@/lib/purchases";
 import type { ShellUser } from "./user";
 import { PhoneNav } from "./phone-nav";
 import { SideMenu } from "./side-menu";
@@ -57,7 +58,11 @@ export function AppShellFallback() {
   );
 }
 
-/** What the person may do, for hiding menu items they can't use (T8). */
+/**
+ * What the person may do, for hiding menu items they can't use (T8). While
+ * suppliers are switched off (T15), nobody may manage purchases, Prem Sir included.
+ */
 async function menuPermissions(): Promise<string[]> {
-  return [...(await getMyPermissions())];
+  const [allowed, suppliersOn] = await Promise.all([getMyPermissions(), purchasesOn()]);
+  return [...allowed].filter((key) => suppliersOn || key !== "purchase.manage");
 }

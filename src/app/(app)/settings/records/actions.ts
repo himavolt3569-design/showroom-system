@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 export type RestoreResult = { ok: true } | { ok: false; reason: "nameTaken" | "parentDeleted" | "failed" };
 
 /** The tables whose deleted rows can be brought back. Grows with each new table. */
-const RESTORABLE = new Set(["roles", "categories", "sub_categories", "brands", "products", "product_variants", "product_batches"]);
+const RESTORABLE = new Set(["roles", "categories", "sub_categories", "brands", "products", "product_variants", "product_batches", "suppliers"]);
 
 export async function restoreItem(table: string, id: string): Promise<RestoreResult> {
   await requireSuperAdmin();
@@ -38,5 +38,6 @@ export async function restoreItem(table: string, id: string): Promise<RestoreRes
   if (!data?.length) return { ok: false, reason: "failed" };
   revalidatePath("/settings", "layout");
   revalidatePath("/inventory", "layout");
+  revalidatePath("/suppliers", "layout");
   return { ok: true };
 }

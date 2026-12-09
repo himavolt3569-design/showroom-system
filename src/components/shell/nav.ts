@@ -17,6 +17,8 @@ export type NavGroup = { key: NavKey; icon: LucideIcon; children: NavLink[] };
 export type NavItem = NavLink | NavGroup;
 
 const PRODUCTS = ["products.view", "products.edit"] as const;
+/** Also hidden while suppliers are switched off (Settings → General): app-shell.tsx leaves the key out then. */
+const PURCHASE = ["purchase.manage"] as const;
 
 /**
  * The side menu, in the order of the approved Dashboard mockup (AURA layout).
@@ -39,12 +41,12 @@ export const NAV: NavItem[] = [
       { key: "barcodes", href: "/inventory/barcodes", icon: Barcode, phase: 1 },
     ],
   },
-  { key: "purchase", href: "/purchase", icon: ShoppingBag, phase: 1 },
+  { key: "purchase", href: "/purchase", icon: ShoppingBag, phase: 1, permissions: PURCHASE },
   { key: "sales", href: "/sales", icon: ChartColumn, phase: 2 },
   { key: "accounting", href: "/accounting", icon: NotebookText, phase: 2 },
   { key: "reports", href: "/reports", icon: ChartLine, phase: 1 },
   { key: "customers", href: "/customers", icon: Users, phase: 3 },
-  { key: "suppliers", href: "/suppliers", icon: Truck, phase: 1 },
+  { key: "suppliers", href: "/suppliers", icon: Truck, phase: 1, permissions: PURCHASE },
   {
     key: "settings",
     icon: Settings,
