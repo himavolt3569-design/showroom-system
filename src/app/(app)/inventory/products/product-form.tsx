@@ -12,6 +12,7 @@ import { formatRs } from "@/lib/format";
 import type { OnlinePhoto } from "@/lib/photo-rules";
 import type { PhotoCredit } from "@/lib/photo-search";
 import { fill, type Messages } from "@/lib/i18n";
+import { profitOnCost } from "@/lib/profit";
 import { bestPrice, compareSizes, discountPct, PACK_UNITS, paisaToRs, rsToPaisa, UNITS, unitFromSize, type Unit } from "@/lib/product-rules";
 import { emptySize, type ProductForm as Form, type ProductProblem, type SizeForm, type SizeProblem } from "@/lib/validation/product";
 import { pickOrAddBrand, pickOrAddCategory, pickOrAddSubCategory, type PickResult } from "../categories/actions";
@@ -22,6 +23,8 @@ import { saveProduct, type SaveProblem } from "./actions";
 // The add and edit product form (T9). Laid out like the Add Staff form: white
 // cards, labels above fields, one green Save. Sizes are cards inside the
 // second card; each has its own prices and, optionally, quantity prices.
+// Prem Sir's form also has a cost per size and the profit on cost (T11); the
+// server decides that (showCost), and nobody else's form gets the field.
 
 type Text = Messages["products"];
 type CatalogText = Messages["catalog"];
@@ -48,6 +51,8 @@ type Props = {
   subCategories: SubOption[];
   brands: NamedOption[];
   canPrice: boolean;
+  /** Super Admin only (T11): the cost field and profit on cost. */
+  showCost?: boolean;
   text: Text;
   catalogText: CatalogText;
 };
@@ -59,7 +64,7 @@ let nextKey = 0;
 const key = () => `new-${++nextKey}`;
 
 
-export function ProductForm({ start, categories, subCategories, brands, canPrice, text, catalogText }: Props) {
+export function ProductForm({ start, categories, subCategories, brands, canPrice, showCost = false, text, catalogText }: Props) {
   const router = useRouter();
   const id = useId();
   const [form, setForm] = useState<Form>(start.form);
@@ -333,6 +338,7 @@ export function ProductForm({ start, categories, subCategories, brands, canPrice
               code={size.id ? sizeCodes[size.id] : undefined}
               problems={sizeProblems[index] ?? []}
               canPrice={canPrice}
+              showCost={showCost}
               canRemove={form.sizes.length > 1}
               categoryName={category?.name ?? null}
               subSizes={subSizes}
@@ -351,7 +357,7 @@ export function ProductForm({ start, categories, subCategories, brands, canPrice
         <button
           type="button"
           onClick={() => {
-            set({ sizes: [...form.sizes, emptySize()] });
+            set({ sizes: [...form.sizes, showCost ? { ...emptySize(), cost: "" } : emptySize()] });
             setKeys((k) => [...k, key()]);
           }}
           className={`${secondaryButton} mt-4`}
@@ -413,8 +419,8 @@ function Field({ id, label, hint, className = "", children }: { id: string; labe
   );
 }
 
-function SizeCard({ index, size, code, problems, canPrice, canRemove, categoryName, subSizes, takenSizes, text, onChange, onRemove }: {
-  index: number; size: SizeForm; code?: string; problems: SizeProblem[]; canPrice: boolean; canRemove: boolean;
+function SizeCard({ index, size, code, problems, canPrice, showCost, canRemove, categoryName, subSizes, takenSizes, text, onChange, onRemove }: {
+  index: number; size: SizeForm; code?: string; problems: SizeProblem[]; canPrice: boolean; showCost: boolean; canRemove: boolean;
   /** The product's category, and its sub-categories to pick a size from. */
   categoryName: string | null; subSizes: string[]; takenSizes: string[];
   text: Text; onChange: (patch: Partial<SizeForm>) => void; onRemove: () => void;
@@ -427,6 +433,7 @@ function SizeCard({ index, size, code, problems, canPrice, canRemove, categoryNa
   const mrp = rsToPaisa(size.mrp);
   const price = rsToPaisa(size.price);
   const off = discountPct(Number.isFinite(mrp) ? mrp : null, Number.isFinite(price) ? price : null);
+  const profit = showCost ? profitOnCost(rsToPaisa(size.cost ?? ""), price) : null;
   const sets = size.qtyPrices
     .map((q) => ({ qty: Number(q.qty), price: rsToPaisa(q.price) ?? NaN }))
     .filter((q) => Number.isInteger(q.qty) && q.qty > 1 && q.price > 0);
@@ -546,6 +553,24 @@ function SizeCard({ index, size, code, problems, canPrice, canRemove, categoryNa
       </div>
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {showCost && (
+          <Field id={field("cost")} label={text.cost}>
+            <input
+              id={field("cost")}
+              inputMode="decimal"
+              autoComplete="off"
+              value={size.cost ?? ""}
+              onChange={(e) => onChange({ cost: e.target.value })}
+              aria-invalid={has("badCost")}
+              aria-describedby={field("cost-hint")}
+              className={input}
+            />
+            <p id={field("cost-hint")} className="flex items-center gap-1 text-caption text-text-muted">
+              <Lock size={13} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+              {text.costHint}
+            </p>
+          </Field>
+        )}
         <Field id={field("mrp")} label={text.mrp}>
           <input
             id={field("mrp")}
@@ -569,8 +594,17 @@ function SizeCard({ index, size, code, problems, canPrice, canRemove, categoryNa
             aria-invalid={has("badPrice", "priceAboveMrp")}
             className={input}
           />
+          {/* Profit on cost (spec: "Profit"), never "% of MRP". Only on Prem Sir's form. */}
+          {profit && (
+            <p className={`text-caption font-semibold ${profit.profit < 0 ? "text-danger" : "text-good"}`}>
+              {fill(profit.profit < 0 ? text.loss : text.profit, {
+                rs: formatRs(paisaToRs(Math.abs(profit.profit))),
+                pct: profit.pct,
+              })}
+            </p>
+          )}
         </Field>
-        <Field id={field("barcode")} label={`${text.barcode} (${text.optional})`} hint={text.barcodeHint} className="lg:col-span-2">
+        <Field id={field("barcode")} label={`${text.barcode} (${text.optional})`} hint={text.barcodeHint} className={showCost ? "" : "lg:col-span-2"}>
           <input
             id={field("barcode")}
             inputMode="numeric"

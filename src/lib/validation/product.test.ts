@@ -73,3 +73,38 @@ describe("checkProduct", () => {
     expect(checkProduct(form({ commissionPct: "120" }), { prices: true })).toMatchObject({ problems: ["badCommission"] });
   });
 });
+
+describe("checkProduct: cost (T11, Super Admin only)", () => {
+  const costs = (over: Partial<SizeForm>[]) => form({ sizes: over.map((o, i) => size({ size: `S${i}`, barcode: "", qtyPrices: [], ...o })) });
+  const variants = (result: ReturnType<typeof checkProduct>) => (result.ok ? result.payload.variants : []);
+
+  it("sends each size's cost in paisa, and an empty one as null (clears it)", () => {
+    const result = checkProduct(costs([{ cost: "50" }, { cost: "" }, { cost: "Rs 1,200.50" }]), { prices: true, costs: true });
+    expect(variants(result).map((v) => v.cost_paisa)).toEqual([5000, null, 120050]);
+  });
+
+  it("sends no cost at all when the person may not see costs", () => {
+    const result = checkProduct(costs([{ cost: "50" }]), { prices: true });
+    expect(variants(result)[0]).not.toHaveProperty("cost_paisa");
+    expect(variants(checkProduct(costs([{ cost: "50" }]), { prices: true, costs: false }))[0]).not.toHaveProperty("cost_paisa");
+  });
+
+  it("ignores a bad cost typed by someone who may not see costs", () => {
+    expect(checkProduct(costs([{ cost: "abc" }]), { prices: true }).ok).toBe(true);
+  });
+
+  it("refuses a zero, negative or non-number cost", () => {
+    const result = checkProduct(costs([{ cost: "0" }, { cost: "-5" }, { cost: "abc" }, { cost: "1.234" }]), { prices: true, costs: true });
+    expect(result).toMatchObject({ ok: false, sizeProblems: [["badCost"], ["badCost"], ["badCost"], ["badCost"]] });
+  });
+
+  it("allows a cost above the selling price (a loss), and costs without prices", () => {
+    expect(checkProduct(costs([{ cost: "200", mrp: "160", price: "150" }]), { prices: true, costs: true }).ok).toBe(true);
+    const noPrices = checkProduct(costs([{ cost: "50" }]), { prices: false, costs: true });
+    expect(variants(noPrices)[0]).toMatchObject({ cost_paisa: 5000, mrp_paisa: null });
+  });
+
+  it("treats a missing cost field as empty", () => {
+    expect(variants(checkProduct(costs([{}]), { prices: true, costs: true }))[0].cost_paisa).toBeNull();
+  });
+});

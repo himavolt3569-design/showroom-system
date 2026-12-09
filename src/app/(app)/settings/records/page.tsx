@@ -245,6 +245,9 @@ function rowLabel(entry: Entry, names: Names, messages: Messages): string {
     case "products":
     case "product_variants":
       return names.catalog.get(id(key.id)) ?? String(row.newValues?.name ?? row.oldValues?.name ?? "—");
+    case "product_costs":
+      // Super Admin-only lines (T11): RLS shows them to him alone.
+      return names.catalog.get(id(key.variant_id)) ?? "—";
     default:
       return JSON.stringify(key);
   }
@@ -261,7 +264,7 @@ function showValue(field: string, value: unknown, names: Names, text: Text): str
   if (value === null || value === undefined || value === "") return text.empty;
   if (field === "role_id") return names.roles.get(String(value)) ?? "—";
   if (["category_id", "sub_category_id", "brand_id", "product_id"].includes(field)) return names.catalog.get(String(value)) ?? "—";
-  if (field === "mrp_paisa" || field === "price_paisa") return formatRs(Number(value) / 100);
+  if (field === "mrp_paisa" || field === "price_paisa" || field === "cost_paisa") return formatRs(Number(value) / 100);
   if (field === "commission_pct") return `${value}%`;
   if (field === "qty_prices") {
     const sets = Array.isArray(value) ? (value as { qty: number; price: number }[]) : [];

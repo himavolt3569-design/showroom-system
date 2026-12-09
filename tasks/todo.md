@@ -185,8 +185,8 @@ Open client questions for this are in [docs/client-questions-2026-12-08.md](../d
 - A cost field that only he sees on the product form.
 - The profit maths, fully tested: Rs, % on cost, and the overall weighted %. It's labelled "profit on cost".
 
-- [ ] Bought Rs 50, sold Rs 70 → Rs 20, 40%.
-- [ ] A staff login gets nothing back from `product_costs`, even through the API.
+- [x] Bought Rs 50, sold Rs 70 → Rs 20, 40%.
+- [x] A staff login gets nothing back from `product_costs`, even through the API.
 
 **Depends on:** T9. **Files:** `supabase/migrations/*_costs.sql`, `src/lib/profit.ts` (+ test), product form. **Size:** S
 

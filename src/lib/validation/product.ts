@@ -20,6 +20,8 @@ export type SizeForm = {
   price: string;
   qtyPrices: { qty: string; price: string }[];
   barcode: string;
+  /** What one unit cost Prem Sir (T11). Only on his form; nobody else's has it. */
+  cost?: string;
 };
 
 /** A new, empty size row. */
@@ -39,7 +41,8 @@ export type ProductForm = {
 export type ProductProblem = "badName" | "noCategory" | "badDescription" | "badCommission" | "noSizes" | "tooManySizes";
 export type SizeProblem =
   | "badSize" | "sameSize" | "badUnit" | "badPackSize" | "badMrp" | "badPrice" | "priceNeedsMrp" | "priceAboveMrp"
-  | "badBarcode" | "sameBarcode" | "badQtyPrice" | "setNeedsPrice" | "setAboveMrp" | "setDearer" | "sameSetQty";
+  | "badBarcode" | "sameBarcode" | "badQtyPrice" | "setNeedsPrice" | "setAboveMrp" | "setDearer" | "sameSetQty"
+  | "badCost";
 
 /** What save_product() takes (supabase/migrations/*_products.sql). */
 export type ProductPayload = {
@@ -59,6 +62,8 @@ export type ProductPayload = {
     price_paisa: number | null;
     qty_prices: QtyPrice[];
     barcode: string | null;
+    /** Super Admin only (T11): paisa, or null to clear. Left out = keep the saved cost. */
+    cost_paisa?: number | null;
   }[];
 };
 
@@ -76,9 +81,11 @@ const uuidOrNull = (value: string) => (UUID.test(value.trim()) ? value.trim() : 
 /**
  * Checks the whole form. With `prices` false (the person can't change prices),
  * MRP, selling price, set prices and commission are not checked, and are sent
- * empty; the database keeps the ones already saved.
+ * empty; the database keeps the ones already saved. With `costs` true (Super
+ * Admin only, decided on the server) each size's cost is checked and sent;
+ * otherwise no cost is sent at all, whatever the form holds.
  */
-export function checkProduct(form: ProductForm, { prices }: { prices: boolean }): ProductCheck {
+export function checkProduct(form: ProductForm, { prices, costs = false }: { prices: boolean; costs?: boolean }): ProductCheck {
   const problems: ProductProblem[] = [];
   const name = tidyName(form.name ?? "");
   if (!name || name.length > PRODUCT_NAME_MAX) problems.push("badName");
@@ -154,6 +161,12 @@ export function checkProduct(form: ProductForm, { prices }: { prices: boolean })
       sets.sort((a, b) => a.qty - b.qty);
     }
 
+    let cost: number | null = null;
+    if (costs) {
+      cost = rsToPaisa(s.cost ?? "");
+      if (cost !== null && !(cost > 0)) found.push("badCost");
+    }
+
     variants.push({
       ...(s.id && UUID.test(s.id) ? { id: s.id } : {}),
       size: size || null,
@@ -163,6 +176,7 @@ export function checkProduct(form: ProductForm, { prices }: { prices: boolean })
       price_paisa: price,
       qty_prices: sets,
       barcode: barcode || null,
+      ...(costs ? { cost_paisa: cost } : {}),
     });
     return [...new Set(found)];
   });

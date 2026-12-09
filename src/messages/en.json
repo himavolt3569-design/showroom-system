@@ -271,7 +271,8 @@
       "sub_categories": "Sub-category",
       "brands": "Brand",
       "products": "Product",
-      "product_variants": "Size"
+      "product_variants": "Size",
+      "product_costs": "Cost price"
     },
     "manySwitches": "{count} switches",
     "fields": {
@@ -299,6 +300,7 @@
       "pack_size": "Pack size",
       "mrp_paisa": "MRP",
       "price_paisa": "Selling price",
+      "cost_paisa": "Cost price",
       "qty_prices": "Quantity prices",
       "barcode": "Maker's barcode"
     },
@@ -472,6 +474,10 @@
     "barcodeHint": "Optional: the barcode already printed on it, e.g. Harpic's own. Our own labels come with Barcodes.",
     "addSize": "Add another size",
     "removeSize": "Remove this size",
+    "cost": "Cost (Rs)",
+    "costHint": "Only you see this",
+    "profit": "Profit {rs} ({pct}% on cost)",
+    "loss": "Loss {rs} ({pct}% on cost)",
     "pricesLocked": "Prices need \"Change prices\". You can save everything else; someone with that permission sets the prices.",
     "save": "Save product",
     "create": "Add product",
@@ -507,6 +513,7 @@
       "badUnit": "Pick how it is sold.",
       "badPackSize": "Type how many pieces are inside (1 to 10000).",
       "badMrp": "Type the MRP in rupees, e.g. 160 or 160.50.",
+      "badCost": "Type the cost in rupees, e.g. 50 or 50.50. Leave it empty if you don't know it.",
       "badPrice": "Type the selling price in rupees.",
       "priceNeedsMrp": "Type the MRP too. The selling price can't be above it.",
       "priceAboveMrp": "The selling price can't be above the MRP.",

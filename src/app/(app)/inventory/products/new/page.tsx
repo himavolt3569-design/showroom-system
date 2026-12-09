@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
+import { canSeeCosts } from "@/lib/costs";
 import { messagesFor } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
@@ -21,7 +22,7 @@ async function NewProductContent() {
   const lang = await getLang();
   const messages = messagesFor(lang);
   const text = messages.products;
-  const [canEdit, canPrice] = await Promise.all([can("products.edit"), can("prices.edit")]);
+  const [canEdit, canPrice, showCost] = await Promise.all([can("products.edit"), can("prices.edit"), canSeeCosts()]);
 
   return (
     <div className="mx-auto w-full max-w-4xl">
@@ -38,6 +39,7 @@ async function NewProductContent() {
           }}
           {...(await loadChoices())}
           canPrice={canPrice}
+          showCost={showCost}
           text={text}
           catalogText={messages.catalog}
         />

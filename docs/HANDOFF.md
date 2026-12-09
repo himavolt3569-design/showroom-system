@@ -1,14 +1,18 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-08, after **T10** (Products page as the Inventory mockup) was approved, committed (`e310e3b`, handoff `8732f06`) and **pushed**. The working tree was clean and in step with GitHub `main` before this file was rewritten.
+- **Written:** 2026-12-09, for a **fresh session** (developer's request), after **T11** (cost price and profit on cost, Prem Sir only) was built and checked.
+- **State right now:**
+  - **T11's migration is pushed** to the database (developer's OK, 2026-12-08).
+  - **T11's code is NOT committed.** It sits in the working tree (files listed in section 2), waiting for the developer to click through it. **Don't throw it away and don't commit it without the developer's OK.**
+  - T1–T10 are committed and pushed to GitHub `main` (last commit `ff2e331`).
 - **For:** the next session, human or AI, starting with no memory of this one. Read this first, then:
-  1. [tasks/todo.md](../tasks/todo.md): the work to do. **Follow the build order at its top** (T1–T10 are ticked).
+  1. [tasks/todo.md](../tasks/todo.md): the work to do. **Follow the build order at its top** (T1–T11 are ticked).
   2. [tasks/plan.md](../tasks/plan.md): why it's built that way.
   3. [docs/SPEC-draft.md](SPEC-draft.md): the business rules.
   4. [docs/DESIGN-SYSTEM.md](DESIGN-SYSTEM.md): the look.
   5. [AGENTS.md](../AGENTS.md): **read `node_modules/next/dist/docs/` before writing Next.js code** (Next 16.5 differs from older versions).
 - **Working folder:** `/home/praashon/Projects/showroom-system`
-- **Older, longer handoffs** are in git: discovery `61f256e`, design and planning `6b7cd54`, T1–T3 `1406786`, T4 `93abd0a`, T8 `115d3f8` (full T5–T8 notes), T9 `8d16a10` (full T9 notes), T10 `8732f06`.
+- **Older, longer handoffs** are in git: discovery `61f256e`, design and planning `6b7cd54`, T1–T3 `1406786`, T4 `93abd0a`, T8 `115d3f8` (full T5–T8 notes), T9 `8d16a10` (full T9 notes), T10 `8732f06` / `ff2e331`.
 
 ---
 
@@ -26,7 +30,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 - **Hard requirements:** mobile-first, Nepali + English, BS + AD dates, lakh/crore amounts, offline for agents and shops (later phases), nothing is ever really deleted, every change is recorded, no public sign-up.
 - **Look:** copy the **layout of the client's AURA designs exactly** (`docs/designs/`). Change only the **colours** (PasalPal tokens), the **font** (Poppins) and the **logo**. The approved result is the [PasalPal screen mockups](https://claude.ai/artifact/Koubg8e8NmMQWxavVC8teR).
 - **3 phases:** (1) office and warehouse core, (2) agents and shops, (3) offline shop counter (POS).
-- **Build order** (client's request, 2026-12-08, developer's OK): T7 → T8 → T9 → T10 → **T11** → T12 → T13 → T15 → T16 → T17 → T23 (showroom counter, internet only) → T24 (staff "My sales" dashboard) → T14 → T18 → T19 → T20 → T21 → T22.
+- **Build order** (client's request, 2026-12-08, developer's OK): T7 → T8 → T9 → T10 → T11 → **T12** → T13 → T15 → T16 → T17 → T23 (showroom counter, internet only) → T24 (staff "My sales" dashboard) → T14 → T18 → T19 → T20 → T21 → T22.
 
 ## 2. Where things stand
 
@@ -43,7 +47,10 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | T7 | `2136c4c` | Change log + Deleted items (`/settings/records`): append-only `audit_log`, soft delete with `deleted_at`/`deleted_by`, Restore |
 | T8 | `115d3f8` | Categories, sub-categories, brands (`/inventory/categories`): type-or-pick box, big photo tiles, category photos (free online or upload), number cards as filters |
 | T9 | `7f77006` | Products and sizes: add/edit/delete, MRP and selling price, quantity prices, product photos, themed dropdowns. Details below. |
-| **T10** | **`e310e3b`** | **Products page as the Inventory mockup**: photo grid, category list, filters in the address, List view. Details below. |
+| T10 | `e310e3b` | Products page as the Inventory mockup: photo grid, category list, filters in the address, List view. Details below. |
+| **T11** | **not committed** | **Cost price per size and profit on cost, Prem Sir only.** Migration pushed; code in the working tree. Details below. |
+
+**T11's uncommitted files** (`git status`): new `supabase/migrations/20261208133052_costs.sql`, `src/lib/profit.ts` + `profit.test.ts`, `src/lib/costs.ts`, `e2e/costs.spec.ts`; changed `src/app/(app)/inventory/products/{product-form.tsx, actions.ts, new/page.tsx, [id]/page.tsx}`, `src/app/(app)/settings/records/page.tsx`, `src/lib/validation/product.ts` + `.test.ts`, `src/messages/en.json`, `ne.json`, `tasks/todo.md`, `docs/HANDOFF.md`. Suggested commit message: `feat: cost price per size and profit on cost, Super Admin only (T11)`.
 
 **T9 in short (what T11–T13 build on):**
 - **Tables:** `products` (code **P0001…**, name, category, optional sub-category and brand, description, `commission_pct` = default agent commission % of MRP, `photo_path`, `photo_credit`) and `product_variants` = sizes (code **P0001-1…**, `size` text or null for "one size", `unit`, `pack_size`, `mrp_paisa`, `price_paisa`, `qty_prices` jsonb, maker's `barcode`, `sort`). **Money is whole paisa** (Rs 150 = 15000).
@@ -64,7 +71,16 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 - **Phone/tablet:** the category list becomes a sideways row; 2 cards per row on a phone, 3–5 by width (container queries); the round orange ＋ stays.
 - **Photos:** lazy `<img>`, 2–29 KB WebP; ~1 s for one photo on Chrome's "3G" preset. No separate thumbnail (it would need a server image library such as `sharp`, or Supabase image transforms on a paid plan).
 
-**Tests now:** lint, build, **139 unit tests** and **21 end-to-end tests** pass.
+**T11 in short (what reports, T20 and the counter build on):**
+- **Table `product_costs`** (`20261208133052_costs.sql`, pushed): one row per size (`variant_id` is the key), `cost_paisa` (null = not known; > 0 otherwise), `created_at/by`, `updated_at`. **RLS and grants: `is_super_admin()` only**; no permission key opens it (even `cost.view` is Super Admin-only and does nothing for staff). **No delete grant for anyone.** Clearing a cost sets it to null; old values stay in the change log, whose cost lines are **Super Admin-only** (`audit_row('super_admin', 'variant_id')`). Not in Deleted items: a cost goes with its size.
+- **Saving:** `save_product()` was replaced: for Super Admin, a size with `"cost_paisa"` gets that cost (null clears it), a size without the key keeps its cost; for anyone else the key is ignored. One call, one transaction, as the logged-in person.
+- **Server:** `src/lib/costs.ts`: `canSeeCosts()` (role is `super_admin`) and `loadCosts(variantIds)` (empty for anyone else, without even querying). `saveProduct` passes `costs` to `checkProduct`, which sends `cost_paisa` only then. Staff never get the field or the values.
+- **Form:** with `showCost`, each size card has **Cost (Rs)** ("Only you see this", lock icon) before MRP, and under the selling price **"Profit Rs 20 (40% on cost)"** in green or **"Loss Rs 10 (-7.1% on cost)"** in red. The barcode field narrows to one column on his form.
+- **Maths:** `src/lib/profit.ts` (16 tests): `profitOnCost(cost, price)` → `{ profit, pct }` or null (no cost, no price, zero or negative → null, never 100%); `overallProfit(items)` weighted by money (`{ profit, cost, sales, pct, counted, skipped }`), for reports (T20). % has one decimal.
+- **Change log:** `product_costs` lines are named "Cost price · Product › size", the value shown in Rs.
+- **Not done on purpose (keep T11 small):** no profit column on the Products list, no profit per quantity set. Ask before adding.
+
+**Tests now:** lint, build, **161 unit tests** and **23 end-to-end tests** pass (new: `e2e/costs.spec.ts`: Prem Sir sets a cost and sees profit/loss; staff with products, prices and change-log switches on get no field, and through the API with the public key get `[]` from `product_costs`, can't add/change/delete, `save_product` ignores their cost, and see no cost log lines). The SQL rules were also checked on PGlite (27 checks; harness in the session scratchpad, now gone).
 
 **Live data in the database** (made by the developer while trying things; leave alone unless asked): categories **Noodles**, **Harpic**, **bed**, **toilet cleaner**; brand **Noodles**; products **adfg** (P0016) and **toilet cleaner** (P0023). Test rows are named "E2E …" and sit in Deleted items.
 
@@ -111,7 +127,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `docs/designs/` | The client's AURA images, the logo sheet, `REVIEW.md` |
 | `docs/client-answers-*.md`, `docs/client-questions-2026-12-08.md` | Client answers; 13 open questions with "if unsure" defaults |
 
-**Database** (`supabase/migrations/`, all 9 pushed; T10 added none):
+**Database** (`supabase/migrations/`, all 10 pushed):
 
 | File | What |
 |---|---|
@@ -121,6 +137,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `…_catalog.sql`, `…_category_photos.sql` | T8 categories, sub-categories, brands, `pick_or_add_*()`, `category-photos` bucket |
 | `20261208063746_products.sql` | T9 products, sizes, `save_product()`, `may_set_prices()`, delete rules, latest `deleted_items` view. **The pattern to copy for new tables.** |
 | `20261208071209_product_photos.sql` | T9 product photo columns, `product-photos` bucket |
+| `20261208133052_costs.sql` | T11 `product_costs` (Super Admin only), `save_product()` with costs. **Latest `save_product`.** |
 
 **App code:**
 
@@ -136,7 +153,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `src/components/photo-picker.tsx` | Photo card (online search, upload, remove) used by categories and products; `shrinkPhoto()` |
 | `src/components/switch-list.tsx` | On/off switch rows |
 | `src/app/(app)/inventory/categories/*` | Categories page, one category (`[id]/`), `brands/`, `actions.ts` (`pickOrAdd*`), `catalog-ui.tsx` (`ConfirmDialog`, `Note`, tiles, lists) |
-| **`src/app/(app)/inventory/products/*`** | `page.tsx` (the Inventory-mockup page: number cards, category list, stock/sales cards, banner), `product-browser.tsx` (the Inventory Management card: search, brand filter, view switch, photo cards), `product-table.tsx` (the List view, also on the Categories page; exports `Photo`, `Status`, `priceText`, `searchProducts`), `new/`, `[id]/` (+ `delete-product.tsx`), `actions.ts` (`saveProduct`, `deleteProduct`), **`product-form.tsx`** (T11 adds the cost field here), `product-ui.tsx` |
+| **`src/app/(app)/inventory/products/*`** | `page.tsx` (the Inventory-mockup page: number cards, category list, stock/sales cards, banner), `product-browser.tsx` (the Inventory Management card: search, brand filter, view switch, photo cards), `product-table.tsx` (the List view, also on the Categories page; exports `Photo`, `Status`, `priceText`, `searchProducts`), `new/`, `[id]/` (+ `delete-product.tsx`), `actions.ts` (`saveProduct`, `deleteProduct`; also saves Prem Sir's costs), **`product-form.tsx`** (with `showCost`: the Cost field and profit/loss line), `product-ui.tsx` |
 | `src/app/(app)/inventory/photo-actions.ts` | `searchOnlinePhotos`, `chooseOnlinePhoto`, `uploadPhoto`, `removePhoto` (owner `"categories"` or `"products"`), `fillMissingPhotos` |
 | `src/app/(app)/settings/staff/*`, `permissions/*`, `records/*` | T5–T7 pages. `staff-ui.tsx` has the shared button classes (`heroButton`, `primaryButton`, `secondaryButton`, `dangerButton`). `records/actions.ts` has `RESTORABLE`. |
 | `src/lib/auth.ts`, `auth-rules.ts` | `getCurrentUser()`, `requireSuperAdmin()`, login paths |
@@ -144,6 +161,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `src/lib/audit.ts`, `audit-rules.ts` | Reading the log and Deleted items; names for log lines |
 | `src/lib/catalog.ts`, `catalog-rules.ts` | Reading categories/sub-categories/brands (with product counts, except `loadSubCategories()`, whose counts are 0); name rules |
 | **`src/lib/products.ts`** | `loadProducts()`, `loadProduct()`, `productCounts()`, `priceRange()`, `listed()` → `ListedProduct` rows (with category, sub-category and brand ids) |
+| **`src/lib/profit.ts`**, **`src/lib/costs.ts`** | T11: profit on cost maths (tested); `canSeeCosts()`, `loadCosts()` (server only) |
 | **`src/lib/product-rules.ts`** | `UNITS`, `bestPrice`, `rsToPaisa` / `paisaToText`, `discountPct`, `compareSizes`, `unitFromSize` (all tested) |
 | `src/lib/product-filters.ts` | Products page filters in the address: `readFilters`, `filterProducts`, `filtersHref`, `isFiltered` (tested) |
 | `src/lib/validation/product.ts` | Product form checks → `save_product` payload; `emptySize()` |
@@ -151,23 +169,31 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `src/lib/format.ts`, `nepali-date.ts` | Rs lakh/crore; BS/AD, fiscal year |
 | `src/lib/i18n*.ts`, `src/messages/en.json`, `ne.json` | Labels in both languages (`fill()` for `{blanks}`); a test checks both files have the same keys |
 | `src/lib/supabase/*`, `src/proxy.ts` | Supabase clients (`createClient`, `createAdminClient(actorId)`), session refresh |
-| `e2e/*.spec.ts`, **`e2e/test-rows.ts`** | Playwright: login, staff, permissions, records, catalog, products, product-list. `logInAsStaff()` (one-time link) is in `catalog.spec.ts` and `products.spec.ts`. `test-rows.ts` has the shared `clearTestRows(db)`. |
+| `e2e/*.spec.ts`, **`e2e/test-rows.ts`** | Playwright: login, staff, permissions, records, catalog, products, product-list, **costs** (T11). `logInAsStaff()` (one-time link) is in `catalog.spec.ts`, `products.spec.ts` and `costs.spec.ts`; `costs.spec.ts` also logs staff in **through the API** (`verifyOtp` with the public key) to prove RLS. `test-rows.ts` has the shared `clearTestRows(db)`. |
 
 **Outside the repo:**
-- **Approved mockups:** [PasalPal screen mockups](https://claude.ai/artifact/Koubg8e8NmMQWxavVC8teR). Files `project/Inventory.dc.html` (T10), `ProductCategories.dc.html` (T8), `Main.dc.html` (Dashboard), `SalesDashboard.dc.html`, `DashboardBranches.dc.html`, `BrandBoard.dc.html`. Read them with the artifact tools (`list_files`, `read_file`). There is **no mockup for cost or profit**: put the cost field on the product form in the form's own style.
+- **Approved mockups:** [PasalPal screen mockups](https://claude.ai/artifact/Koubg8e8NmMQWxavVC8teR). Files `project/Inventory.dc.html` (T10), `ProductCategories.dc.html` (T8), `Main.dc.html` (Dashboard), `SalesDashboard.dc.html`, `DashboardBranches.dc.html`, `BrandBoard.dc.html`. Read them with the artifact tools (`list_files`, `read_file`). There is **no mockup for cost/profit** (T11 used the form's own style) and none for the **Expiry Alerts** page (T12): check the mockups first, then copy the nearest one's look (e.g. the Inventory page's cards and tables).
 - **GitHub:** `himavolt3569-design/showroom-system`, branches `main` and `legacy-v0` (the old system, kept as a backup).
 - **Supabase dashboard:** project `pasalpal`, Mumbai.
 - **AI memory notes:** `~/.claude/projects/-home-praashon-Projects-showroom-system/memory/`.
 
 ## 4. What changed
 
-**T10 session (2026-12-08), in order:**
-1. Read the T9 handoff, read the Inventory mockup, and built T10 as in section 2. No database change.
-2. `NumberCard` moved from the Categories page into `src/components/number-card.tsx`; `ProductTable` can take its search text from outside; `ListedProduct` gained `categoryId`, `subCategoryId`, `brandId`.
-3. New `src/lib/product-filters.ts` (+ 11 tests) and `e2e/product-list.spec.ts` (seeds "E2E List …" products with photos, checks every filter, search and the List view; deletes them at the end).
-4. Fixed the test cleanup (section 5) and moved it into `e2e/test-rows.ts`, used by the catalog, products and product-list specs. The T9 products spec now checks its row in the List view (`?view=list`).
-5. Laptop, tablet and phone screenshots were shown; **developer:** "Looks good, commit" → `e310e3b`, then the handoff `8732f06`; **developer:** "Yes, push" → pushed as `himavolt3569-design`.
-6. This handoff was rewritten for a fresh session (developer's request).
+**T11 session (2026-12-08 → 09), in order:**
+1. Read the T10 handoff. Wrote the tests first: `src/lib/profit.test.ts` (16) and 6 cost tests in `validation/product.test.ts`; then the code.
+2. Wrote `20261208133052_costs.sql` (new `product_costs` table, new `save_product()`), rebuilt the PGlite harness and ran **27 database checks** as Super Admin, as a staff login with **every** switch on, and as anon. All passed.
+3. App: `src/lib/costs.ts`, the cost field and profit/loss line on the form, cost in the save action, "Cost price" lines in the change log, labels in English and Nepali.
+4. Lint, 161 unit tests and the build passed. Showed the dry run; **developer:** "Yes, push" → migration pushed.
+5. New `e2e/costs.spec.ts` (2 tests) passed first time; full e2e run **23 passed, 0 failed**. Laptop and phone screenshots shown (profit in green, loss in red).
+6. Updated `tasks/todo.md` (T11 ticked) and this handoff. **Not committed:** waiting for the developer's click-through.
+
+**Decisions made in T11 without asking (defaults from the T10 handoff; easy to change):**
+- Cost is **per size**, not per product.
+- **No profit column** on the Products list yet, and no profit per quantity set.
+- **Clearing a cost** sets it to null; the row stays and old values are in the change log. It is not a soft delete and not in Deleted items.
+- A cost **above the selling price is allowed** (shown as a red "Loss"); a cost of 0 is refused.
+
+**T10 session (2026-12-08), in short:** built the Products page as the Inventory mockup (photo grid, category list, brand filter, filters in the address, List view); `NumberCard` moved to `src/components/`; new `src/lib/product-filters.ts` (+ 11 tests) and `e2e/product-list.spec.ts`; test cleanup moved into `e2e/test-rows.ts`. Committed `e310e3b`, pushed.
 
 **Decisions still standing from T9 (easy to change if the client asks):**
 - No product form in the mockups, so it copies the **Add Staff form** layout (centered white cards, labels above fields, one green Save).
@@ -195,7 +221,7 @@ These are also the **rules** for new work.
 | Active menu pill had pale text | Two text colours on one element. **Rule:** never apply active and inactive classes together. |
 | Menus or dropdown lists opened in the wrong place or got covered | Popovers live in the top layer; `absolute` lists get covered by the bottom tabs and ＋. **Rule:** shell menus use `onToggle={openUnderButton}`; dropdown lists use `openBeside()`; use `Select` / `TypeOrPick`, never a bare `<select>`. |
 | T7 page broke: "column roles.deleted_at does not exist" | Code ran before its migration was pushed. **Rule:** push the migration (with OK) before clicking through. |
-| `supabase start` can't test SQL | Docker isn't running. **Rule:** test migrations on PGlite in the scratchpad: `npm i @electric-sql/pglite@0.3`, stub the roles `anon`/`authenticated`/`service_role` with Supabase's default grants on `public`, `auth.uid()`/`auth.jwt()` read from `set_config`, `auth.users` (incl. `raw_app_meta_data`, `raw_user_meta_data`), `auth.sessions`, `storage.buckets`; run every migration in order, then rule checks as each role. (T9's harness is gone; rebuild it for T11's RLS checks.) |
+| `supabase start` can't test SQL | Docker isn't running. **Rule:** test migrations on PGlite in the scratchpad: `npm i @electric-sql/pglite@0.3`, stub the roles `anon`/`authenticated`/`service_role` with Supabase's default grants on `public`, `auth.uid()`/`auth.jwt()` read from `set_config`, `auth.users` (incl. `raw_app_meta_data`, `raw_user_meta_data`), `auth.sessions`, `storage.buckets`; run every migration in order, then rule checks as each role, each inside a transaction with `set local role` and `set_config('request.jwt.claims', …, true)`. T11's harness (`run.mjs`, ~150 lines) was in the session scratchpad and is gone; rebuild it the same way for T12. |
 | `supabase db push` blocked by auto mode | It needs the developer's OK in chat. **Rule:** show the dry run, ask, then push. |
 | Reading `.env.local` values blocked | Correct: an AI shouldn't hold the test password. **Rule:** drive logged-in checks through Playwright (the specs read the env); for screenshots use `SHOTS_DIR` or a throwaway `e2e/zz-*.spec.ts`, deleted afterwards. |
 | `PageProps<…>` type errors in `tsc` | Route types come from `next build`/`next dev`. **Rule:** use `pnpm build` for type checks. Lint doesn't catch everything (a duplicate variable name broke T9's build). |
@@ -212,26 +238,32 @@ These are also the **rules** for new work.
 | Only one `next dev` per folder | Next 16.5 refuses a second one; `preview_start` fails if the developer's server runs on port 3000. **Rule:** test against it with `E2E_BASE_URL=http://localhost:3000`. |
 | Empty `E2E_ADMIN_*=` lines appeared in `.env.local` once | Something outside the session appended them. If tests say the variables are missing, check for duplicates. |
 | Vercel site "didn't open" after adding env vars (fixed) | Most likely deployed before the vars existed (`NEXT_PUBLIC_` values are built in; redeploy). `E2E_*` vars don't belong on Vercel. |
+| T11: a PGlite check said a shared log line "mentions cost" | False alarm: the test switched on every permission for staff, including `cost.view`, and that switch row is logged. `cost.view`/`profit.view` are Super Admin-only and do nothing for staff. **Rule:** search log values for real column names (`cost_paisa`), not loose words. |
+| T11: first screenshots missed the fields | Scrolling to a heading left the cost row off-screen. **Rule:** in screenshot specs, `scrollIntoView({ block: "center" })` on the field you want to show. |
 | Unknown addresses return 200, not 404 | The catch-all page decides while streaming. Harmless behind a login. |
 
 ## 6. Next step
 
 Do these in order.
 
-1. **Start T11: cost price and profit on cost (Super Admin only)** (todo.md "T11").
-   - **Table `product_costs`** in a new migration (`pnpm supabase migration new costs`): one cost per size (`variant_id` → `product_variants`), `cost_paisa`, plus the usual columns. Follow the T9 pattern below, with **`audit_row('super_admin', 'id')`** so its log lines are Super Admin-only (`audit_log.super_admin_only`). **RLS: only `is_super_admin()`** may select, insert, update; no permission key opens it. Keep cost **out of** `products` / `product_variants`, so no other query can leak it.
-   - **Profit maths** in `src/lib/profit.ts` (+ tests, written first): Rs profit, **% on cost** (bought Rs 50, sold Rs 70 → Rs 20, 40%), and the overall **weighted %** across items. Label it "profit on cost". Decide and test: no cost → no profit shown (never 100%); a zero or missing price → no profit.
-   - **Product form:** a **Cost (Rs)** field per size that **only Prem Sir sees** (decide on the server with `(await getCurrentUser()).role === "super_admin"`, as `requireSuperAdmin()` in `src/lib/auth.ts` does; don't even send cost to others), with "Profit Rs X (Y% on cost)" beside the selling price. Save through a Super Admin-only function or server action, as the logged-in person.
-   - **Checks:** a staff login gets **nothing** from `product_costs`, even straight through the API (test on PGlite and in an e2e test with `e2e-staff@pasalpal.test`). Cost doesn't appear in Deleted items or the change log for staff.
-   - **Push the migration only after showing the dry run and getting the developer's OK.** Then lint, `pnpm test`, `pnpm build`, e2e, laptop + phone screenshots, update this handoff and todo.md, and **ask the developer to click through before committing**.
-   - **Questions to ask the developer (one at a time) if they come up:** should cost be per size (default) or per product? Should T11 also show a profit column on the Products list for him (default: not yet, keep T11 small)?
-2. **Prem Sir's real login:** the developer runs `pnpm admin:create --email <his email> --name "Prem Sir"`.
-3. **Send Prem Sir the client questions** if not sent yet.
-4. **After T11:** T12 (batches, expiry, warranty, "Expiring soon"), T13 (stock ledger: fills the Products page's stock cards, the Stock column and stock badges; refuse removing a size that has stock).
-5. **Possible later asks from the developer:** the mockup's "All Categories" dropdown instead of the brand one, different number cards on the Products page, or a real small thumbnail for photos.
-6. **Next.js 16.5.1 is out.** Upgrade only if the developer asks.
+1. **Finish T11 (needs the developer):**
+   - Ask the developer to click through: as Prem Sir, open a product, type a cost, see "Profit Rs X (Y% on cost)" (or a red "Loss"), save, reload; as a staff login, the same product has no Cost field.
+   - On their OK: **commit** the files listed in section 2, then **ask before pushing** (`GH_TOKEN="$(gh auth token -u himavolt3569-design)" git push origin main`).
+   - If they want changes first (per product instead of per size, a profit column on the Products list), make them, re-run the checks, and show screenshots again.
+2. **Start T12: batches with expiry and warranty, and "Expiring soon"** (todo.md "T12"; spec lines on batches and expiry: "Variant → Batch (expiry, own barcode)", "Expiry warnings go to Super Admin and the shop").
+   - **Table `product_batches`** (`pnpm supabase migration new batches`): `variant_id` → `product_variants`, batch number (text, unique per size among live rows), `expires_on date` (optional), warranty (e.g. `warranty_months` integer, optional), our own batch **code/barcode** made by the database (like `P0001-1-B1`, for T16 labels), the usual columns. **Follow the T9 pattern** (box below) with `has_permission('products.edit')` to add/change and `products.view` / `expiry.view` to read.
+   - **Warning days per product:** a column on `products` (e.g. `expiry_warn_days`, default 30?), set on the product form. **Ask the developer** (one question): default 30 days, or another number?
+   - **Expiry rules in `src/lib/expiry.ts`** (+ tests first): Expired (date before today, **Nepal time**), Expiring soon (within the warning days), OK; days left; show dates in **BS and AD** (`src/lib/nepali-date.ts`).
+   - **Page `/inventory/expiry`** ("Expiry Alerts" is already in the menu, `nav.ts`, now "Coming soon"): list of batches Expired / Expiring soon, needs `expiry.view`. Where batches are added: most likely a **Batches** card on the product page. **Ask the developer** which, with that as the first option.
+   - **Stock is T13:** batches have no quantity yet. Don't add stock numbers in T12.
+   - **Checks:** "a batch expiring in 20 days appears under Expiring soon; an expired one shows as Expired". PGlite checks for RLS, an e2e test, laptop + phone screenshots. **Push the migration only after showing the dry run and getting the developer's OK.** Then **Checkpoint C** in todo.md (a product with 2 sizes and a batch can be added, found and priced; staff can't see cost).
+3. **Prem Sir's real login:** the developer runs `pnpm admin:create --email <his email> --name "Prem Sir"`.
+4. **Send Prem Sir the client questions** ([client-questions-2026-12-08.md](client-questions-2026-12-08.md)) if not sent yet.
+5. **After T12:** T13 (stock ledger: fills the Products page's stock cards, the Stock column and stock badges; refuse removing a size that has stock), then T15, T16, T17, T23, T24 (build order in section 1).
+6. **Possible later asks from the developer:** the mockup's "All Categories" dropdown instead of the brand one, different number cards on the Products page, a real small thumbnail for photos, a profit column for Prem Sir.
+7. **Next.js 16.5.1 is out.** Upgrade only if the developer asks.
 
-**Every new table follows the T9 pattern** (see `20261208063746_products.sql`): `deleted_at`/`deleted_by` + `stamp_deleted()`, `touch_updated_at()`, `audit_row('all', 'id')` (`'super_admin'` for cost), RLS with `has_permission('…')` (`is_super_admin()` for cost), column grants, a line in the `deleted_items` view, the table in `RESTORABLE` (`records/actions.ts`), its name in `records.tables` in both message files, `deleted_at is null` everywhere live rows are listed, `can('…')` in pages, hidden menu items, and secret-key writes through `createAdminClient(me.id)` so the log names the person.
+**Every new table follows the T9 pattern** (see `20261208063746_products.sql`): `deleted_at`/`deleted_by` + `stamp_deleted()`, `touch_updated_at()`, `audit_row('all', 'id')` (`'super_admin'` for Prem Sir-only tables, as `product_costs`), RLS with `has_permission('…')` (`is_super_admin()` for Prem Sir-only tables), column grants, a line in the `deleted_items` view, the table in `RESTORABLE` (`records/actions.ts`), its name in `records.tables` in both message files, `deleted_at is null` everywhere live rows are listed, `can('…')` in pages, hidden menu items, and secret-key writes through `createAdminClient(me.id)` so the log names the person.
 
 ### How to work with this developer
 

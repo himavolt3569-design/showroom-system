@@ -2,6 +2,7 @@ import { CircleAlert, CircleCheck } from "lucide-react";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
+import { canSeeCosts, loadCosts } from "@/lib/costs";
 import { formatRs } from "@/lib/format";
 import { fill, messagesFor, type Messages } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
@@ -28,7 +29,9 @@ async function ProductContent({ params, searchParams }: Pick<PageProps<"/invento
   const [{ id }, query, lang] = await Promise.all([params, searchParams, getLang()]);
   const messages = messagesFor(lang);
   const text = messages.products;
-  const [canView, canEdit, canPrice] = await Promise.all([can("products.view"), can("products.edit"), can("prices.edit")]);
+  const [canView, canEdit, canPrice, showCost] = await Promise.all([
+    can("products.view"), can("products.edit"), can("prices.edit"), canSeeCosts(),
+  ]);
 
   if (!canView && !canEdit) {
     return (
@@ -43,6 +46,8 @@ async function ProductContent({ params, searchParams }: Pick<PageProps<"/invento
 
   const product = isUuid(id) ? await loadProduct(id) : null;
   if (!product) notFound();
+  // Prem Sir's costs (T11). Nobody else's page reads them, so they never reach their browser.
+  const costs = showCost ? await loadCosts(product.sizes.map((s) => s.id)) : new Map<string, number | null>();
   const added = typeof query.added === "string" && query.added === product.code;
   const photoFailed = added && query.photo === "failed";
 
@@ -92,6 +97,7 @@ async function ProductContent({ params, searchParams }: Pick<PageProps<"/invento
                   price: paisaToText(s.price),
                   qtyPrices: s.qtyPrices.map((q) => ({ qty: String(q.qty), price: paisaToText(q.price) })),
                   barcode: s.barcode ?? "",
+                  ...(showCost ? { cost: paisaToText(costs.get(s.id) ?? null) } : {}),
                 })),
               },
               category: { id: product.categoryId, name: product.categoryName },
@@ -104,6 +110,7 @@ async function ProductContent({ params, searchParams }: Pick<PageProps<"/invento
             }}
             {...(await loadChoices())}
             canPrice={canPrice}
+            showCost={showCost}
             text={text}
             catalogText={messages.catalog}
           />

@@ -1,13 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { canSeeCosts } from "@/lib/costs";
 import { can } from "@/lib/permissions";
 import { isUuid } from "@/lib/staff";
 import { createClient } from "@/lib/supabase/server";
 import { checkProduct, type ProductForm, type ProductProblem, type SizeProblem } from "@/lib/validation/product";
 
 // Products and their sizes (T9). Needs "Add and edit products" (products.edit);
-// prices need "Change prices" (prices.edit) too. Everything runs as the
+// prices need "Change prices" (prices.edit) too; cost prices are Super Admin
+// only (T11), saved in the same call. Everything runs as the
 // logged-in person, so RLS checks it again and the change log names them.
 
 export type SaveProblem =
@@ -36,11 +38,11 @@ function saveProblem(error: { code?: string; message: string }): SaveProblem {
 
 /** Adds a product (no `id`) or saves one, with all its sizes. Sizes left off the form are deleted. */
 export async function saveProduct(form: ProductForm): Promise<SaveResult> {
-  const [canEdit, prices] = await Promise.all([can("products.edit"), can("prices.edit")]);
+  const [canEdit, prices, costs] = await Promise.all([can("products.edit"), can("prices.edit"), canSeeCosts()]);
   const none = { problems: [], sizeProblems: [] };
   if (!canEdit) return { ok: false, reason: "notAllowed", ...none };
 
-  const check = checkProduct(form, { prices });
+  const check = checkProduct(form, { prices, costs });
   if (!check.ok) return { ok: false, problems: check.problems, sizeProblems: check.sizeProblems };
 
   const supabase = await createClient();
