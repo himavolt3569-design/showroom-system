@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Bell, Boxes, Package, PackageX } from "lucide-react";
+import { ArrowLeftRight, Bell, Boxes, ClipboardCheck, Package, PackageX } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
@@ -35,9 +35,9 @@ export default function StockPage({ searchParams }: PageProps<"/inventory/stock"
 async function StockContent({ searchParams }: Pick<PageProps<"/inventory/stock">, "searchParams">) {
   const [lang, params] = await Promise.all([getLang(), searchParams]);
   const text = messagesFor(lang).stock;
-  const [canView, canMove, canOpen, canPrint] = await Promise.all([
+  const [canView, canMove, canOpen, canPrint, canCount] = await Promise.all([
     can("stock.view"), can("stock.move"), Promise.all([can("products.view"), can("products.edit")]).then(([v, e]) => v || e),
-    can("barcodes.print"),
+    can("barcodes.print"), can("stock.count"),
   ]);
 
   if (!canView && !canMove) {
@@ -95,6 +95,12 @@ async function StockContent({ searchParams }: Pick<PageProps<"/inventory/stock">
             <Link href="/inventory/transfers" className={secondaryButton}>
               <ArrowLeftRight size={18} strokeWidth={2} aria-hidden="true" />
               {text.transferLink}
+            </Link>
+          )}
+          {canCount && (
+            <Link href={`/inventory/counts/new?place=${place.id}`} className={secondaryButton}>
+              <ClipboardCheck size={18} strokeWidth={2} aria-hidden="true" />
+              {text.countLink}
             </Link>
           )}
         </div>

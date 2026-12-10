@@ -8,7 +8,7 @@
  */
 import type { Unit } from "./product-rules";
 
-export const ALERT_KINDS = ["low", "out", "soon", "expired", "sales", "writeoff"] as const;
+export const ALERT_KINDS = ["low", "out", "soon", "expired", "sales", "writeoff", "count"] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 
 export type Alert = {
@@ -38,10 +38,10 @@ export type Alert = {
   own: boolean;
   /** A picture beside stock, expiry and write-off alerts (pictures.ts). */
   photoUrl: string | null;
-  /** A write-off to approve (T14): its id and number. */
+  /** A write-off or stock count to approve (T14, T18): its id and number. */
   refId: string | null;
   refCode: string | null;
-  /** A write-off's reason ("damaged", …). */
+  /** A write-off's reason ("damaged", …); a count's category (null = all items). */
   detail: string | null;
 };
 
@@ -105,7 +105,7 @@ export const BELL_MAX = 30;
 /**
  * Where a click leads: the place's Stock page filtered to low or out, the
  * Expiry page filtered to expired or expiring, that day's bills at that place,
- * or the write-off to approve.
+ * or the write-off or stock count to approve.
  */
 export function alertHref(alert: Pick<Alert, "kind" | "placeId" | "day"> & { refId?: string | null }): string {
   const q = new URLSearchParams();
@@ -124,6 +124,8 @@ export function alertHref(alert: Pick<Alert, "kind" | "placeId" | "day"> & { ref
       return q.size ? `/sales/bills?${q}` : "/sales/bills";
     case "writeoff":
       return alert.refId ? `/inventory/write-offs/${alert.refId}` : "/inventory/write-offs";
+    case "count":
+      return alert.refId ? `/inventory/counts/${alert.refId}` : "/inventory/counts";
   }
 }
 

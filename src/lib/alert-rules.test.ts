@@ -50,6 +50,13 @@ describe("toAlert", () => {
     expect(toAlert(row(), null)).toMatchObject({ refId: null, refCode: null, detail: null });
   });
 
+  it("a count to approve keeps its id, number, category and how many differ (T18)", () => {
+    const SC = "55555555-5555-4555-8555-555555555555";
+    const a = toAlert(row({ kind: "count", key: `count:${SC}`, variant_id: null, product_id: null, product_name: null, size: null,
+      on_hand: null, low_stock_at: null, pieces: "2", ref_id: SC, ref_code: "SC0004", detail: "Cleaners" }), null)!;
+    expect(a).toMatchObject({ kind: "count", refId: SC, refCode: "SC0004", detail: "Cleaners", pieces: 2, photoUrl: null });
+  });
+
   it("drops a kind this app doesn't know (a newer database)", () => {
     expect(toAlert(row({ kind: "invoice" }), null)).toBeNull();
   });
@@ -83,6 +90,8 @@ describe("alertHref", () => {
   it("a write-off opens its own page", () => {
     expect(alertHref({ kind: "writeoff", placeId: PLACE, day: null, refId: "abc" })).toBe("/inventory/write-offs/abc");
     expect(alertHref({ kind: "writeoff", placeId: null, day: null })).toBe("/inventory/write-offs");
+    expect(alertHref({ kind: "count", placeId: PLACE, day: null, refId: "c1" })).toBe("/inventory/counts/c1");
+    expect(alertHref({ kind: "count", placeId: null, day: null })).toBe("/inventory/counts");
   });
 });
 

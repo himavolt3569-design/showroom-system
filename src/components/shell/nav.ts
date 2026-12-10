@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, Barcode, Boxes, CalendarClock, ChartColumn, ChartLine, History, House,
+  ArrowLeftRight, Barcode, Boxes, CalendarClock, ChartColumn, ChartLine, ClipboardCheck, History, House,
   NotebookText, Package, PackageMinus, ScanBarcode, Settings, ShieldCheck, ShoppingBag, ShoppingCart, SlidersHorizontal,
   Store, Tags, Truck, UserCog, Users, type LucideIcon,
 } from "lucide-react";
@@ -39,6 +39,7 @@ export const NAV: NavItem[] = [
       { key: "transfers", href: "/inventory/transfers", icon: ArrowLeftRight, phase: 1, permissions: ["stock.view", "stock.move"] },
       { key: "expiry", href: "/inventory/expiry", icon: CalendarClock, phase: 1, permissions: ["expiry.view"] },
       { key: "writeoffs", href: "/inventory/write-offs", icon: PackageMinus, phase: 1, permissions: ["stock.adjust", "writeoffs.approve"] },
+      { key: "counts", href: "/inventory/counts", icon: ClipboardCheck, phase: 1, permissions: ["stock.count", "writeoffs.approve"] },
       { key: "barcodes", href: "/inventory/barcodes", icon: Barcode, phase: 1, permissions: ["barcodes.print"] },
     ],
   },

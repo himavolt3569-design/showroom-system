@@ -1,4 +1,4 @@
-// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a, T23b, T23c, T24, T25 and T14 add their own). Docker is not
+// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a, T23b, T23c, T24, T25, T14 and T18 add their own). Docker is not
 // running here, so migrations are tested on PGlite instead of `supabase start`.
 //   cd <scratch folder> && npm i @electric-sql/pglite@0.3
 //   cp <repo>/supabase/checks/pglite-run.mjs . && node pglite-run.mjs <repo>/supabase/migrations
@@ -1441,6 +1441,382 @@ await check("the bell: a waiting write-off for those who approve, not their own;
   ok("in my_alerts() too", (await q("admin", `select * from public.my_alerts() where kind = 'writeoff'`)).length === 2);
   await decideWO(q, "admin", a.id, true);
   ok("decided: gone from the bell", (await wo("admin")).every((x) => x.ref_id !== a.id));
+});
+
+// ---------------------------------------------------------------- T18 stock counts: start_count(), count_line(), send_count(), decide_count()
+
+const startCount = async (q, who, p) => (await q(who, `select public.start_count($1::jsonb) as r`, [JSON.stringify(p)]))[0].r;
+const tryStart = (err, who, p) => err(who, `select public.start_count($1::jsonb)`, [JSON.stringify(p)]);
+const countIt = async (q, who, p) => (await q(who, `select public.count_line($1::jsonb) as r`, [JSON.stringify(p)]))[0].r;
+const tryCount = (err, who, p) => err(who, `select public.count_line($1::jsonb)`, [JSON.stringify(p)]);
+const sendCount = async (q, who, id) => (await q(who, `select public.send_count($1) as r`, [id]))[0].r;
+const decideCount = async (q, who, id, approve, note = null) =>
+  (await q(who, `select public.decide_count($1, $2, $3) as r`, [id, approve, note]))[0].r;
+const tryDecideCount = (err, who, id, approve, note = null) => err(who, `select public.decide_count($1, $2, $3)`, [id, approve, note]);
+const countRow = async (q, id) => (await q(null, `select * from public.stock_counts where id = $1`, [id]))[0];
+const lineRows = async (q, id) => q(null, `select * from public.stock_count_lines where count_id = $1 and removed_at is null order by counted_at`, [id]);
+const adjustLines = async (q, id) =>
+  q(null, `select m.* from public.stock_movements m join public.stock_count_lines l on l.id = m.count_line_id where l.count_id = $1 order by m.created_at`, [id]);
+
+await check("counts: start one, a scan adds 1, a typed number replaces it, the books' number is taken when counted", async ({ q, err }) => {
+  const { wh, sr } = await places(q);
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S1, qty: 20 });
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S2, batch_id: B2, qty: 10 });
+  const c = await startCount(q, "store", { location_id: wh.id, note: "  Shelf  A " });
+  ok("code SC0001", c.code === "SC0001", JSON.stringify(c));
+  const row = await countRow(q, c.id);
+  ok("open, started by the storekeeper, note tidied", row.status === "open" && row.started_by === U.store && row.note === "Shelf A"
+    && row.location_id === wh.id && row.category_id === null && row.sent_at === null && row.decided_at === null, JSON.stringify(row));
+
+  const a = await countIt(q, "store", { count_id: c.id, variant_id: S1, add: 1 });
+  ok("first scan: 1", a.counted_qty === 1, JSON.stringify(a));
+  ok("second scan: 2, same line", (await countIt(q, "store", { count_id: c.id, variant_id: S1, add: 1 })).line_id === a.line_id);
+  ok("typed 18 replaces it", (await countIt(q, "store", { count_id: c.id, variant_id: S1, set: 18 })).counted_qty === 18);
+  ok("a box of 2 more", (await countIt(q, "store", { count_id: c.id, variant_id: S1, add: 2 })).counted_qty === 20);
+  ok("typed 18 again", (await countIt(q, "store", { count_id: c.id, variant_id: S1, set: 18 })).counted_qty === 18);
+  let lines = await lineRows(q, c.id);
+  ok("one line: counted 18, books 20, difference −2, by the storekeeper", lines.length === 1 && lines[0].counted_qty === 18
+    && Number(lines[0].system_qty) === 20 && Number(lines[0].difference) === -2 && lines[0].counted_by === U.store && lines[0].batch_id === null, JSON.stringify(lines));
+
+  await countIt(q, "store", { count_id: c.id, variant_id: S2, batch_id: B2, add: 1 });
+  lines = await lineRows(q, c.id);
+  const b2 = lines.find((l) => l.batch_id === B2);
+  ok("the batch is its own line, books 10", lines.length === 2 && b2.counted_qty === 1 && Number(b2.system_qty) === 10);
+
+  // Sold (here: given out) after it was counted: the books' number follows the latest count of that line.
+  await moveOut(q, "manager", { location_id: wh.id, variant_id: S1, qty: 3 });
+  ok("books not changed until it is counted again", Number((await lineRows(q, c.id)).find((l) => l.variant_id === S1).system_qty) === 20);
+  await countIt(q, "store", { count_id: c.id, variant_id: S1, add: 1 });
+  const s1 = (await lineRows(q, c.id)).find((l) => l.variant_id === S1);
+  ok("counted again: 19 vs 17 now", s1.counted_qty === 19 && Number(s1.system_qty) === 17 && Number(s1.difference) === 2, JSON.stringify(s1));
+  ok("typed 0 = counted none", (await countIt(q, "store", { count_id: c.id, variant_id: S1, set: 0 })).counted_qty === 0);
+
+  const base = { count_id: c.id, variant_id: S1 };
+  ok("add 0", /bad_qty/.test((await tryCount(err, "store", { ...base, add: 0 })) ?? ""));
+  ok("add 1.5", /bad_qty/.test((await tryCount(err, "store", { ...base, add: 1.5 })) ?? ""));
+  ok("add as text", /bad_qty/.test((await tryCount(err, "store", { ...base, add: "1" })) ?? ""));
+  ok("set −1", /bad_qty/.test((await tryCount(err, "store", { ...base, set: -1 })) ?? ""));
+  ok("set over a million", /bad_qty/.test((await tryCount(err, "store", { ...base, set: 1000001 })) ?? ""));
+  ok("add and set together", /bad_qty/.test((await tryCount(err, "store", { ...base, add: 1, set: 2 })) ?? ""));
+  ok("neither", /bad_qty/.test((await tryCount(err, "store", base)) ?? ""));
+  await countIt(q, "store", { ...base, set: 1000000 });
+  ok("a scan past a million", /bad_qty/.test((await tryCount(err, "store", { ...base, add: 1 })) ?? ""));
+  ok("the dated size with no batch (no loose stock): batch_needed", /batch_needed/.test((await tryCount(err, "store", { count_id: c.id, variant_id: S2, add: 1 })) ?? ""));
+  ok("a batch of another size", /batch_mismatch/.test((await tryCount(err, "store", { ...base, batch_id: B2, add: 1 })) ?? ""));
+  ok("no such count", /not_found/.test((await tryCount(err, "store", { ...base, count_id: "00000000-0000-4000-8000-0000000000ff", add: 1 })) ?? ""));
+  ok("accountant (no Count stock): refused", /not_allowed|42501/.test((await tryCount(err, "accountant", { ...base, add: 1 })) ?? ""));
+  ok("not logged in: refused", /not_allowed|42501/.test((await tryCount(err, null, { ...base, add: 1 })) ?? ""));
+  ok("anon can't call it", (await q(null, `select has_function_privilege('anon', 'public.count_line(jsonb)', 'execute') as x`))[0].x === false);
+
+  ok("start: no place", /location_deleted/.test((await tryStart(err, "store", {})) ?? ""));
+  ok("start: accountant refused", /not_allowed|42501/.test((await tryStart(err, "accountant", { location_id: wh.id })) ?? ""));
+  ok("start: a long note", /bad_note/.test((await tryStart(err, "store", { location_id: wh.id, note: "x".repeat(301) })) ?? ""));
+  const gone = (await q(null, `insert into public.categories (name, deleted_at) values ('Gone', now()) returning id`))[0].id;
+  ok("start: a deleted category", /category_deleted/.test((await tryStart(err, "store", { location_id: wh.id, category_id: gone })) ?? ""));
+  ok("the Showroom can be counted too", /^SC\d{4}$/.test((await startCount(q, "manager", { location_id: sr.id })).code));
+});
+
+await check("counts: a category's items only; a deleted size or batch; a pile is in one count at a time", async ({ q, err }) => {
+  const { wh, sr } = await places(q);
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S1, qty: 5 });
+  const food = (await q(null, `insert into public.categories (name) values ('Food') returning id`))[0].id;
+  const noodles = (await q(null, `insert into public.products (name, category_id) values ('Noodles', $1) returning id`, [food]))[0].id;
+  const N1 = (await q(null, `insert into public.product_variants (product_id, size, unit) values ($1, '70g', 'packet') returning id`, [noodles]))[0].id;
+  const c = await startCount(q, "store", { location_id: wh.id, category_id: cat });
+  ok("a Cleaners count takes Harpic", (await countIt(q, "store", { count_id: c.id, variant_id: S1, add: 1 })).counted_qty === 1);
+  ok("but not Noodles", /other_category/.test((await tryCount(err, "store", { count_id: c.id, variant_id: N1, add: 1 })) ?? ""));
+  const any = await startCount(q, "manager", { location_id: sr.id });
+  ok("a count of everything takes Noodles", (await countIt(q, "manager", { count_id: any.id, variant_id: N1, add: 1 })).counted_qty === 1);
+
+  const N2 = (await q(null, `insert into public.product_variants (product_id, size, unit) values ($1, '120g', 'packet') returning id`, [noodles]))[0].id;
+  await q(null, `update public.product_variants set deleted_at = now() where id = $1`, [N2]);
+  ok("a deleted size", /size_deleted/.test((await tryCount(err, "manager", { count_id: any.id, variant_id: N2, add: 1 })) ?? ""));
+  const old = (await q(null, `insert into public.product_batches (variant_id, batch_no) values ($1, 'OLD') returning id`, [S2]))[0].id;
+  await q(null, `update public.product_batches set deleted_at = now() where id = $1`, [old]);
+  ok("a deleted batch", /batch_deleted/.test((await tryCount(err, "manager", { count_id: any.id, variant_id: S2, batch_id: old, add: 1 })) ?? ""));
+
+  const other = await startCount(q, "manager", { location_id: wh.id });
+  const twice = await tryCount(err, "manager", { count_id: other.id, variant_id: S1, add: 1 });
+  ok("the same pile in another open count at the same place: in_other_count", /in_other_count/.test(twice ?? ""), twice);
+  ok("the other pile of that size is free", (await countIt(q, "manager", { count_id: other.id, variant_id: S2, batch_id: B2, add: 1 })).counted_qty === 1);
+  ok("the same size at the Showroom is a different pile", (await countIt(q, "manager", { count_id: any.id, variant_id: S1, add: 1 })).counted_qty === 1);
+  await q("store", `select public.cancel_count($1)`, [c.id]);
+  ok("once the first is cancelled, the pile is free", (await countIt(q, "manager", { count_id: other.id, variant_id: S1, add: 1 })).counted_qty === 1);
+
+  // A size that had loose stock before it got a dated batch: that loose pile can still be counted.
+  const S3 = (await q(null, `insert into public.product_variants (product_id, size, unit) values ($1, '250ml', 'bottle') returning id`, [prod]))[0].id;
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S3, qty: 4 });
+  const B3 = (await q(null, `insert into public.product_batches (variant_id, batch_no, expires_on) values ($1, 'Q1', '2027-01-31') returning id`, [S3]))[0].id;
+  ok("loose stock of a now-dated size: countable", (await countIt(q, "manager", { count_id: other.id, variant_id: S3, add: 1 })).counted_qty === 1);
+  ok("and its batch", (await countIt(q, "manager", { count_id: other.id, variant_id: S3, batch_id: B3, add: 1 })).counted_qty === 1);
+});
+
+await check("send: Prem Sir's go through at once; a count with no differences closes at once; staff counts wait; removed lines", async ({ q, err }) => {
+  const { wh } = await places(q);
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S1, qty: 20 });
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S2, batch_id: B2, qty: 10 });
+
+  const empty = await startCount(q, "store", { location_id: wh.id });
+  ok("nothing counted: no_lines", /no_lines/.test((await err("store", `select public.send_count($1)`, [empty.id])) ?? ""));
+  await q("store", `select public.cancel_count($1)`, [empty.id]);
+
+  const same = await startCount(q, "store", { location_id: wh.id });
+  await countIt(q, "store", { count_id: same.id, variant_id: S1, set: 20 });
+  const wrong = await countIt(q, "store", { count_id: same.id, variant_id: S2, batch_id: B2, set: 3 });
+  await q("store", `select public.remove_count_line($1)`, [wrong.line_id]);
+  ok("a removed line is kept, marked", (await q(null, `select removed_by from public.stock_count_lines where id = $1`, [wrong.line_id]))[0].removed_by === U.store);
+  ok("it leaves the count", (await lineRows(q, same.id)).length === 1);
+  ok("removed twice: not_found", /not_found/.test((await err("store", `select public.remove_count_line($1)`, [wrong.line_id])) ?? ""));
+  ok("the owner can't bring it back", /stock_count_is_final/.test((await err(null, `update public.stock_count_lines set removed_at = null where id = $1`, [wrong.line_id])) ?? ""));
+  ok("counting that pile again makes a new line", (await countIt(q, "store", { count_id: same.id, variant_id: S2, batch_id: B2, set: 10 })).line_id !== wrong.line_id);
+  const r1 = await sendCount(q, "store", same.id);
+  ok("all match: closed at once, nothing to approve", r1.status === "approved" && r1.differences === 0, JSON.stringify(r1));
+  const row1 = await countRow(q, same.id);
+  ok("sent and closed by the storekeeper", row1.sent_by === U.store && row1.decided_by === U.store && row1.decided_at !== null);
+  ok("no ledger lines", (await adjustLines(q, same.id)).length === 0);
+
+  const staff = await startCount(q, "store", { location_id: wh.id });
+  await countIt(q, "store", { count_id: staff.id, variant_id: S1, set: 18 });
+  const r2 = await sendCount(q, "store", staff.id);
+  ok("a difference: it waits", r2.status === "waiting" && r2.differences === 1, JSON.stringify(r2));
+  ok("stock not moved", (await pile(q, wh.id, S1, null)) === 20);
+  ok("lines can't change now", /not_open/.test((await tryCount(err, "store", { count_id: staff.id, variant_id: S1, add: 1 })) ?? ""));
+  ok("nor be removed", /not_open/.test((await err("store", `select public.remove_count_line($1)`, [(await lineRows(q, staff.id))[0].id])) ?? ""));
+  ok("sent twice: not_open", /not_open/.test((await err("store", `select public.send_count($1)`, [staff.id])) ?? ""));
+  ok("not even the owner adds a line", /not_open/.test((await err(null, `insert into public.stock_count_lines (count_id, variant_id, counted_qty, system_qty, counted_at) values ($1, $2, 1, 0, now())`, [staff.id, S2])) ?? ""));
+  await q("admin", `select public.decide_count($1, false, 'Count again')`, [staff.id]);
+
+  const mine = await startCount(q, "admin", { location_id: wh.id });
+  await countIt(q, "admin", { count_id: mine.id, variant_id: S1, set: 17 });
+  await countIt(q, "admin", { count_id: mine.id, variant_id: S2, batch_id: B2, set: 11 });
+  const r3 = await sendCount(q, "admin", mine.id);
+  ok("Prem Sir's: approved at once", r3.status === "approved" && r3.differences === 2, JSON.stringify(r3));
+  ok("S1 now 17, B2 now 11", (await pile(q, wh.id, S1, null)) === 17 && (await pile(q, wh.id, S2, B2)) === 11);
+  const lines = await adjustLines(q, mine.id);
+  ok("two adjust lines: −3 and +1, no reason, by him", lines.length === 2 && lines.every((m) => m.kind === "adjust" && m.reason === null && m.created_by === U.admin)
+    && lines.map((m) => m.qty).sort((x, y) => x - y).join() === "-3,1", JSON.stringify(lines.map((m) => m.qty)));
+  ok("accountant can't send", /not_allowed|42501/.test((await err("accountant", `select public.send_count($1)`, [mine.id])) ?? ""));
+});
+
+await check("approve: one adjust line per difference, added to what is there now; refuse needs a note; decided once", async ({ q, err }) => {
+  const { wh } = await places(q);
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S1, qty: 20 });
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S2, batch_id: B2, qty: 10 });
+  const c = await startCount(q, "store", { location_id: wh.id });
+  await countIt(q, "store", { count_id: c.id, variant_id: S1, set: 18 }); // 2 missing
+  await countIt(q, "store", { count_id: c.id, variant_id: S2, batch_id: B2, set: 12 }); // 2 extra
+  await sendCount(q, "store", c.id);
+  await moveOut(q, "manager", { location_id: wh.id, variant_id: S1, qty: 5 }); // sold after the count: 15 left
+  const d = await decideCount(q, "admin", c.id, true);
+  ok("approved", d.status === "approved" && d.code === c.code, JSON.stringify(d));
+  ok("S1: 15 − 2 = 13 (the sale isn't counted as missing)", (await pile(q, wh.id, S1, null)) === 13);
+  ok("B2: 10 + 2 = 12", (await pile(q, wh.id, S2, B2)) === 12);
+  const lines = await adjustLines(q, c.id);
+  ok("two adjust lines pointing at their count lines, by Prem Sir", lines.length === 2 && lines.every((m) => m.kind === "adjust" && m.count_line_id && m.created_by === U.admin));
+  const row = await countRow(q, c.id);
+  ok("decided by Prem Sir", row.status === "approved" && row.decided_by === U.admin && row.decided_at !== null);
+  ok("again: not_waiting", /not_waiting/.test((await tryDecideCount(err, "admin", c.id, true)) ?? ""));
+  const list = await q("manager", `select * from public.stock_movement_list(20, $1)`, [wh.id]);
+  ok("the stock list names the count", list.filter((m) => m.count_id === c.id && m.count_code === c.code && m.kind === "adjust").length === 2,
+    JSON.stringify(list.map((m) => [m.kind, m.count_code])));
+  const shown = await q("store", `select * from public.stock_count_lines($1)`, [c.id]);
+  ok("its lines say adjusted", shown.length === 2 && shown.every((l) => l.adjusted));
+
+  const b = await startCount(q, "store", { location_id: wh.id });
+  await countIt(q, "store", { count_id: b.id, variant_id: S1, set: 1 });
+  await sendCount(q, "store", b.id);
+  ok("refuse without a note", /need_note/.test((await tryDecideCount(err, "admin", b.id, false, " ")) ?? ""));
+  ok("a decision of null", /bad_decision/.test((await tryDecideCount(err, "admin", b.id, null)) ?? ""));
+  ok("refused with a note", (await decideCount(q, "admin", b.id, false, "Shelf  B   missed")).status === "refused");
+  const rb = await countRow(q, b.id);
+  ok("note tidied, stock unchanged, no lines", rb.decision_note === "Shelf B missed" && (await pile(q, wh.id, S1, null)) === 13 && (await adjustLines(q, b.id)).length === 0);
+  ok("an open count can't be decided", /not_waiting/.test((await tryDecideCount(err, "admin", (await startCount(q, "store", { location_id: wh.id })).id, true)) ?? ""));
+  ok("not found", /not_found/.test((await tryDecideCount(err, "admin", "00000000-0000-4000-8000-0000000000ff", true)) ?? ""));
+
+  // Counted 13 → 3 (10 missing), then 12 more went out: approving would go below zero.
+  const g = await startCount(q, "store", { location_id: wh.id });
+  await countIt(q, "store", { count_id: g.id, variant_id: S1, set: 3 });
+  await sendCount(q, "store", g.id);
+  await moveOut(q, "manager", { location_id: wh.id, variant_id: S1, qty: 12 });
+  const gone = await tryDecideCount(err, "admin", g.id, true);
+  ok("1 left, −10 to adjust: not_enough", /not_enough/.test(gone ?? ""), gone);
+  ok("still waiting", (await countRow(q, g.id)).status === "waiting");
+});
+
+await check("who approves counts: Super Admin, or Approve write-offs, never on a count they started, sent or counted", async ({ q, err }) => {
+  const { wh } = await places(q);
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S1, qty: 30 });
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S2, batch_id: B2, qty: 30 });
+  let n = 100;
+  const waiting = async (starter, counter, sender, variant = S1, batch = null) => {
+    const c = await startCount(q, starter, { location_id: wh.id });
+    await countIt(q, counter, { count_id: c.id, variant_id: variant, batch_id: batch, set: ++n }); // always differs
+    await sendCount(q, sender, c.id);
+    return c;
+  };
+  const a = await waiting("store", "store", "store");
+  ok("a manager can't (nobody has it by default)", /not_allowed|42501/.test((await tryDecideCount(err, "manager", a.id, true)) ?? ""));
+  ok("nor the storekeeper", /not_allowed|42501/.test((await tryDecideCount(err, "store", a.id, true)) ?? ""));
+  await grant(q, "manager", "writeoffs.approve");
+  ok("given Approve write-offs: the manager approves the storekeeper's", (await decideCount(q, "manager", a.id, true)).status === "approved");
+  ok("decided by the manager", (await countRow(q, a.id)).decided_by === U.manager);
+
+  const counted = await waiting("store", "manager", "store", S2, B2);
+  ok("not one they counted a line of", /own_count/.test((await tryDecideCount(err, "manager", counted.id, true)) ?? ""));
+  ok("Prem Sir decides that one", (await decideCount(q, "admin", counted.id, true)).status === "approved");
+  const started = await waiting("manager", "store", "store");
+  ok("nor one they started", /own_count/.test((await tryDecideCount(err, "manager", started.id, true)) ?? ""));
+  await decideCount(q, "admin", started.id, false, "No");
+  const sent = await waiting("store", "store", "manager", S2, B2);
+  ok("nor one they sent", /own_count/.test((await tryDecideCount(err, "manager", sent.id, true)) ?? ""));
+  await decideCount(q, "admin", sent.id, false, "No");
+
+  await q("admin", `update public.feature_switches set is_on = false where permission_key = 'writeoffs.approve'`);
+  const b = await waiting("store", "store", "store");
+  ok("switched off for everyone: the manager can't", /not_allowed|42501/.test((await tryDecideCount(err, "manager", b.id, true)) ?? ""));
+  ok("Prem Sir still can", (await decideCount(q, "admin", b.id, true)).status === "approved");
+  ok("anon can't decide", (await q(null, `select has_function_privilege('anon', 'public.decide_count(uuid, boolean, text)', 'execute') as x`))[0].x === false);
+});
+
+await check("take back to fix, and cancel", async ({ q, err }) => {
+  const { wh } = await places(q);
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S1, qty: 10 });
+  const c = await startCount(q, "store", { location_id: wh.id });
+  await countIt(q, "store", { count_id: c.id, variant_id: S1, set: 8 });
+  await sendCount(q, "store", c.id);
+  ok("someone else can't take it back", /not_yours/.test((await err("manager", `select public.take_back_count($1)`, [c.id])) ?? ""));
+  ok("not even Prem Sir", /not_yours/.test((await err("admin", `select public.take_back_count($1)`, [c.id])) ?? ""));
+  await q("store", `select public.take_back_count($1)`, [c.id]);
+  const row = await countRow(q, c.id);
+  ok("open again, not sent", row.status === "open" && row.sent_by === null && row.sent_at === null);
+  ok("lines kept and changeable", (await countIt(q, "store", { count_id: c.id, variant_id: S1, set: 10 })).counted_qty === 10);
+  ok("taken back twice: not_waiting", /not_waiting/.test((await err("store", `select public.take_back_count($1)`, [c.id])) ?? ""));
+  ok("then sent again: no difference now, closed", (await sendCount(q, "store", c.id)).status === "approved");
+
+  const d = await startCount(q, "store", { location_id: wh.id });
+  await countIt(q, "store", { count_id: d.id, variant_id: S1, set: 1 });
+  ok("the manager can't cancel the storekeeper's", /not_yours/.test((await err("manager", `select public.cancel_count($1)`, [d.id])) ?? ""));
+  await sendCount(q, "store", d.id);
+  ok("a waiting one can't be cancelled", /not_open/.test((await err("store", `select public.cancel_count($1)`, [d.id])) ?? ""));
+  await q("store", `select public.take_back_count($1)`, [d.id]);
+  await q("store", `select public.cancel_count($1)`, [d.id]);
+  const rd = await countRow(q, d.id);
+  ok("cancelled by the storekeeper, nothing moved", rd.status === "cancelled" && rd.decided_by === U.store && rd.sent_at === null && (await pile(q, wh.id, S1, null)) === 10);
+  ok("cancelled twice: not_open", /not_open/.test((await err("store", `select public.cancel_count($1)`, [d.id])) ?? ""));
+  ok("its lines can't change", /not_open/.test((await tryCount(err, "store", { count_id: d.id, variant_id: S1, add: 1 })) ?? ""));
+  const e = await startCount(q, "store", { location_id: wh.id });
+  await q("admin", `select public.cancel_count($1)`, [e.id]);
+  ok("Prem Sir cancels anyone's open count", (await countRow(q, e.id)).status === "cancelled");
+});
+
+await check("counts are final: no direct writes, edits or deletes, even by the owner; logged", async ({ q, err }) => {
+  const { wh, sr } = await places(q);
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S1, qty: 10 });
+  const c = await startCount(q, "store", { location_id: wh.id });
+  const l = await countIt(q, "store", { count_id: c.id, variant_id: S1, set: 9 });
+  ok("people can't insert counts", /permission|42501/.test((await err("store", `insert into public.stock_counts (location_id) values ($1)`, [wh.id])) ?? ""));
+  ok("people can't update counts", /permission|42501/.test((await err("admin", `update public.stock_counts set status = 'approved'`)) ?? ""));
+  ok("people can't update lines", /permission|42501/.test((await err("admin", `update public.stock_count_lines set counted_qty = 1`)) ?? ""));
+  ok("the owner can't move the count", /stock_count_is_final/.test((await err(null, `update public.stock_counts set location_id = $2 where id = $1`, [c.id, sr.id])) ?? ""));
+  ok("nor delete it", /stock_count_is_final/.test((await err(null, `delete from public.stock_counts where id = $1`, [c.id])) ?? ""));
+  ok("nor delete a line", /stock_count_is_final/.test((await err(null, `delete from public.stock_count_lines where id = $1`, [l.line_id])) ?? ""));
+  ok("nor move a line to another pile", /stock_count_is_final/.test((await err(null, `update public.stock_count_lines set variant_id = $2 where id = $1`, [l.line_id, S2])) ?? ""));
+  ok("nor truncate", /final/.test((await err(null, `truncate public.stock_count_lines cascade`)) ?? ""));
+  await sendCount(q, "store", c.id);
+  await decideCount(q, "admin", c.id, true);
+  ok("a closed count can't change status", /already_decided/.test((await err(null, `update public.stock_counts set status = 'refused', decision_note = 'x' where id = $1`, [c.id])) ?? ""));
+  ok("people can't add an adjust ledger line", /row-level|42501|permission/.test((await err("manager", `insert into public.stock_movements (location_id, variant_id, qty, kind) values ($1, $2, -1, 'adjust')`, [wh.id, S1])) ?? ""));
+  ok("an adjust line needs its count line", /check/.test((await err(null, `insert into public.stock_movements (location_id, variant_id, qty, kind) values ($1, $2, -1, 'adjust')`, [wh.id, S1])) ?? ""));
+  ok("a second line for the same count line", /duplicate|unique/.test((await err(null, `insert into public.stock_movements (location_id, variant_id, qty, kind, count_line_id) values ($1, $2, -1, 'adjust', $3)`, [wh.id, S1, l.line_id])) ?? ""));
+  const log = await q(null, `select action from public.audit_log where table_name = 'stock_counts' and row_key ->> 'id' = $1 order by id`, [c.id]);
+  ok("started, sent and approved are in the change log", log.length === 3, JSON.stringify(log));
+  ok("the line is in it too", (await q(null, `select count(*)::int as n from public.audit_log where table_name = 'stock_count_lines' and row_key ->> 'id' = $1`, [l.line_id]))[0].n === 1);
+});
+
+await check("who reads counts, their lines, what wasn't counted and the items to scan", async ({ q }) => {
+  const { wh } = await places(q);
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S1, qty: 10 });
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S2, batch_id: B2, qty: 5 });
+  const c = await startCount(q, "store", { location_id: wh.id, category_id: cat });
+  await countIt(q, "store", { count_id: c.id, variant_id: S1, set: 12 });
+  const list = async (who) => q(who, `select * from public.stock_count_list(50)`);
+  const mine = (await list("store")).find((x) => x.id === c.id);
+  ok("the list names it and adds it up", mine && mine.code === c.code && mine.location_name === wh.name && mine.category_name === "Cleaners"
+    && mine.started_by_name === "Store" && mine.lines === 1 && Number(mine.pieces) === 12 && mine.differences === 1
+    && Number(mine.extra) === 2 && Number(mine.missing) === 0, JSON.stringify(mine));
+  ok("with a preview of what was counted", mine.preview.length === 1 && mine.preview[0].product_name === "Harpic" && mine.preview[0].size === "500ml" && mine.preview[0].qty === 12, JSON.stringify(mine.preview));
+  ok("the manager (Count stock) sees it", (await list("manager")).length === 1);
+  ok("Prem Sir sees it", (await list("admin")).length === 1);
+  ok("the accountant sees none", (await list("accountant")).length === 0);
+  ok("nor through the tables", (await q("accountant", `select count(*)::int as n from public.stock_count_lines`))[0].n === 0);
+  await grant(q, "accountant", "writeoffs.approve");
+  ok("given Approve write-offs: sees it", (await list("accountant")).length === 1);
+  await grant(q, "store", "stock.count", false);
+  ok("the storekeeper without Count stock: still the one they started", (await list("store")).length === 1);
+  ok("and its lines", (await q("store", `select * from public.stock_count_lines($1)`, [c.id])).length === 1);
+  await grant(q, "store", "stock.count", true);
+  ok("one by id", (await q("admin", `select * from public.stock_count_list(50, $1)`, [c.id])).length === 1);
+
+  const lines = await q("manager", `select * from public.stock_count_lines($1)`, [c.id]);
+  ok("lines with names, counted, books, difference, who", lines.length === 1 && lines[0].product_name === "Harpic" && lines[0].counted_qty === 12
+    && Number(lines[0].system_qty) === 10 && Number(lines[0].difference) === 2 && lines[0].counted_by_name === "Store" && lines[0].adjusted === false, JSON.stringify(lines));
+
+  const missing = await q("manager", `select * from public.stock_count_missing($1)`, [c.id]);
+  ok("not counted yet: the 1L batch L1 with 5", missing.length === 1 && missing[0].variant_id === S2 && missing[0].batch_no === "L1" && Number(missing[0].qty) === 5, JSON.stringify(missing));
+  ok("the accountant (Approve write-offs) sees it too", (await q("accountant", `select * from public.stock_count_missing($1)`, [c.id])).length === 1);
+  await grant(q, "accountant", "writeoffs.approve", false);
+  ok("without Count stock or approve: none", (await q("accountant", `select * from public.stock_count_missing($1)`, [c.id])).length === 0);
+  await countIt(q, "store", { count_id: c.id, variant_id: S2, batch_id: B2, set: 5 });
+  ok("counted: none missing", (await q("manager", `select * from public.stock_count_missing($1)`, [c.id])).length === 0);
+
+  const items = await q("store", `select * from public.count_items($1)`, [c.id]);
+  const s1 = items.find((i) => i.variant_id === S1);
+  const s2 = items.find((i) => i.variant_id === S2);
+  ok("items to scan: both Harpic sizes", items.length === 2 && s1 && s2, JSON.stringify(items.map((i) => i.size)));
+  ok("with batches and codes, no quantities", s2.batches.length === 1 && s2.batches[0].batch_no === "L1" && /-B1$/.test(s2.batches[0].code)
+    && !Object.keys(s2).some((k) => /qty|on_hand|stock/.test(k)), JSON.stringify(s2));
+  ok("loose stock: fine for the size with no batches, not for the dated one", s1.loose_ok === true && s2.loose_ok === false);
+  ok("none for the accountant", (await q("accountant", `select * from public.count_items($1)`, [c.id])).length === 0);
+  const food = (await q(null, `insert into public.categories (name) values ('Food') returning id`))[0].id;
+  const noodles = (await q(null, `insert into public.products (name, category_id) values ('Noodles', $1) returning id`, [food]))[0].id;
+  await q(null, `insert into public.product_variants (product_id, size, unit) values ($1, '70g', 'packet')`, [noodles]);
+  ok("a Cleaners count lists only Cleaners", (await q("store", `select * from public.count_items($1)`, [c.id])).length === 2);
+  const all = await startCount(q, "manager", { location_id: wh.id });
+  ok("a count of everything lists Noodles too", (await q("manager", `select * from public.count_items($1)`, [all.id])).length === 3);
+
+  await sendCount(q, "store", c.id);
+  await decideCount(q, "admin", c.id, true);
+  ok("closed: the not-counted list is empty", (await q("manager", `select * from public.stock_count_missing($1)`, [c.id])).length === 0);
+});
+
+await check("the bell: a waiting count for those who approve, never their own; gone once decided or taken back", async ({ q }) => {
+  const { wh } = await places(q);
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S1, qty: 10 });
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S2, batch_id: B2, qty: 10 });
+  const c = await startCount(q, "store", { location_id: wh.id, category_id: cat });
+  await countIt(q, "store", { count_id: c.id, variant_id: S1, set: 9 });
+  await countIt(q, "store", { count_id: c.id, variant_id: S2, batch_id: B2, set: 10 });
+  const bell = async (who) => alerts(q, who, undefined, ["count"]);
+  ok("open: nothing yet", (await bell("admin")).length === 0);
+  await sendCount(q, "store", c.id);
+  const mine = await bell("admin");
+  ok("Prem Sir: one alert, 1 difference", mine.length === 1 && mine[0].key === `count:${c.id}` && mine[0].ref_id === c.id && mine[0].ref_code === c.code
+    && Number(mine[0].pieces) === 1 && mine[0].detail === "Cleaners" && mine[0].location_name === wh.name, JSON.stringify(mine));
+  ok("no cost in it", !Object.keys(mine[0]).some((k) => /cost|profit/.test(k)));
+  ok("the storekeeper who counted: none", (await bell("store")).length === 0);
+  ok("a manager without Approve write-offs: none", (await bell("manager")).length === 0);
+  await grant(q, "manager", "writeoffs.approve");
+  ok("given it: one", (await bell("manager")).length === 1);
+  await q("store", `select public.take_back_count($1)`, [c.id]);
+  ok("taken back: gone", (await bell("admin")).length === 0);
+  await countIt(q, "manager", { count_id: c.id, variant_id: S1, set: 8 });
+  await sendCount(q, "store", c.id);
+  ok("the manager counted a line: not in their bell", (await bell("manager")).length === 0);
+  ok("but in Prem Sir's", (await bell("admin")).length === 1);
+  ok("in my_alerts() too", (await q("admin", `select * from public.my_alerts() where kind = 'count'`)).length === 1);
+  await decideCount(q, "admin", c.id, true);
+  ok("decided: gone", (await bell("admin")).length === 0);
+  ok("and the stock alert follows the count (S1 at 8, low)", (await q(null, `select state from public.stock_alerts where location_id = $1 and variant_id = $2`, [wh.id, S1]))[0]?.state === "low");
 });
 
 console.log(`${passed} passed, ${failed} failed`);

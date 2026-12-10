@@ -92,6 +92,9 @@ export type Movement = {
   /** For a write-off line (T14): the write-off's number. */
   writeOffId: string | null;
   writeOffCode: string | null;
+  /** For a count correction (T18, kind "adjust"): the count's number. */
+  countId: string | null;
+  countCode: string | null;
 };
 
 type SizeRow = {
@@ -143,6 +146,7 @@ type MovementRow = {
   transfer_id: string | null; transfer_code: string | null; other_place: string | null;
   sale_id: string | null; sale_code: string | null;
   write_off_id: string | null; write_off_code: string | null;
+  count_id: string | null; count_code: string | null;
 };
 
 /** The newest stock lines first, at one place or all. */
@@ -160,6 +164,7 @@ export async function loadMovements(limit = 50, place: PlaceChoice = "all"): Pro
     transferId: r.transfer_id, transferCode: r.transfer_code, otherPlace: r.other_place,
     saleId: r.sale_id, saleCode: r.sale_code,
     writeOffId: r.write_off_id, writeOffCode: r.write_off_code,
+    countId: r.count_id, countCode: r.count_code,
   }));
 }
 

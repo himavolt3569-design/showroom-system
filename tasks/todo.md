@@ -311,7 +311,19 @@ The developer will show these to Prem Sir once there is more to see and bring ba
 **Depends on:** T16. **Size:** M
 
 ### T18. Scan-to-count stock
-- [ ] Start a count, scan items, see counted vs system stock, and post the differences as adjustments.
+- [x] Start a count, scan items, see counted vs system stock, and post the differences as adjustments.
+
+**Developer's answers (2026-12-10, every best guess):**
+1. **A count covers one place** (Main warehouse or Showroom), optionally one category. **Only the items scanned are compared**; items with stock that weren't scanned show as "not counted" on the review and are left alone.
+2. **Differences wait for approval, like write-offs:** Prem Sir's own post at once; anyone else's wait for Prem Sir or "Approve write-offs" (never their own); shows in the bell.
+3. **Blind count:** while scanning, the counter sees only what they counted. The system number and the difference show on the review.
+4. **Several people on one count** at once; each line remembers who counted it.
+5. **Per batch where possible:** a batch label counts that batch; a maker's barcode or size code on a size with batches asks "which batch?"; a size with no batches is one pile.
+6. **Sales during a count:** the system number is the one **at the moment each line was counted**, so things sold after that aren't "missing".
+7. **Each scan adds 1**, or type a number for a line (typing replaces it).
+8. **Prem Sir sees the Rs value** of the differences at today's cost (his only), like the write-off loss.
+
+**T18 built 2026-12-10 (the developer clicked through; committed at their OK):** migration `20261210090149_stock_counts.sql` (**pushed** with OK; 148 new PGlite checks, 670 in all): tables `stock_counts` (code `SC0001…`, place, category or all, note, status open/waiting/approved/refused/cancelled, started/sent/decided by and at, decision note; final once closed; logged; no delete) and `stock_count_lines` (size, batch or none, `counted_qty`, `system_qty` taken each time the line changes, generated `difference`, counted by/at, removed by/at: a wrong line is marked removed, never deleted); `stock_movements.count_line_id` (kind `adjust` only). Functions `start_count`, `count_line` (add 1… or set), `remove_count_line`, `send_count` (Prem Sir's own, and a count where everything matches, close at once), `decide_count` (needs `writeoffs.approve`; never on a count you started, sent or counted a line of, unless Prem Sir; refuse needs a note; approve posts one `adjust` line per differing pile, `not_enough` if the stock went since), `take_back_count` (the sender, while it waits), `cancel_count` (open; who started it, or Prem Sir); reading `stock_count_list`, `stock_count_lines`, `stock_count_missing`, `count_items` (no quantities: blind); `stock_movement_list()` names the count; the bell kind **`count`** ("Count to approve"). A size can be in only one open/waiting count per place (`in_other_count`). App: `src/lib/count-rules.ts` (+ 24 tests), `src/lib/counts.ts`, pages `/inventory/counts` (cards: being counted, waiting, approved this BS month, Prem Sir's difference at cost; list with pictures and names), `/inventory/counts/new` (place, category or "All items", note; the Stock page's **Count stock** button fills the place), `/inventory/counts/[id]` (open: the **blind count screen**: scan box for a USB scanner, camera, tiles when a name is typed, "Which batch?" box, each line's number can be typed, +1, remove; saves in the background, one change at a time, and reads others' lines every 10 s; once sent: banner, counted vs books, Approve / Refuse or Take back) and `/inventory/counts/[id]/review` (counted vs books vs difference, differences first, "Not counted", Send / Post now / Back to counting / Cancel). Menu Inventory → Stock count; "Approve write-offs" is now labelled "Approve write-offs and counts"; stock lines read "Count · SC0001". `e2e/counts.spec.ts` (4 laptop tests + 1 phone test, run twice); `clearTestRows()` cancels or refuses test counts a failed run left open.
 
 **Depends on:** T17, T14. **Size:** M
 

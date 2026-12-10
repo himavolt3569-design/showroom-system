@@ -15,6 +15,7 @@ export async function clearTestRows(db: SupabaseClient) {
   const ids = (categories ?? []).map((c: { id: string }) => c.id);
 
   await withdrawTestWriteOffs(db, ids);
+  await closeTestCounts(db, ids);
   await emptyTestStock(db, ids);
   await db.from("products").update(gone).ilike("name", "E2E %").is("deleted_at", null);
   if (ids.length) await db.from("products").update(gone).in("category_id", ids).is("deleted_at", null);
@@ -78,6 +79,21 @@ async function withdrawTestWriteOffs(db: SupabaseClient, categoryIds: string[]) 
   const { error } = await db.from("write_offs").update({ status: "withdrawn", decided_at: new Date().toISOString(), decision_note: "E2E cleanup" })
     .in("variant_id", sizeIds).eq("status", "pending");
   if (error) console.warn(`Couldn't withdraw test write-offs: ${error.message}`);
+}
+
+/**
+ * Stock counts (T18) can't be deleted. Test counts are in an "E2E …"
+ * category; a failed run's open ones are cancelled and waiting ones refused
+ * (so none sits in Prem Sir's bell or holds a pile). Closed ones stay.
+ */
+async function closeTestCounts(db: SupabaseClient, categoryIds: string[]) {
+  if (!categoryIds.length) return;
+  const now = new Date().toISOString();
+  const cancel = await db.from("stock_counts").update({ status: "cancelled", decided_at: now, decision_note: "E2E cleanup" })
+    .in("category_id", categoryIds).eq("status", "open");
+  const refuse = await db.from("stock_counts").update({ status: "refused", decided_at: now, decision_note: "E2E cleanup" })
+    .in("category_id", categoryIds).eq("status", "waiting");
+  for (const { error } of [cancel, refuse]) if (error) console.warn(`Couldn't close test counts: ${error.message}`);
 }
 
 /**

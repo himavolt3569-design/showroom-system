@@ -1,11 +1,11 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-10, after **T14** (write-offs) was built, committed (`1c9abe5`) and pushed at the developer's OK. A fresh handoff for a new session that starts **T18** (scan-to-count stock).
+- **Written:** 2026-12-10, after **T14** (write-offs) was built, committed (`1c9abe5`) and pushed at the developer's OK. **Updated the same day: T18 (scan-to-count stock) is built, its migration pushed, clicked through by the developer and committed** (`feat: stock counts… (T18)`; see todo.md "T18 built"). Check `git status -sb`: push only at the developer's OK.
 - **State right now:**
   - **T1–T17, all of T23 (a, b, c), T24, T25 and T14 are committed and pushed** to GitHub `main` (last code commit `1c9abe5`). This handoff is a docs-only change on top: check `git status -sb`; commit and push it if that hasn't been done (ask first).
   - **21 migrations, all pushed** (the last is `20261210081751_write_offs.sql`).
   - **No loose ends:** lint and `pnpm build` clean after T14; 389 unit tests, 522 PGlite checks, `write-offs.spec.ts` and the related e2e specs pass. The developer said "Yes, commit it" and "Yes, push it" for T14.
-  - **Next: T18, scan-to-count stock** (section 6 has the build brief and the questions to ask). Then **T19 → T20 → T21 → T22**.
+  - **T18 is built and committed:** migration `20261210090149_stock_counts.sql` **pushed** (22 migrations now); lint and `pnpm build` clean; **414 unit tests**; **670 PGlite checks**; `e2e/counts.spec.ts` passes twice (laptop + phone), and `alerts`, `stock`, `write-offs`, `permissions`, `records` re-run and pass (one `write-offs` test timed out once in a combined run, then passed alone and again with `stock`). **Next: push T18** (ask first), then a fresh handoff for T19. Then **T19 → T20 → T21 → T22**.
   - **Still the developer's to do:** try scanning, the counter and **receipt printing** on a real Android phone, an iPhone, a USB scanner and a roll printer (checklist in section 6); try the write-off photo button on a real phone (it should open the camera); send Prem Sir client questions 3, 14–16.
 - **For:** the next session, human or AI, starting with no memory of this one. Read this first, then:
   1. [tasks/todo.md](../tasks/todo.md): the work to do. **Follow the build order at its top.** T18's section is one line: **section 6 here is the brief**. T14's "Developer's answers" and "T14 built" notes say how write-offs work (T18 copies their approval flow).
@@ -512,7 +512,9 @@ These are also the **rules** for new work.
 
 Do these in order.
 
-1. **T18: scan-to-count stock.** todo.md T18 has one check: **start a count, scan items, see counted vs system stock, and post the differences as adjustments.** Checkpoint E after it: **print → scan → count → post works end to end**.
+1. **T18 is built and committed (see todo.md "T18 built"); push at the developer's OK.** Things decided without asking (tell the developer): a count where everything matches closes at once as approved ("Everything matched"); refusing is final (count again); the sender can **Take back to fix** while it waits; only who started it (or Prem Sir) cancels; a size can be in only one open or waiting count per place; a removed line is kept, marked removed; "your own count" means you started it, sent it or counted a line of it; the books' number is taken again each time a line changes; a size with only one batch is counted without asking. The brief below is kept for reference.
+
+   **T18 brief (done):** todo.md T18 has one check: **start a count, scan items, see counted vs system stock, and post the differences as adjustments.** Checkpoint E after it: **print → scan → count → post works end to end**.
 
    **a. What exists to build on:**
    - Permission **`stock.count`** "Count stock" exists (Manager and Storekeeper by default; Phase 1). **`writeoffs.approve`** exists too, if counts need approval (ask).
