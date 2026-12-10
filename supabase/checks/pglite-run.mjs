@@ -1,4 +1,4 @@
-// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a, T23b and T23c add their own). Docker is not
+// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a, T23b, T23c and T24 add their own). Docker is not
 // running here, so migrations are tested on PGlite instead of `supabase start`.
 //   cd <scratch folder> && npm i @electric-sql/pglite@0.3
 //   cp <repo>/supabase/checks/pglite-run.mjs . && node pglite-run.mjs <repo>/supabase/migrations
@@ -594,7 +594,7 @@ await check("counter permissions are Phase 1; Sell expired stock is nobody's by 
   const phase = Object.fromEntries(rows.map((r) => [r.key, r.phase]));
   ok("Phase 1", phase["sales.create"] === 1 && phase["sales.cancel"] === 1 && phase["discounts.give"] === 1 && phase["sales.expired"] === 1, JSON.stringify(rows));
   ok("shops still Phase 2", phase["shops.manage"] === 2);
-  ok("after Give discounts", rows.map((r) => r.key).join() === "sales.create,sales.cancel,discounts.give,sales.expired,shops.manage,cash.collect", rows.map((r) => r.key).join());
+  ok("after Give discounts", rows.map((r) => r.key).join() === "sales.create,sales.view_own,sales.view_all,sales.cancel,discounts.give,sales.expired,shops.manage,cash.collect", rows.map((r) => r.key).join());
   ok("switch row for everyone", (await q(null, `select is_on from public.feature_switches where permission_key = 'sales.expired'`))[0]?.is_on === true);
   const has = async (who, key) => (await q(null, `select public.has_permission_for($1, $2) as v`, [U[who], key]))[0].v;
   ok("manager sells and cancels", (await has("manager", "sales.create")) && (await has("manager", "sales.cancel")));
@@ -967,6 +967,144 @@ await check("company details: everyone reads, only Super Admin writes", async ({
   ok("a PAN is 9 digits", e1 !== null, e1);
   const e2 = await err("admin", `update public.company_settings set company_name = '' where id`);
   ok("no empty name (null instead)", e2 !== null, e2);
+});
+
+
+// ---------------------------------------------------------------- T24 the sales dashboard: sales_summary(), two permissions
+
+/** A sale written straight into the tables (as the owner), at a chosen moment. */
+const rawSale = async (q, { at, by = U.manager, place, lines, discount = 0, vat = 0, pay = null, cancelled = false }) => {
+  const subtotal = lines.reduce((s, l) => s + l.line, 0);
+  const total = subtotal - discount;
+  const s = (await q(null, `insert into public.sales (location_id, subtotal_paisa, discount_paisa, total_paisa, vat_charged, vat_paisa, sold_by, created_at, cancelled_at, cancel_reason)
+    values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id`,
+    [place, subtotal, discount, total, vat > 0, vat, by, at, cancelled ? at : null, cancelled ? "Test" : null]))[0];
+  for (const [i, l] of lines.entries()) {
+    await q(null, `insert into public.sale_items (sale_id, variant_id, qty, price_paisa, line_paisa, sort) values ($1, $2, $3, $4, $5, $6)`,
+      [s.id, l.variant, l.qty, Math.max(1, Math.round(l.line / l.qty)), l.line, i]);
+  }
+  for (const [method, amount] of Object.entries(pay ?? { cash: total })) {
+    await q(null, `insert into public.sale_payments (sale_id, method, amount_paisa) values ($1, $2, $3)`, [s.id, method, amount]);
+  }
+  return s.id;
+};
+const summary = async (q, who, from, to = null, person = null, place = null, bucket = "day") =>
+  (await q(who, `select public.sales_summary($1, $2, $3, $4, $5) as r`, [from, to, person, place, bucket]))[0].r;
+const trySummary = (err, who, from, to = null, person = null, place = null, bucket = "day") =>
+  err(who, `select public.sales_summary($1, $2, $3, $4, $5)`, [from, to, person, place, bucket]);
+const grant = (q, who, key, allowed = true) =>
+  q(null, `insert into public.person_permissions (profile_id, permission_key, allowed) values ($1, $2, $3)
+    on conflict (profile_id, permission_key) do update set allowed = excluded.allowed`, [U[who], key, allowed]);
+
+await check("the two new permissions: Phase 1, after Make sales; Manager has both", async ({ q }) => {
+  const rows = await q(null, `select key, phase from public.permissions where key in ('sales.view_own', 'sales.view_all') order by sort`);
+  ok("both Phase 1, own first", rows.map((r) => `${r.key}:${r.phase}`).join() === "sales.view_own:1,sales.view_all:1", JSON.stringify(rows));
+  const has = async (who, key) => (await q(null, `select public.has_permission_for($1, $2) as v`, [U[who], key]))[0].v;
+  ok("manager sees own and everyone's", (await has("manager", "sales.view_own")) && (await has("manager", "sales.view_all")));
+  ok("storekeeper sees neither", !(await has("store", "sales.view_own")) && !(await has("store", "sales.view_all")));
+  ok("Super Admin has both", (await has("admin", "sales.view_own")) && (await has("admin", "sales.view_all")));
+  const roles = await q(null, `select r.name, rp.permission_key, rp.allowed from public.role_permissions rp join public.roles r on r.id = rp.role_id
+    where rp.permission_key like 'sales.view_%' and rp.allowed order by r.name, rp.permission_key`);
+  ok("own: Manager + Salesman; everyone's: Manager", roles.map((r) => `${r.name}:${r.permission_key}`).join() === "Manager:sales.view_all,Manager:sales.view_own,Salesman:sales.view_own", JSON.stringify(roles));
+  ok("a row for every role", (await q(null, `select count(*)::int as n from public.role_permissions where permission_key like 'sales.view_%'`))[0].n === 10);
+  ok("switch rows for everyone", (await q(null, `select count(*)::int as n from public.feature_switches where permission_key like 'sales.view_%' and is_on`))[0].n === 2);
+});
+
+await check("sales_summary(): totals, pieces, methods, top items, categories, people, places; cancelled left out", async ({ q }) => {
+  const { wh, sr } = await places(q);
+  const at = "2026-12-15T10:00:00+05:45";
+  await rawSale(q, { at, place: sr.id, lines: [{ variant: S1, qty: 4, line: 20000 }, { variant: S2, qty: 1, line: 15000 }], discount: 5000, pay: { cash: 10000, esewa: 20000 } });
+  await rawSale(q, { at, place: sr.id, lines: [{ variant: S2, qty: 5, line: 68000 }], pay: { khalti: 68000 } });
+  await rawSale(q, { at, by: U.store, place: sr.id, lines: [{ variant: S1, qty: 1, line: 5000 }] });
+  await rawSale(q, { at, by: U.store, place: wh.id, lines: [{ variant: S1, qty: 2, line: 10000 }], pay: { bank: 10000 } });
+  await rawSale(q, { at, place: sr.id, lines: [{ variant: S2, qty: 9, line: 135000 }], cancelled: true });
+  const r = await summary(q, "manager", "2026-12-15T00:00:00+05:45");
+  ok("total Rs 1,13,000 (cancelled left out)", Number(r.total) === 113000, JSON.stringify(r));
+  ok("4 bills, 1 cancelled", r.bills === 4 && r.cancelled === 1, `${r.bills} ${r.cancelled}`);
+  ok("pieces 4 + 1 + 5 + 1 + 2 = 13", Number(r.pieces) === 13, r.pieces);
+  ok("lines before discount", Number(r.lines_total) === 118000, r.lines_total);
+  ok("methods add up to the total", Number(r.methods.cash) === 15000 && Number(r.methods.esewa) === 20000 && Number(r.methods.khalti) === 68000 && Number(r.methods.bank) === 10000, JSON.stringify(r.methods));
+  ok("top: S2 (Rs 830, 6) then S1 (Rs 350, 7)", r.top.length === 2 && r.top[0].variant_id === S2 && Number(r.top[0].amount) === 83000 && Number(r.top[0].qty) === 6
+    && r.top[1].variant_id === S1 && Number(r.top[1].qty) === 7 && r.top[0].product_name === "Harpic" && r.top[0].size === "1L", JSON.stringify(r.top));
+  ok("one category with every line", r.categories.length === 1 && r.categories[0].name === "Cleaners" && Number(r.categories[0].amount) === 118000, JSON.stringify(r.categories));
+  ok("people: Manager Rs 980 (2), Store Rs 150 (2)", r.people.length === 2 && r.people[0].id === U.manager && Number(r.people[0].total) === 98000 && r.people[0].bills === 2
+    && r.people[0].name === "Manager" && r.people[1].id === U.store && Number(r.people[1].total) === 15000, JSON.stringify(r.people));
+  ok("places: Showroom Rs 1,030, warehouse Rs 100", r.places.length === 2 && r.places[0].id === sr.id && Number(r.places[0].total) === 103000 && Number(r.places[1].total) === 10000, JSON.stringify(r.places));
+  ok("no profit for a manager", r.profit === null && r.no_cost === null);
+  const one = await summary(q, "manager", "2026-12-15T00:00:00+05:45", null, U.store, sr.id);
+  ok("one person at one place", Number(one.total) === 5000 && one.bills === 1 && one.people === null, JSON.stringify(one));
+  const none = await summary(q, "manager", "2027-01-01T00:00:00+05:45");
+  ok("nothing yet: zeros and empty lists", Number(none.total) === 0 && none.bills === 0 && Number(none.pieces) === 0 && none.top.length === 0
+    && Object.keys(none.methods).length === 0 && none.trend.length === 0 && none.people.length === 0, JSON.stringify(none));
+});
+
+await check("sales_summary(): period edges in Nepal time (Saturday night, a BS month's first day)", async ({ q }) => {
+  const { sr } = await places(q);
+  const line = (n) => [{ variant: S1, qty: 1, line: n }];
+  // Sunday 2026-12-13 00:00 Nepal = 2026-12-12 18:15 UTC. Saturday 23:59:59 Nepal is the week before.
+  await rawSale(q, { at: "2026-12-12T18:14:59Z", place: sr.id, lines: line(100) });
+  await rawSale(q, { at: "2026-12-12T18:15:00Z", place: sr.id, lines: line(200) });
+  await rawSale(q, { at: "2026-12-19T18:14:59Z", place: sr.id, lines: line(400) });
+  await rawSale(q, { at: "2026-12-19T18:15:00Z", place: sr.id, lines: line(800) });
+  const week = await summary(q, "manager", "2026-12-13T00:00:00+05:45", "2026-12-20T00:00:00+05:45");
+  ok("this week: Sunday 00:00 to Saturday 23:59:59", Number(week.total) === 600 && week.bills === 2, JSON.stringify(week));
+  const before = await summary(q, "manager", "2026-12-06T00:00:00+05:45", "2026-12-13T00:00:00+05:45");
+  ok("Saturday 23:59:59 is last week", Number(before.total) === 100, before.total);
+  ok("by day in Nepal time", JSON.stringify(week.trend.map((t) => [t.at, Number(t.total)])) === JSON.stringify([["2026-12-13", 200], ["2026-12-19", 400]]), JSON.stringify(week.trend));
+  // Poush 1, 2083 = 2026-12-16 (a BS month's first day).
+  await rawSale(q, { at: "2026-12-15T18:14:59Z", place: sr.id, lines: line(1600) });
+  await rawSale(q, { at: "2026-12-15T18:15:00Z", place: sr.id, lines: line(3200) });
+  const month = await summary(q, "manager", "2026-12-16T00:00:00+05:45");
+  ok("this month: from the 1st, 00:00 Nepal", Number(month.total) === 3200 + 400 + 800, month.total);
+  const hours = await summary(q, "manager", "2026-12-16T00:00:00+05:45", "2026-12-17T00:00:00+05:45", null, null, "hour");
+  ok("by hour: 00 on the 16th", JSON.stringify(hours.trend.map((t) => [t.at, Number(t.total)])) === JSON.stringify([["2026-12-16T00", 3200]]), JSON.stringify(hours.trend));
+  ok("all time", Number((await summary(q, "manager", null)).total) === 100 + 200 + 400 + 800 + 1600 + 3200);
+});
+
+await check("sales_summary(): who may see what", async ({ q, err }) => {
+  const { sr } = await places(q);
+  const at = "2026-12-15T10:00:00+05:45";
+  await rawSale(q, { at, place: sr.id, lines: [{ variant: S1, qty: 1, line: 5000 }] });
+  await rawSale(q, { at, by: U.store, place: sr.id, lines: [{ variant: S1, qty: 2, line: 10000 }] });
+  const from = "2026-12-15T00:00:00+05:45";
+  ok("storekeeper: not even their own", /not_allowed/.test((await trySummary(err, "store", from, null, U.store)) ?? ""));
+  await grant(q, "store", "sales.view_own");
+  ok("with See own sales: their own", Number((await summary(q, "store", from, null, U.store)).total) === 10000);
+  ok("but not everyone's", /not_allowed/.test((await trySummary(err, "store", from)) ?? ""));
+  ok("nor the manager's", /not_allowed/.test((await trySummary(err, "store", from, null, U.manager)) ?? ""));
+  ok("own bills only, through RLS", (await q("store", `select count(*)::int as n from public.sales`))[0].n === 1);
+  await grant(q, "store", "sales.view_all");
+  ok("with See everyone's sales: everyone", Number((await summary(q, "store", from)).total) === 15000);
+  ok("and the manager's", Number((await summary(q, "store", from, null, U.manager)).total) === 5000);
+  ok("and reads everyone's bills", (await q("store", `select count(*)::int as n from public.sales`))[0].n === 2);
+  await grant(q, "manager", "sales.view_all", false);
+  ok("manager switched off: not everyone's", /not_allowed/.test((await trySummary(err, "manager", from)) ?? ""));
+  ok("still their own", Number((await summary(q, "manager", from, null, U.manager)).total) === 5000);
+  await q("admin", `update public.feature_switches set is_on = false where permission_key = 'sales.view_own'`);
+  ok("own switched off for everyone: refused", /not_allowed/.test((await trySummary(err, "manager", from, null, U.manager)) ?? ""));
+  ok("Super Admin is never switched off", Number((await summary(q, "admin", from)).total) === 15000);
+  ok("accountant: nothing", /not_allowed/.test((await trySummary(err, "accountant", from, null, U.accountant)) ?? ""));
+  ok("not logged in: refused", /not_allowed/.test((await trySummary(err, null, from)) ?? ""));
+  ok("anon can't call it", (await q(null, `select has_function_privilege('anon', 'public.sales_summary(timestamptz, timestamptz, uuid, uuid, text)', 'execute') as x`))[0].x === false);
+  ok("a bad bucket", /bad_bucket/.test((await trySummary(err, "admin", from, null, null, null, "week")) ?? ""));
+});
+
+await check("sales_summary(): profit for Super Admin only, after discount and VAT, at today's cost", async ({ q }) => {
+  const { sr } = await places(q);
+  await q("admin", `insert into public.product_costs (variant_id, cost_paisa) values ($1, 3000)`, [S1]);
+  const at = "2026-12-15T10:00:00+05:45";
+  // 2 × S1 for Rs 100, Rs 10 off: brings in Rs 90; cost Rs 60 → Rs 30.
+  await rawSale(q, { at, place: sr.id, lines: [{ variant: S1, qty: 2, line: 10000 }], discount: 1000 });
+  // 2 × S1 for Rs 113 with Rs 13 VAT inside: brings in Rs 100; cost Rs 60 → Rs 40.
+  await rawSale(q, { at: "2026-12-16T10:00:00+05:45", place: sr.id, lines: [{ variant: S1, qty: 2, line: 11300 }], vat: 1300 });
+  // S2 has no cost: left out, counted.
+  await rawSale(q, { at, place: sr.id, lines: [{ variant: S2, qty: 1, line: 15000 }] });
+  const r = await summary(q, "admin", "2026-12-15T00:00:00+05:45");
+  ok("profit Rs 70", Number(r.profit) === 7000, JSON.stringify(r));
+  ok("one line without a cost", r.no_cost === 1, r.no_cost);
+  ok("profit by day", JSON.stringify(r.trend.map((t) => [t.at, Number(t.profit)])) === JSON.stringify([["2026-12-15", 3000], ["2026-12-16", 4000]]), JSON.stringify(r.trend));
+  const m = await summary(q, "manager", "2026-12-15T00:00:00+05:45");
+  ok("a manager gets no profit anywhere", m.profit === null && m.no_cost === null && m.trend.every((t) => t.profit === null), JSON.stringify(m.trend));
 });
 
 console.log(`${passed} passed, ${failed} failed`);

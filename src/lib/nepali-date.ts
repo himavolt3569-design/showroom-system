@@ -16,7 +16,8 @@ const TABLE_KEYS = [
   "Kartik", "Mangsir", "Poush", "Magh", "Falgun", "Chaitra",
 ] as const;
 
-const MONTH_NAMES = {
+/** BS month names, Baisakh first. */
+export const MONTH_NAMES = {
   en: ["Baisakh", "Jestha", "Asar", "Shrawan", "Bhadra", "Asoj", "Kartik", "Mangsir", "Poush", "Magh", "Falgun", "Chaitra"],
   ne: ["बैशाख", "जेठ", "असार", "साउन", "भदौ", "असोज", "कार्तिक", "मंसिर", "पुस", "माघ", "फागुन", "चैत"],
 } as const;

@@ -368,8 +368,16 @@ The developer will show these to Prem Sir once there is more to see and bring ba
 - Super Admin sees every salesperson side by side and can open one.
 - Behind a permission (`sales.view_own`; seeing others' sales is a separate permission).
 
-- [ ] The totals match the bills for each period, checked by a test with sales on period edges (BS month start, Saturday night Nepal time).
-- [ ] Staff can't see another person's sales unless switched on.
+- [x] The totals match the bills for each period, checked by a test with sales on period edges (BS month start, Saturday night Nepal time).
+- [x] Staff can't see another person's sales unless switched on.
+
+**Developer's answers (2026-12-10):**
+1. **Where:** at the top of `/sales`, copying the Sales Dashboard mockup; the bill list moved to **`/sales/bills`** (the dashboard's "Bills" button and "View All").
+2. **Permissions:** "See own sales" (`sales.view_own`) for **Manager and Salesman**; "See everyone's sales" (`sales.view_all`) for **Manager**. Both Phase 1, right after "Make sales". "See everyone's sales" also reads everyone's bills.
+3. **Cancelled sales** are left out of every total, on the day they were sold; the dashboard shows only how many.
+4. **Layout** (mockup boxes we have no data for): cards Total Sales, Bills, Items Sold, and **Profit for Prem Sir** (after discount and VAT, **at today's cost**: sales don't keep the cost) / **Average Bill** for everyone else; the cards show ↑/↓ against the period before, up to the same point. Sales Overview (line chart; profit line for Prem Sir), Sales by Product Category (donut), Top Selling Products, **Sales by Person** (bars, a bar opens that person; **Sales by Place** for one person or a seller), Recent Sales Transactions, and **Payment Methods in place of the "Grow your business" banner**.
+
+**T24 built (made without asking, easy to change):** the dashboard opens on **This month** (the bill list still opens on Today); periods Today / This week / This month / **This year (fiscal, from Shrawan 1)** / All, also on the bill list; the mockup's Export Report button is the **Bills** button (no export yet); the chart is by hour today, by day for a week or month, by BS month for the year, by BS month (or fiscal year past two years) for all; the donut shows 6 categories + Others; a seller without "See own sales" is sent to their bills; three columns only on screens ≥ 1536px (two below, one on phones); phones get a list of recent sales instead of the table.
 
 **Depends on:** T23. **Size:** M
 

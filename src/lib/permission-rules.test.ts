@@ -77,6 +77,13 @@ describe("the permission list", () => {
     expect(keys.indexOf("sales.expired")).toBe(keys.indexOf("discounts.give") + 1);
     expect(PERMISSIONS.find((p) => p.key === "shops.manage")?.phase).toBe(2);
   });
+
+  it("seeing sales (T24): own and everyone's, Phase 1, right after \"Make sales\" (the database's sort)", () => {
+    const keys = PERMISSIONS.map((p) => p.key);
+    expect(keys.slice(keys.indexOf("sales.create"), keys.indexOf("sales.create") + 4)).toEqual(["sales.create", "sales.view_own", "sales.view_all", "sales.cancel"]);
+    expect(PERMISSIONS.find((p) => p.key === "sales.view_own")?.phase).toBe(1);
+    expect(PERMISSIONS.find((p) => p.key === "sales.view_all")?.phase).toBe(1);
+  });
 });
 
 describe("permission labels", async () => {

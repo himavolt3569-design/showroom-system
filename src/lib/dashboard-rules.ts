@@ -1,0 +1,167 @@
+import { dayText, parseDay } from "./expiry";
+import { adToBs, bsToAd, fiscalYearOf, type CalendarDate } from "./nepali-date";
+import { periodStart, type Period } from "./receipt-rules";
+import { PAY_METHODS, type PayMethod } from "./sale-rules";
+
+// The sales dashboard (T24): comparing with the period before, the chart's
+// points, and the shares in the donut and the payment card. No server-only
+// imports, so they can be unit-tested. Money is whole paisa.
+
+const DAY_MS = 86_400_000;
+const NEPAL_MS = (5 * 60 + 45) * 60_000;
+
+const midnight = (day: CalendarDate) => `${dayText(day)}T00:00:00+05:45`;
+const addDays = (day: CalendarDate, n: number): CalendarDate => {
+  const d = new Date(Date.UTC(day.year, day.month - 1, day.day + n));
+  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
+};
+const prevBsMonth = ({ year, month }: CalendarDate): CalendarDate => (month === 1 ? { year: year - 1, month: 12, day: 1 } : { year, month: month - 1, day: 1 });
+const nextBsMonth = ({ year, month }: CalendarDate): CalendarDate => (month === 12 ? { year: year + 1, month: 1, day: 1 } : { year, month: month + 1, day: 1 });
+
+/**
+ * The period before this one, up to the same point (so "this week so far" is
+ * compared with "last week until the same day and time"), never running into
+ * this period. Null for "all".
+ */
+export function previousRange(period: Period, todayAd: string, nowIso: string): { from: string; to: string } | null {
+  const thisFrom = periodStart(period, todayAd);
+  const today = parseDay(todayAd);
+  if (!thisFrom || !today) return null;
+  const start = parseDay(thisFrom.slice(0, 10))!;
+  let from: CalendarDate;
+  if (period === "today") from = addDays(today, -1);
+  else if (period === "week") from = addDays(start, -7);
+  else if (period === "month") from = bsToAd(prevBsMonth(adToBs(start)));
+  else from = bsToAd({ year: adToBs(start).year - 1, month: 4, day: 1 });
+  const fromIso = midnight(from);
+  const elapsed = Date.parse(nowIso) - Date.parse(thisFrom);
+  const to = Math.min(Date.parse(fromIso) + elapsed, Date.parse(thisFrom));
+  return { from: fromIso, to: new Date(to).toISOString() };
+}
+
+/** The rise (+) or fall (−) from `before` to `now`, in percent to one decimal; null when there was nothing before. */
+export function changePct(now: number, before: number): number | null {
+  if (before <= 0) return null;
+  return Math.round(((now - before) / before) * 1000) / 10;
+}
+
+/** `part` as a percent of `whole`, to one decimal; 0 when the whole is 0. */
+export const shareOf = (part: number, whole: number): number => (whole > 0 ? Math.round((part / whole) * 1000) / 10 : 0);
+
+/** One row of the summary's trend: `at` is "2026-12-10" (a day) or "2026-12-10T09" (an hour), in Nepal time. */
+export type TrendRow = { at: string; total: number; profit: number | null };
+/** One point on the chart. A null total is still to come (the line stops). */
+export type TrendPoint = { label: string; total: number | null; profit: number | null };
+export type TrendNames = { weekdays: readonly string[]; months: readonly string[] };
+
+/**
+ * The chart's points for a period: today by hour, this week by day (Sunday
+ * first), this month by BS day, this fiscal year by BS month (Shrawan first),
+ * all time by BS month from the first sale (by fiscal year past two years).
+ */
+export function trendPoints(period: Period, rows: readonly TrendRow[], todayAd: string, nowIso: string, names: TrendNames): TrendPoint[] {
+  const today = parseDay(todayAd);
+  if (!today) return [];
+  const withProfit = rows.some((r) => r.profit !== null);
+  const point = (label: string, list: readonly TrendRow[], future: boolean): TrendPoint => ({
+    label,
+    total: future ? null : list.reduce((s, r) => s + r.total, 0),
+    profit: future || !withProfit ? null : list.reduce((s, r) => s + (r.profit ?? 0), 0),
+  });
+
+  if (period === "today") {
+    const hourNow = new Date(Date.parse(nowIso) + NEPAL_MS).getUTCHours();
+    return Array.from({ length: 24 }, (_, h) =>
+      point(String(h), rows.filter((r) => r.at === `${todayAd}T${String(h).padStart(2, "0")}`), h > hourNow));
+  }
+
+  // Days, then grouped.
+  const byDay = (day: CalendarDate) => rows.filter((r) => r.at.slice(0, 10) === dayText(day));
+  const isFuture = (day: CalendarDate) => dayText(day) > todayAd;
+
+  if (period === "week") {
+    const start = parseDay(periodStart("week", todayAd)!.slice(0, 10))!;
+    return names.weekdays.map((label, i) => {
+      const day = addDays(start, i);
+      return point(label, byDay(day), isFuture(day));
+    });
+  }
+
+  const bsOf = (r: TrendRow) => adToBs(parseDay(r.at.slice(0, 10))!);
+  const todayBs = adToBs(today);
+
+  if (period === "month") {
+    const first = { year: todayBs.year, month: todayBs.month, day: 1 };
+    const startAd = bsToAd(first);
+    const length = Math.round((Date.parse(dayText(bsToAd(nextBsMonth(first)))) - Date.parse(dayText(startAd))) / DAY_MS);
+    return Array.from({ length }, (_, i) => {
+      const day = addDays(startAd, i);
+      return point(String(i + 1), byDay(day), isFuture(day));
+    });
+  }
+
+  const monthKey = (bs: CalendarDate) => bs.year * 12 + bs.month - 1;
+  const inMonth = (key: number) => rows.filter((r) => monthKey(bsOf(r)) === key);
+  const nowKey = monthKey(todayBs);
+
+  if (period === "year") {
+    const startYear = fiscalYearOf(todayBs).startYear;
+    return Array.from({ length: 12 }, (_, i) => {
+      const key = startYear * 12 + 3 + i; // Shrawan = month 4
+      return point(names.months[key % 12], inMonth(key), key > nowKey);
+    });
+  }
+
+  // All time.
+  if (rows.length === 0) return [];
+  const firstKey = Math.min(...rows.map((r) => monthKey(bsOf(r))));
+  if (nowKey - firstKey + 1 <= 24) {
+    return Array.from({ length: nowKey - firstKey + 1 }, (_, i) => {
+      const key = firstKey + i;
+      return point(`${names.months[key % 12]} ${Math.floor(key / 12)}`, inMonth(key), false);
+    });
+  }
+  const fyOf = (r: TrendRow) => fiscalYearOf(bsOf(r)).startYear;
+  const firstFy = Math.min(...rows.map(fyOf));
+  const nowFy = fiscalYearOf(todayBs).startYear;
+  return Array.from({ length: nowFy - firstFy + 1 }, (_, i) => {
+    const fy = firstFy + i;
+    return point(`${fy}/${String((fy + 1) % 100).padStart(2, "0")}`, rows.filter((r) => fyOf(r) === fy), false);
+  });
+}
+
+export type Slice = { id: string | null; name: string | null; amount: number; pct: number };
+
+/** The donut: the `max` biggest categories, then the rest added up as Others (id and name null). */
+export function donutSlices(categories: readonly { id: string | null; name: string | null; amount: number }[], max: number): Slice[] {
+  const list = categories.filter((c) => c.amount > 0).toSorted((a, b) => b.amount - a.amount);
+  const whole = list.reduce((s, c) => s + c.amount, 0);
+  const kept = list.length > max + 1 ? list.slice(0, max) : list;
+  const rest = list.slice(kept.length).reduce((s, c) => s + c.amount, 0);
+  const slices: Slice[] = kept.map((c) => ({ id: c.id, name: c.name, amount: c.amount, pct: shareOf(c.amount, whole) }));
+  if (rest > 0) slices.push({ id: null, name: null, amount: rest, pct: shareOf(rest, whole) });
+  return slices;
+}
+
+/** Every payment method in the counter's order, with its amount and share. */
+export function methodShares(methods: Partial<Record<PayMethod, number>>): { method: PayMethod; amount: number; pct: number }[] {
+  const whole = PAY_METHODS.reduce((s, m) => s + (methods[m] ?? 0), 0);
+  return PAY_METHODS.map((m) => ({ method: m, amount: methods[m] ?? 0, pct: shareOf(methods[m] ?? 0, whole) }));
+}
+
+/** A chart axis amount, short: "0", "500", "5K", "2.5L", "1.2Cr" (from paisa). */
+export function axisRs(paisa: number): string {
+  const rs = Math.round(paisa / 100);
+  const short = (v: number) => String(Math.round(v * 10) / 10);
+  if (rs >= 1_00_00_000) return `${short(rs / 1_00_00_000)}Cr`;
+  if (rs >= 1_00_000) return `${short(rs / 1_00_000)}L`;
+  if (rs >= 1000) return `${short(rs / 1000)}K`;
+  return String(rs);
+}
+
+/** A round top for a chart's scale: 4 equal, round steps (paisa, at least Rs 100). */
+export function niceTop(value: number): number {
+  const step = Math.max(value, 10000) / 4;
+  const power = 10 ** Math.floor(Math.log10(step));
+  return [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((m) => m * power >= step)! * power * 4;
+}

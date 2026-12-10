@@ -42,7 +42,7 @@ export const NAV: NavItem[] = [
     ],
   },
   { key: "purchase", href: "/purchase", icon: ShoppingBag, phase: 1, permissions: PURCHASE },
-  { key: "sales", href: "/sales", icon: ChartColumn, phase: 1, permissions: ["sales.create", "sales.cancel"] },
+  { key: "sales", href: "/sales", icon: ChartColumn, phase: 1, permissions: ["sales.create", "sales.cancel", "sales.view_own", "sales.view_all"] },
   { key: "accounting", href: "/accounting", icon: NotebookText, phase: 2 },
   { key: "reports", href: "/reports", icon: ChartLine, phase: 1 },
   { key: "customers", href: "/customers", icon: Users, phase: 3 },

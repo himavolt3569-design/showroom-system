@@ -1,131 +1,194 @@
-import { Banknote, Calculator, Package, ReceiptText, ShoppingCart } from "lucide-react";
+import { Banknote, ChartColumn, Package, ReceiptText, TrendingUp } from "lucide-react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
 import { NumberCard } from "@/components/number-card";
 import { PlacePicker } from "@/components/place-picker";
 import { getCurrentUser } from "@/lib/auth";
 import { nepalToday } from "@/lib/batches";
+import { changePct, donutSlices, methodShares, previousRange, trendPoints } from "@/lib/dashboard-rules";
 import { moneyCard } from "@/lib/format";
 import { fill, messagesFor } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
+import { loadPeopleNames } from "@/lib/purchases";
 import { PERIODS, periodStart, type Period } from "@/lib/receipt-rules";
-import { SALES_LIST_MAX, loadSales } from "@/lib/sales";
+import { loadSales, loadSalesSummary } from "@/lib/sales";
 import { loadPlaces } from "@/lib/stock";
-import { heroButton } from "../settings/staff/staff-ui";
-import { SaleTable } from "./sale-ui";
+import { CategoryDonut, PaymentMethods, RecentSales, SalesBars, SalesChart, TopProducts } from "./dashboard-ui";
 
-// Sales (T23c): every bill from the counter. The developer's answer
-// (2026-12-10): in the menu as "Sales" and as a button on the counter. No
-// mockup has this page, so it copies the Purchase page: number cards, then a
-// white card with the list. Today / this week (from Sunday) / this Nepali
-// month / all, and a place. A seller sees their own sales; "Cancel sales" and
-// Super Admin see everyone's (RLS decides).
+// The Sales Dashboard (T24, "My sales"), copying project/SalesDashboard.dc.html
+// (developer's answers, 2026-12-10): it is the Sales page, the bills moved to
+// /sales/bills ("View All"). A seller with "See own sales" sees their own
+// sales; "See everyone's sales" and Super Admin see everyone's, side by side
+// in "Sales by Person", and can open one person (`?person=`). Cancelled sales
+// are left out of every total. Profit is Prem Sir's only (the database gives
+// it to no one else); everyone else gets the average bill in that card.
 
-export default function SalesPage({ searchParams }: PageProps<"/sales">) {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export default function SalesDashboardPage({ searchParams }: PageProps<"/sales">) {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <SalesContent searchParams={searchParams} />
+      <DashboardContent searchParams={searchParams} />
     </Suspense>
   );
 }
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
-async function SalesContent({ searchParams }: Pick<PageProps<"/sales">, "searchParams">) {
-  const [me, lang, params, canSell, canCancel] = await Promise.all([getCurrentUser(), getLang(), searchParams, can("sales.create"), can("sales.cancel")]);
+async function DashboardContent({ searchParams }: Pick<PageProps<"/sales">, "searchParams">) {
+  const [me, lang, params, viewOwn, viewAll, canSell, canCancel] = await Promise.all([
+    getCurrentUser(), getLang(), searchParams, can("sales.view_own"), can("sales.view_all"), can("sales.create"), can("sales.cancel"),
+  ]);
   const messages = messagesFor(lang);
-  const text = messages.sales;
-  const seesAll = canCancel || me.role === "super_admin";
+  const text = messages.salesDashboard;
+  const isAdmin = me.role === "super_admin";
+  const seesAll = isAdmin || viewAll;
 
-  const header = (
-    <div className="mt-2 mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 className="text-title">{text.title}</h1>
-        <p className="text-body-sm text-text-muted">{seesAll ? text.subtitle : `${text.subtitle} ${text.ownOnly}`}</p>
-      </div>
-      {canSell && (
-        <Link href="/pos" className={heroButton}>
-          <ShoppingCart size={20} strokeWidth={2} aria-hidden="true" />
-          {text.newSale}
-        </Link>
-      )}
-    </div>
-  );
-  if (!canSell && !canCancel) {
+  if (!seesAll && !viewOwn) {
+    // Sellers without the dashboard still have their bills.
+    if (canSell || canCancel) redirect("/sales/bills");
     return (
       <>
-        {header}
+        <h1 className="mt-2 mb-4 text-title">{text.title}</h1>
         <section className="rounded-card bg-surface p-6 shadow-card"><p className="text-body text-text-muted">{text.noAccess}</p></section>
       </>
     );
   }
 
   const asked = one(params.period);
-  const period: Period = PERIODS.includes(asked as Period) ? (asked as Period) : "today";
+  const period: Period = PERIODS.includes(asked as Period) ? (asked as Period) : "month";
   const places = (await loadPlaces()).filter((p) => p.sellingOn || p.kind !== "warehouse");
   const place = places.find((p) => p.id === one(params.place)) ?? null;
+  const askedPerson = one(params.person);
+  const person = seesAll ? (askedPerson && UUID.test(askedPerson) ? askedPerson : null) : me.id;
+
   const today = await nepalToday();
-  const sales = await loadSales(periodStart(period, today), place?.id ?? null);
+  const now = new Date().toISOString();
+  const from = periodStart(period, today);
+  const before = previousRange(period, today, now);
+  const where = { person, place: place?.id ?? null };
+  const [summary, previous, recent] = await Promise.all([
+    loadSalesSummary({ from, ...where, bucket: period === "today" ? "hour" : "day" }),
+    before ? loadSalesSummary({ from: before.from, to: before.to, ...where }) : null,
+    loadSales(from, place?.id ?? null, { person, limit: 5 }),
+  ]);
+  const everyone = summary.people ?? [];
+  const missing = person && !everyone.some((p) => p.id === person) ? [person] : [];
+  const extraNames = await loadPeopleNames(missing);
+  const personName = (id: string | null) =>
+    everyone.find((p) => p.id === id)?.name ?? (id ? extraNames.get(id) : null) ?? text.unknownPerson;
 
-  const href = (p: Period, placeId: string | null) => {
+  const href = (over: { period?: Period; place?: string | null; person?: string | null }, base = "/sales") => {
     const q = new URLSearchParams();
-    if (p !== "today") q.set("period", p);
-    if (placeId) q.set("place", placeId);
+    const p = over.period ?? period;
+    const pl = over.place === undefined ? (place?.id ?? null) : over.place;
+    const pe = over.person === undefined ? (seesAll ? person : null) : over.person;
+    if (p !== (base === "/sales" ? "month" : "today")) q.set("period", p);
+    if (pl) q.set("place", pl);
+    if (pe) q.set("person", pe);
     const s = q.toString();
-    return s ? `/sales?${s}` : "/sales";
+    return s ? `${base}?${s}` : base;
   };
+  const billsHref = href({}, "/sales/bills");
 
-  const kept = sales.filter((s) => !s.cancelled);
-  const total = kept.reduce((sum, s) => sum + s.total, 0);
-  const pieces = kept.reduce((sum, s) => sum + s.pieces, 0);
-  const cancelled = sales.length - kept.length;
+  // The cards: the change from the period before, up to the same point.
+  const vs = period === "all" ? null : text.vs[period];
+  const note = (nowValue: number, beforeValue: number | undefined) => {
+    if (!vs || beforeValue === undefined) return undefined;
+    const pct = changePct(nowValue, beforeValue);
+    return pct === null ? undefined : `${pct >= 0 ? "↑" : "↓"} ${Math.abs(pct)}% ${vs}`;
+  };
+  const average = summary.bills ? Math.round(summary.total / summary.bills) : 0;
+  const previousAverage = previous?.bills ? Math.round(previous.total / previous.bills) : undefined;
+
+  const periodName = messages.sales.periods[period];
+  const points = trendPoints(period, summary.trend, today, now, { weekdays: text.weekdays, months: text.monthsShort });
+  const byPerson = seesAll && person === null;
+  const bars = byPerson
+    ? everyone.map((p) => ({ key: p.id ?? "none", name: p.name ?? text.unknownPerson, total: p.total, href: p.id ? href({ person: p.id }) : undefined }))
+    : summary.places.map((p) => ({ key: p.id, name: p.name, total: p.total }));
+
+  const subtitle = !seesAll ? text.subtitleOwn : person ? fill(text.subtitlePerson, { name: personName(person) }) : text.subtitleAll;
+  const peopleOptions = [
+    { id: "all", name: text.everyone, href: href({ person: null }) },
+    ...[...everyone.filter((p) => p.id).map((p) => ({ id: p.id!, name: p.name ?? text.unknownPerson })), ...missing.map((id) => ({ id, name: personName(id) }))]
+      .map((p) => ({ id: p.id, name: p.id === me.id ? fill(text.you, { name: p.name }) : p.name, href: href({ person: p.id }) })),
+  ];
 
   return (
     <>
-      {header}
-
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label={text.period} className="flex gap-1 rounded-control border border-divider bg-surface p-1">
-          {PERIODS.map((p) => (
-            <Link
-              key={p}
-              href={href(p, place?.id ?? null)}
-              aria-current={p === period ? "page" : undefined}
-              className={`rounded-[8px] px-3.5 py-1.5 text-body-sm font-medium whitespace-nowrap ${p === period ? "bg-green text-white" : "text-charcoal hover:bg-green-tint"}`}
-            >
-              {text.periods[p]}
-            </Link>
-          ))}
-        </nav>
-        {places.length > 1 && (
+      <div className="mt-2 mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3.5">
+          <span aria-hidden="true" className="flex size-13.5 shrink-0 items-center justify-center rounded-card bg-green-tint text-green max-sm:hidden">
+            <ChartColumn size={30} strokeWidth={2.4} />
+          </span>
+          <div>
+            <h1 className="text-title">{text.title}</h1>
+            <p className="text-body-sm text-text-muted">{subtitle}</p>
+          </div>
+        </div>
+        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
           <PlacePicker
-            places={[{ id: "all", name: text.allPlaces, href: href(period, null) }, ...places.map((p) => ({ id: p.id, name: p.name, href: href(period, p.id) }))]}
-            value={place?.id ?? "all"}
-            label={text.place}
+            icon="period"
+            label={text.period}
+            value={period}
+            places={PERIODS.map((p) => ({ id: p, name: messages.sales.periods[p], href: href({ period: p }) }))}
           />
-        )}
+          {places.length > 1 && (
+            <PlacePicker
+              label={messages.sales.place}
+              value={place?.id ?? "all"}
+              places={[{ id: "all", name: messages.sales.allPlaces, href: href({ place: null }) }, ...places.map((p) => ({ id: p.id, name: p.name, href: href({ place: p.id }) }))]}
+            />
+          )}
+          {seesAll && <PlacePicker icon="person" label={text.person} value={person ?? "all"} places={peopleOptions} />}
+          <Link href={billsHref} className="inline-flex h-11 items-center justify-center gap-2 rounded-control bg-green px-4 text-body font-semibold whitespace-nowrap text-white hover:bg-green-hover max-sm:w-full">
+            <ReceiptText size={20} strokeWidth={1.9} aria-hidden="true" />
+            {text.bills}
+          </Link>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:gap-3.5 xl:grid-cols-4">
-        <NumberCard icon={Banknote} label={text.cardTotal} value={moneyCard(total)} tone="green" />
-        <NumberCard icon={ReceiptText} label={text.cardBills} value={kept.length.toLocaleString("en-IN")} note={cancelled ? fill(text.cardBillsNote, { count: cancelled }) : undefined} tone="blue" />
-        <NumberCard icon={Package} label={text.cardPieces} value={pieces.toLocaleString("en-IN")} tone="sand" />
-        <NumberCard icon={Calculator} label={text.cardAverage} value={kept.length ? moneyCard(Math.round(total / kept.length)) : "—"} tone="sage" />
+        <NumberCard icon={Banknote} label={text.cardTotal} value={moneyCard(summary.total)} note={note(summary.total, previous?.total)} tone="green" />
+        <NumberCard icon={ReceiptText} label={text.cardBills} value={summary.bills.toLocaleString("en-IN")} note={note(summary.bills, previous?.bills)} tone="blue" />
+        <NumberCard icon={Package} label={text.cardPieces} value={summary.pieces.toLocaleString("en-IN")} note={note(summary.pieces, previous?.pieces)} tone="sand" />
+        {summary.profit !== null ? (
+          <NumberCard
+            icon={TrendingUp}
+            label={text.cardProfit}
+            value={moneyCard(summary.profit)}
+            note={summary.noCost ? fill(text.noCostNote, { count: summary.noCost }) : (note(summary.profit, previous?.profit ?? undefined) ?? text.profitNote)}
+            tone="sage"
+          />
+        ) : (
+          <NumberCard icon={TrendingUp} label={text.cardAverage} value={summary.bills ? moneyCard(average) : "—"} note={note(average, previousAverage)} tone="sage" />
+        )}
       </div>
 
-      <section aria-labelledby="sales-list" className="mt-4 rounded-card bg-surface p-4 shadow-card md:p-5">
-        <h2 id="sales-list" className="text-heading">{text.listTitle}</h2>
-        {sales.length === 0 ? (
-          <p className="mt-3 text-body-sm text-text-muted">{text.noSales}</p>
-        ) : (
-          <>
-            <SaleTable sales={sales} showPlace={!place && places.length > 1} lang={lang} text={text} methods={messages.pos.methods} />
-            {sales.length >= SALES_LIST_MAX && <p className="mt-3 text-caption text-text-muted">{fill(text.tooMany, { count: SALES_LIST_MAX })}</p>}
-          </>
-        )}
-      </section>
+      <div className="mt-4 grid grid-cols-1 gap-3.5 md:grid-cols-2 2xl:grid-cols-[580fr_412fr_345fr]">
+        <SalesChart points={points} title={text.overview} label={fill(text.chartLabel, { period: periodName })} text={text} />
+        <CategoryDonut slices={donutSlices(summary.categories, 6)} total={summary.total} text={text} />
+        <TopProducts items={summary.top} linesTotal={summary.linesTotal} oneSize={messages.sales.oneSize} text={text} />
+      </div>
+
+      <div className="mt-4 grid grid-cols-1 gap-3.5 md:grid-cols-2 2xl:grid-cols-[475fr_517fr_337fr]">
+        <SalesBars bars={bars} byPerson={byPerson} text={text} />
+        <RecentSales
+          sales={recent}
+          cancelled={summary.cancelled}
+          showPlace={!place && places.length > 1}
+          link={{ href: billsHref, label: text.viewAll }}
+          lang={lang}
+          text={text}
+          saleText={messages.sales}
+          methods={messages.pos.methods}
+        />
+        <PaymentMethods shares={methodShares(summary.methods)} methods={messages.pos.methods} text={text} />
+      </div>
     </>
   );
 }

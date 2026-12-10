@@ -1,10 +1,10 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-10, after **T23c** (receipt, sales list, cancel) and the **number card colour change** were clicked through by the developer, committed and pushed (`0d20aa9` cards + "Save product", `0e9cf1c` T23c). A fresh handoff for a new session that starts **T24** ("My sales").
+- **Written:** 2026-12-10, after **T24** ("My sales", the Sales Dashboard) was built and tested. Before it: **T23c** and the **number card colour change** were clicked through, committed and pushed (`0d20aa9`, `0e9cf1c`).
 - **State right now:**
-  - **T1–T13, T15, T16, T17 and all of T23 (a, b, c) are committed and pushed** to GitHub `main`. This handoff is a docs-only change on top: check `git status -sb`; commit and push it if that hasn't been done (ask first).
-  - **18 migrations, all pushed** (the last is `20261210053201_sales_receipt.sql`).
-  - **Next: T24, the staff "My sales" dashboard** (section 6 has the build brief and the questions to ask). Then T25 → **T14** → T18–T22.
+  - **T1–T13, T15, T16, T17 and all of T23 (a, b, c) are committed and pushed** to GitHub `main`. **T24 is built but waits for the developer's click-through before it is committed** (check `git status -sb`).
+  - **19 migrations, all pushed** (the last is `20261210062506_sales_dashboard.sql`, pushed with the developer's OK on 2026-12-10).
+  - **Next: the developer clicks through T24** (`/sales` as Prem Sir and as a seller), then commit; then **T25** (alerts in the bell) → **T14** → T18–T22.
   - **Still the developer's to do:** try scanning, the counter and **receipt printing** on a real Android phone, an iPhone, a USB scanner and a roll printer (checklist in section 6); send Prem Sir client questions 3, 14–16.
 - **For:** the next session, human or AI, starting with no memory of this one. Read this first, then:
   1. [tasks/todo.md](../tasks/todo.md): the work to do. **Follow the build order at its top.** T23's answers 1–16 and the "T23c built" note say what exists; **T24's own section is the brief** (with section 6 here).
@@ -67,6 +67,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | T23b | `423c499` | **The counter** `/pos` ("POS & Billing", Phase 1, needs "Make sales"): tablet-POS layout, scan (USB/camera/tile), quantity prices, FEFO batches, expiry on lines, expired with reason, Rs **or %** discount and typed price (with "Give discounts"), Pay box (cash/eSewa/Khalti/bank/mixed, change, quick cash, optional customer), phone bottom bar; `save_sale()`; scan card **Sell**; stock lines "Sale · S0001" |
 | T23c | `0e9cf1c` | **Receipt** prints by itself after Sell (80mm → 58mm → A4; COPY on reprints; QR = bill number), **Sales** `/sales` (menu + counter button; Today/This week/This month/All, place, cards, rows with items), **one sale** `/sales/[id]` or `/sales/S0001` (batches, payment, receipt preview, Print again, **Cancel** with a reason → stock back), company details on Settings → General, `discount_pct`, scanning a receipt opens the sale |
 | Cards | `0d20aa9` | Number cards in soft green / blue / sand / sage (client disliked orange); "Save product" on the product form |
+| **T24** | **not committed yet** | **Sales Dashboard** at `/sales` (copies `SalesDashboard.dc.html`; bills moved to `/sales/bills`): permissions "See own sales" / "See everyone's sales", `sales_summary()`, cards with ↑/↓ vs the period before, line chart, category donut, top 5, Sales by Person / Place, recent sales, Payment Methods; Prem Sir's profit card; "This year" (fiscal) period |
 | T16 | `6a9bc2b` | Barcode labels (`/inventory/barcodes`): own Code 128 encoder (SVG), A4 sheets of 65 and 58mm/80mm rolls through the browser's print window, printer switches on Settings → General, codes that can never change or be re-used, "Print labels" links on Stock rows, product batches and purchase bills |
 
 **What T23 and later build on:**
@@ -129,6 +130,12 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   - **Scanning:** `scanCode()` returns `{ ok: "sale", id }` for an `S0001` the person may read; `ScanPanel` closes its dialog and opens `/sales/<id>`.
   - **Settings → General:** a **Company details** card (`settings/company-details.tsx`, action `setCompanyDetails`), read-only for staff. **Empty on the live database** (Prem Sir types them; client question 16). The side menu's "Need help?" phone is **not** the company phone (it is the developer's help line; left as it was).
   - Stock lines: a cancel reads **"Sale cancelled · S0001"** (`kindText()`, qty > 0 on a `sale` line).
+- **The Sales Dashboard (T24), for later reports:**
+  - **Migration `20261210062506_sales_dashboard.sql`:** permissions **`sales.view_own`** (sort 164; Manager + Salesman) and **`sales.view_all`** (166; Manager), Phase 1; the sales read policy now also lets **"See everyone's sales"** read every bill; **`sales_summary(p_from, p_to, p_person, p_location, p_bucket)`** (security definer, stable): `p_person` null needs view_all (or Super Admin), = me needs view_own, someone else needs view_all; cancelled sales left out (counted in `cancelled`); returns `total, bills, cancelled, pieces, lines_total, profit, no_cost, methods {cash: …}, top (5 sizes by Rs, with names), categories, people (only for everyone), places, trend [{at, total, profit}]` grouped by **Nepal's clock (+5:45, no `time zone` names)** by `hour` or `day`. **Profit and no_cost are null unless Super Admin**: each line's share of the bill after discount and VAT, less **today's** `product_costs` (sales don't keep a cost; lines with no cost are left out and counted).
+  - **`src/lib/dashboard-rules.ts`** (tested): `previousRange()` (the period before, up to the same point, never into this period), `changePct`, `shareOf`, `trendPoints()` (today by hour, week Sun–Sat, BS month days, fiscal year Shrawan–Asar by BS month, all by BS month or fiscal year), `donutSlices`, `methodShares`, `axisRs` ("5K", "2.5L"), `niceTop`. **`PERIODS` now has `year`** and `periodStart("year")` = Shrawan 1 (`receipt-rules.ts`); `MONTH_NAMES` is exported from `nepali-date.ts`.
+  - **`loadSalesSummary()`** in `src/lib/sales.ts`; **`loadSales(from, place, { person, limit })`**.
+  - **Pages:** `/sales` = `sales/page.tsx` + `sales/dashboard-ui.tsx` (`Panel`, `SalesChart`, `CategoryDonut`, `TopProducts`, `SalesBars`, `RecentSales`, `PaymentMethods`); the bill list is **`/sales/bills`** (`?period=&place=&person=`, back link to the dashboard). The counter's Sales button and the sale page's back link go to `/sales/bills`. Menu "Sales" shows for any of create / cancel / view_own / view_all. **`PlacePicker` takes `icon="place" | "period" | "person"`** (a name: server pages can't send components).
+  - **The Products page's "Top Selling" card still says "Comes with Sales"**; `sales_summary()` could fill it now (not asked yet).
 - **Number cards (2026-12-10):** `NumberCard` takes **`tone="green" | "blue" | "sand" | "sage"`** (tokens `card-{tone}`, `-box`, `-ink` in `globals.css` section 5.4); the old `dark` prop is gone. Order on every page: green, blue, sand, sage (replacing green, charcoal, burnt orange, tangerine). Active filter card: a ring in its own ink colour plus a tick.
 - **Pictures (2026-12-09):** **`loadPictures()`** in `src/lib/pictures.ts` (cached per request, secret-key read of products + categories) returns a lookup **by product id or product code**: own photo, else category photo, else null (`pickPicture()`). Every product loader uses it. **`Select` options take `photo`** (a small square in the list and the box). `Photo` from `inventory/products/product-table.tsx` (`contain` for packshots) is the picture component. **The counter must show pictures too.**
 - **Codes and labels (T16):**
@@ -139,7 +146,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   - **Printer switches:** `company_settings.print_a4_on` (default on), `print_80_on` (on), `print_58_on` (off); Super Admin changes them on Settings → General; they only hide choices. **T23 receipts read the same switches** (`loadPrinterSwitches()`, `printersOn()`).
   - **Printing pattern** (reuse for T23 receipts): on `beforeprint` the page puts the printout in `<body>` as `#label-print` (React portal + `flushSync`), with an `@page` rule; `globals.css` hides everything else in print; removed on `afterprint`.
 
-**Tests now:** lint, `tsc`, **336 unit tests** pass; `pnpm build` passes (run 2026-12-10 after T23c, with the dev server stopped). e2e: **47 tests** (`sales.spec.ts` 6 tests, passed three times; after T23c and the card change these were re-run and pass: `counter`, `scan`, `stock`, `permissions`, `records`, `purchases`, `transfers`, `products`, `product-list`; the last full suite run was 2026-12-09, all passing except `barcodes.spec.ts`, which failed only because of the live printer switches). SQL rules: **332 PGlite checks** (110 T15 + 26 T16 + 39 T17 + 61 T23a + 64 T23b + 32 T23c) in **`supabase/checks/pglite-run.mjs`** (how to run it is at its top; it needs `@electric-sql/pglite@0.3` in a scratch folder).
+**Tests now (after T24, 2026-12-10):** lint, `tsc`, **360 unit tests** pass; **377 PGlite checks** (45 new for T24: permissions, totals, period edges in Nepal time, who sees what, profit); e2e **`sales-dashboard.spec.ts`** (3 tests, passed three times) and `sales`, `counter`, `permissions`, `records` re-run and pass. **`pnpm build` not run after T24** (the developer's dev server was running; run it with the server stopped). Before T24: `pnpm build` passes (run 2026-12-10 after T23c, with the dev server stopped). e2e: **47 tests** (`sales.spec.ts` 6 tests, passed three times; after T23c and the card change these were re-run and pass: `counter`, `scan`, `stock`, `permissions`, `records`, `purchases`, `transfers`, `products`, `product-list`; the last full suite run was 2026-12-09, all passing except `barcodes.spec.ts`, which failed only because of the live printer switches). SQL rules: **332 PGlite checks** (110 T15 + 26 T16 + 39 T17 + 61 T23a + 64 T23b + 32 T23c) in **`supabase/checks/pglite-run.mjs`** (how to run it is at its top; it needs `@electric-sql/pglite@0.3` in a scratch folder).
 
 **Live data in the database** (made by the developer while trying things; leave alone unless asked): categories **Noodles**, **Harpic** (has a photo), **bed**, **toilet cleaner** (no photo); brand **Noodles**; products **adfg** (P0016, has a photo, batch **LOR1** = `P0016-1-B1`, expires **2026-12-23**) and **toilet cleaner** (P0023, no photo, so it shows the empty picture icon). **Stock now:** adfg LOR1 **46 ml at the Main warehouse** and **12 ml at the Showroom** (the developer sent it on **TR0001**). **Test slips TR0002 onwards** (notes "E2E test slip…") are from e2e runs; slips can't be deleted, like bills **PB0002 onwards** and **test sales** (from `counter.spec.ts`: "E2E Counter Harpic/Soap", some with customer "E2E Customer …"); the sales list shows them. **Test sales up to S0016** ("E2E Sales Harpic", "E2E Counter …", customers "E2E Receipt …"/"E2E Customer …"), some cancelled by `sales.spec.ts`; sales can't be deleted. **Switches on the live database:** suppliers **on**, **VAT on sales on** (the developer turned it on; the counter shows "VAT inside (13%)"), Showroom sells **on** / Main warehouse **off**, printers: on 2026-12-10 **A4, 80mm and 58mm were all on** (set by the developer, not a session); **company details empty** (`sales.spec.ts` fills them and puts the old values back). Test rows are named "E2E …" and sit in Deleted items; **test stock lines stay in the ledger for ever** (emptied with "Other · E2E cleanup" lines).
 
@@ -205,6 +212,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | **`20261209155238_showroom.sql`** | T23a: counter permissions to Phase 1 + `sales.expired`; `company_settings.sales_vat_on`; `locations.selling_on/vat_on`, place **Showroom**, places readable by everyone, switches Super Admin only; `stock_transfers`, `stock_transfer_items`, `stock_movements.transfer_item_id`, reason `sold`; **latest `stock_movement_check()`** (`use_transfer`, `use_counter`); `transfer_stock()`; **latest `stock_sizes(place, all)` and `stock_movement_list(limit, place)`**; `stock_transfer_list()`, `stock_transfer_lines()` |
 | **`20261209165253_sales.sql`** | T23b: `best_price()`, `sales` / `sale_items` / `sale_payments` (final, `sale_is_final()`, RLS own sales or Cancel sales / Super Admin), ledger `sale_item_id` + `stock_movements_sale_check`, `counter_items(place)`, `save_sale(p)`, **latest `stock_movement_list()`** (with `sale_id`, `sale_code`) |
 | **`20261210053201_sales_receipt.sql`** | T23c: company details on `company_settings`, `sales.discount_pct`, `cancel_sale(id, reason)`, **latest `save_sale()`** |
+| **`20261210062506_sales_dashboard.sql`** | T24: `sales.view_own`, `sales.view_all`, **latest sales read policy**, `sales_summary()` |
 | `supabase/checks/pglite-run.mjs` | Not a migration: the PGlite harness that runs every migration and the SQL checks (110 for T15). How to run it is at its top. **Add each task's checks here.** |
 
 **App code:**
@@ -237,7 +245,8 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | **`src/app/(app)/pos/*`** | T23b counter: `page.tsx` (access, selling places, `?place=`, `?code=` from the scan card's Sell), `counter.tsx` (grid, search box that USB scanners type into, `CameraView`, `BillPanel`, `BillLineRow`, `PayDialog`, `ExpiredDialog`, phone bottom bar), `actions.ts` (`sell()`, `refreshCounter()`, error names → `pos.errors`) |
 | **`src/lib/sale-rules.ts`** (+ `.test.ts`) | The counter's rules, the same as `save_sale()` (see section 2 "Sales"); `parsePct()` since T23c |
 | **`src/lib/receipt-rules.ts`** (+ `.test.ts`), **`src/components/receipt.tsx`** | T23c receipt data, line text, periods, printer order; the printed receipt and its print portal (section 2 "Receipts") |
-| **`src/app/(app)/sales/*`** | T23c sales list, one sale (`[id]`: Print again, Cancel), `actions.ts` (`cancelSale`) |
+| **`src/app/(app)/sales/*`** | T24 dashboard (`page.tsx`, `dashboard-ui.tsx`); T23c bill list (now `bills/page.tsx`), one sale (`[id]`: Print again, Cancel), `actions.ts` (`cancelSale`) |
+| **`src/lib/dashboard-rules.ts`** (+ `.test.ts`) | T24 periods before, chart points, shares, axis labels |
 | `src/app/(app)/settings/company-details.tsx` | T23c Company details form (Super Admin) |
 | **`src/components/item-preview.tsx`** | `ItemSummary`, `ItemPictures`, `itemName`: what a slip/bill (and later a sale) holds, for list rows |
 | **`src/lib/validation/transfer.ts`** | `checkTransfer`, `isEmptyTransferRow`, `pileKey` (tested) |
@@ -271,6 +280,13 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 - **AI memory notes:** `~/.claude/projects/-home-praashon-Projects-showroom-system/memory/`.
 
 ## 4. What changed
+
+- **T24 notes (2026-12-10):**
+  1. Read this handoff, todo.md T24 and the mockup; **asked four questions one at a time** (answers in todo.md T24): dashboard at the top of `/sales`; own = Manager + Salesman, everyone's = Manager; cancelled left out; the box mapping (Profit for Prem Sir / Average Bill, Sales by Person, Payment Methods in place of the banner).
+  2. Migration + **45 PGlite checks** first (all passed); `dashboard-rules.test.ts` before the code. Dry run → developer's OK → pushed.
+  3. App: dashboard, bills moved to `/sales/bills`, labels in English and Nepali (`salesDashboard`, `sales.periods.year`, two permission names).
+  4. e2e `sales-dashboard.spec.ts` writes sales straight into the tables (no stock lines) and **cancels them in `afterAll`** so they leave the live totals (sales can't be deleted). Screenshots checked at 1280, 1600 (the mockup's width), the staff view and a phone; fixed the cramped 3-column rows (now only ≥ 1536px), the donut legend, long product names and the recent table (a list on phones).
+  5. **Waiting:** the developer's click-through, then commit (ask), then push (ask).
 
 - **T23c notes (2026-12-10):**
   1. Ran `pnpm build` (passed); the developer clicked through T23b: "Works, start T23c".
@@ -430,13 +446,19 @@ These are also the **rules** for new work.
 | **T23c e2e: testing "prints by itself"** | Headless Chrome's print window can't be seen. **Rule:** replace `window.print` with a counter in `page.evaluate` before the click (`countPrints()` in `sales.spec.ts`) and poll it. |
 | **T23c: `pnpm build` while the dev server runs** | They share `.next`. **Rule:** `preview_stop` the dev server, build, then `preview_start` again. |
 | **T23c: the sales card note was cut off** ("Cancelled bills left o…") | A note in a quarter-width card. **Rule:** card notes are 2–3 words; if it needs more, say it elsewhere. |
+| **T24: the bill list was wider than a phone** | A fifth period tab ("This year"). **Rule:** a row of tabs gets `max-w-full overflow-x-auto`. |
+| **T24: lint "Cannot reassign variable after render completes"** | A running total (`start +=`) inside `map` in JSX. **Rule:** work running totals out before the JSX (`arcs.slice(0, i).reduce(…)`). |
+| **T24: a picker's icon prop** | A server page can't hand a Lucide component to a client component. **Rule:** pass a name (`icon="period"`) and map it inside the client file. |
+| **T24: e2e found the item name twice** | Phones get a list, laptops a table; both are in the page. **Rule:** `.filter({ visible: true })`, and a per-run product name (old test sales keep the old name). |
 | Products with no picture | Not a bug: `toilet cleaner` and its category both have no photo, so the empty icon shows. |
 
 ## 6. Next step
 
 Do these in order.
 
-1. **T24: staff sales dashboard ("My sales").** Read todo.md T24 and SPEC-draft "staff dashboards" first, and the mockup `project/SalesDashboard.dc.html` (copy its layout exactly; only colours, Poppins and the logo differ; number cards use the soft tones).
+0. **T24 is built (section 2 "The Sales Dashboard").** The developer clicks through `/sales` as Prem Sir (periods, a person, a bar, View All) and as a seller with "See own sales"; then commit and push (ask each). Run `pnpm build` with the dev server stopped first. The brief below is kept for reference.
+
+1. **T24: staff sales dashboard ("My sales"), done.** Read todo.md T24 and SPEC-draft "staff dashboards" first, and the mockup `project/SalesDashboard.dc.html` (copy its layout exactly; only colours, Poppins and the logo differ; number cards use the soft tones).
 
    **a. Already decided (todo.md T24, client request 1 in the client questions file):**
    - Each person sees **their own** sales: **today, this week (Sunday–Saturday), this month (BS month), this fiscal year** (Shrawan–Asar). Rs total, number of bills, items sold, **top 5 items**, **cash vs eSewa / Khalti / bank**.

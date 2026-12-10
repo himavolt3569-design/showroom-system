@@ -1,0 +1,148 @@
+import { Banknote, Calculator, Package, ReceiptText, ShoppingCart } from "lucide-react";
+import Link from "next/link";
+import { Suspense } from "react";
+import { PageSkeleton } from "@/components/coming-soon";
+import { NumberCard } from "@/components/number-card";
+import { PlacePicker } from "@/components/place-picker";
+import { getCurrentUser } from "@/lib/auth";
+import { nepalToday } from "@/lib/batches";
+import { moneyCard } from "@/lib/format";
+import { fill, messagesFor } from "@/lib/i18n";
+import { getLang } from "@/lib/i18n-server";
+import { can } from "@/lib/permissions";
+import { PERIODS, periodStart, type Period } from "@/lib/receipt-rules";
+import { loadPeopleNames } from "@/lib/purchases";
+import { SALES_LIST_MAX, loadSales } from "@/lib/sales";
+import { loadPlaces } from "@/lib/stock";
+import { heroButton } from "../../settings/staff/staff-ui";
+import { BackLink } from "../../suppliers/supplier-ui";
+import { SaleTable } from "../sale-ui";
+
+// The bills (T23c): every bill from the counter. The developer's answer
+// (2026-12-10): in the menu as "Sales" and as a button on the counter. No
+// mockup has this page, so it copies the Purchase page: number cards, then a
+// white card with the list. Today / this week (from Sunday) / this Nepali
+// month / this fiscal year / all, and a place. A seller sees their own sales;
+// "Cancel sales", "See everyone's sales" and Super Admin see everyone's (RLS
+// decides), and may pick one person (`?person=`). Since T24 it lives at
+// /sales/bills, under the Sales Dashboard (the dashboard's "View All").
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export default function BillsPage({ searchParams }: PageProps<"/sales/bills">) {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <SalesContent searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+
+async function SalesContent({ searchParams }: Pick<PageProps<"/sales/bills">, "searchParams">) {
+  const [me, lang, params, canSell, canCancel, viewOwn, viewAll] = await Promise.all([
+    getCurrentUser(), getLang(), searchParams, can("sales.create"), can("sales.cancel"), can("sales.view_own"), can("sales.view_all"),
+  ]);
+  const messages = messagesFor(lang);
+  const text = messages.sales;
+  const seesAll = canCancel || viewAll || me.role === "super_admin";
+  const hasDashboard = viewOwn || viewAll || me.role === "super_admin";
+
+  const header = (
+    <div className="mt-2 mb-4 flex flex-wrap items-center justify-between gap-3">
+      {hasDashboard && <div className="w-full"><BackLink href="/sales" text={messages.salesDashboard.title} /></div>}
+      <div>
+        <h1 className="text-title">{text.title}</h1>
+        <p className="text-body-sm text-text-muted">{seesAll ? text.subtitle : `${text.subtitle} ${text.ownOnly}`}</p>
+      </div>
+      {canSell && (
+        <Link href="/pos" className={heroButton}>
+          <ShoppingCart size={20} strokeWidth={2} aria-hidden="true" />
+          {text.newSale}
+        </Link>
+      )}
+    </div>
+  );
+  if (!canSell && !canCancel && !hasDashboard) {
+    return (
+      <>
+        {header}
+        <section className="rounded-card bg-surface p-6 shadow-card"><p className="text-body text-text-muted">{text.noAccess}</p></section>
+      </>
+    );
+  }
+
+  const asked = one(params.period);
+  const period: Period = PERIODS.includes(asked as Period) ? (asked as Period) : "today";
+  const places = (await loadPlaces()).filter((p) => p.sellingOn || p.kind !== "warehouse");
+  const place = places.find((p) => p.id === one(params.place)) ?? null;
+  const askedPerson = one(params.person);
+  const person = seesAll && askedPerson && UUID.test(askedPerson) ? askedPerson : null;
+  const today = await nepalToday();
+  const [sales, personName] = await Promise.all([
+    loadSales(periodStart(period, today), place?.id ?? null, { person }),
+    person ? loadPeopleNames([person]).then((names) => names.get(person) ?? messages.salesDashboard.unknownPerson) : null,
+  ]);
+
+  const href = (p: Period, placeId: string | null) => {
+    const q = new URLSearchParams();
+    if (p !== "today") q.set("period", p);
+    if (placeId) q.set("place", placeId);
+    if (person) q.set("person", person);
+    const s = q.toString();
+    return s ? `/sales/bills?${s}` : "/sales/bills";
+  };
+
+  const kept = sales.filter((s) => !s.cancelled);
+  const total = kept.reduce((sum, s) => sum + s.total, 0);
+  const pieces = kept.reduce((sum, s) => sum + s.pieces, 0);
+  const cancelled = sales.length - kept.length;
+
+  return (
+    <>
+      {header}
+      {personName && <p className="-mt-2 mb-3 text-body-sm font-medium">{fill(messages.salesDashboard.subtitlePerson, { name: personName })}</p>}
+
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <nav aria-label={text.period} className="flex max-w-full gap-1 overflow-x-auto rounded-control border border-divider bg-surface p-1">
+          {PERIODS.map((p) => (
+            <Link
+              key={p}
+              href={href(p, place?.id ?? null)}
+              aria-current={p === period ? "page" : undefined}
+              className={`rounded-[8px] px-3.5 py-1.5 text-body-sm font-medium whitespace-nowrap ${p === period ? "bg-green text-white" : "text-charcoal hover:bg-green-tint"}`}
+            >
+              {text.periods[p]}
+            </Link>
+          ))}
+        </nav>
+        {places.length > 1 && (
+          <PlacePicker
+            places={[{ id: "all", name: text.allPlaces, href: href(period, null) }, ...places.map((p) => ({ id: p.id, name: p.name, href: href(period, p.id) }))]}
+            value={place?.id ?? "all"}
+            label={text.place}
+          />
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 md:gap-3.5 xl:grid-cols-4">
+        <NumberCard icon={Banknote} label={text.cardTotal} value={moneyCard(total)} tone="green" />
+        <NumberCard icon={ReceiptText} label={text.cardBills} value={kept.length.toLocaleString("en-IN")} note={cancelled ? fill(text.cardBillsNote, { count: cancelled }) : undefined} tone="blue" />
+        <NumberCard icon={Package} label={text.cardPieces} value={pieces.toLocaleString("en-IN")} tone="sand" />
+        <NumberCard icon={Calculator} label={text.cardAverage} value={kept.length ? moneyCard(Math.round(total / kept.length)) : "—"} tone="sage" />
+      </div>
+
+      <section aria-labelledby="sales-list" className="mt-4 rounded-card bg-surface p-4 shadow-card md:p-5">
+        <h2 id="sales-list" className="text-heading">{text.listTitle}</h2>
+        {sales.length === 0 ? (
+          <p className="mt-3 text-body-sm text-text-muted">{text.noSales}</p>
+        ) : (
+          <>
+            <SaleTable sales={sales} showPlace={!place && places.length > 1} lang={lang} text={text} methods={messages.pos.methods} />
+            {sales.length >= SALES_LIST_MAX && <p className="mt-3 text-caption text-text-muted">{fill(text.tooMany, { count: SALES_LIST_MAX })}</p>}
+          </>
+        )}
+      </section>
+    </>
+  );
+}

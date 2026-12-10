@@ -6,6 +6,7 @@ import { loadItemPreviews, loadPictures, loadSizeNames, type ItemPreview } from 
 import type { QtyPrice, Unit } from "./product-rules";
 import { loadPeopleNames } from "./purchases";
 import type { ReceiptData, SetPart } from "./receipt-rules";
+import type { TrendRow } from "./dashboard-rules";
 import { PAY_METHODS, type CounterItem, type PayMethod } from "./sale-rules";
 import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
@@ -116,19 +117,21 @@ type SaleListRow = {
 };
 
 /**
- * Sales from `from` (ISO; null = all), newest first, at one place or all.
+ * Sales from `from` (ISO; null = all), newest first, at one place or all,
+ * optionally by one person and fewer rows (the dashboard's recent sales).
  * Read as the logged-in person: a seller gets their own sales only, "Cancel
- * sales" and Super Admin get all (RLS).
+ * sales", "See everyone's sales" and Super Admin get all (RLS).
  */
-export async function loadSales(from: string | null, placeId: string | null): Promise<SaleRow[]> {
+export async function loadSales(from: string | null, placeId: string | null, opts: { person?: string | null; limit?: number } = {}): Promise<SaleRow[]> {
   const supabase = await createClient();
   let query = supabase
     .from("sales")
     .select("id, code, created_at, location_id, total_paisa, cancelled_at, sold_by, customer_name, sale_payments(method, amount_paisa)")
     .order("created_at", { ascending: false })
-    .limit(SALES_LIST_MAX);
+    .limit(Math.min(opts.limit ?? SALES_LIST_MAX, SALES_LIST_MAX));
   if (from) query = query.gte("created_at", from);
   if (placeId) query = query.eq("location_id", placeId);
+  if (opts.person) query = query.eq("sold_by", opts.person);
   const { data, error } = await query;
   if (error) throw new Error(`Couldn't read the sales: ${error.message}`);
   const rows = data as unknown as SaleListRow[];
@@ -324,5 +327,82 @@ export async function receiptOf(sale: SaleDetail, oneSize: string): Promise<Rece
     customerPhone: sale.customerPhone,
     cancelled: sale.cancelledAt !== null,
     qrSvg,
+  };
+}
+
+// ---------------------------------------------------------------- The sales dashboard (T24)
+
+export type TopItem = {
+  variantId: string; productId: string; productName: string; size: string | null; unit: Unit;
+  qty: number; amount: number; photoUrl: string | null;
+};
+
+export type SalesSummary = {
+  total: number;
+  bills: number;
+  cancelled: number;
+  pieces: number;
+  /** The lines added up before the bill discount (the top items' shares are of this). */
+  linesTotal: number;
+  /** Super Admin only (null for everyone else): after discount and VAT, at today's cost. */
+  profit: number | null;
+  /** Super Admin only: lines left out of the profit because their size has no cost. */
+  noCost: number | null;
+  methods: Partial<Record<PayMethod, number>>;
+  top: TopItem[];
+  categories: { id: string | null; name: string | null; amount: number }[];
+  /** Each salesperson, only when the summary is for everyone. */
+  people: { id: string | null; name: string | null; total: number; bills: number }[] | null;
+  places: { id: string; name: string; total: number; bills: number }[];
+  trend: TrendRow[];
+};
+
+type SummaryJson = {
+  total: number | string; bills: number; cancelled: number; pieces: number | string; lines_total: number | string;
+  profit: number | string | null; no_cost: number | null;
+  methods: Record<string, number | string>;
+  top: { variant_id: string; product_id: string; product_name: string; size: string | null; unit: Unit; qty: number | string; amount: number | string }[];
+  categories: { id: string | null; name: string | null; amount: number | string }[];
+  people: { id: string | null; name: string | null; total: number | string; bills: number }[] | null;
+  places: { id: string; name: string; total: number | string; bills: number }[];
+  trend: { at: string; total: number | string; profit: number | string | null }[];
+};
+
+/**
+ * The dashboard's totals from sales_summary(): sales from `from` to `to`
+ * (ISO; null = no limit), by one person (null = everyone: needs "See
+ * everyone's sales") at one place (null = all). Cancelled sales are left out.
+ * The database refuses what the person may not see ("not_allowed").
+ */
+export async function loadSalesSummary(opts: {
+  from: string | null; to?: string | null; person: string | null; place: string | null; bucket?: "hour" | "day";
+}): Promise<SalesSummary> {
+  const supabase = await createClient();
+  const [{ data, error }, picture] = await Promise.all([
+    supabase.rpc("sales_summary", {
+      p_from: opts.from, p_to: opts.to ?? null, p_person: opts.person, p_location: opts.place, p_bucket: opts.bucket ?? "day",
+    }),
+    loadPictures(),
+  ]);
+  if (error) throw new Error(`Couldn't read the sales summary: ${error.message}`);
+  const r = data as SummaryJson;
+  const num = (v: number | string | null) => (v === null ? null : Number(v));
+  return {
+    total: Number(r.total),
+    bills: r.bills,
+    cancelled: r.cancelled,
+    pieces: Number(r.pieces),
+    linesTotal: Number(r.lines_total),
+    profit: num(r.profit),
+    noCost: r.no_cost,
+    methods: Object.fromEntries(Object.entries(r.methods).map(([m, a]) => [m, Number(a)])),
+    top: r.top.map((t) => ({
+      variantId: t.variant_id, productId: t.product_id, productName: t.product_name, size: t.size, unit: t.unit,
+      qty: Number(t.qty), amount: Number(t.amount), photoUrl: picture(t.product_id),
+    })),
+    categories: r.categories.map((c) => ({ id: c.id, name: c.name, amount: Number(c.amount) })),
+    people: r.people?.map((p) => ({ id: p.id, name: p.name, total: Number(p.total), bills: p.bills })) ?? null,
+    places: r.places.map((p) => ({ id: p.id, name: p.name, total: Number(p.total), bills: p.bills })),
+    trend: r.trend.map((t) => ({ at: t.at, total: Number(t.total), profit: num(t.profit) })),
   };
 }

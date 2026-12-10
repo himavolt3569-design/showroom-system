@@ -70,7 +70,7 @@ async function SaleContent({ params }: Pick<PageProps<"/sales/[id]">, "params">)
 
   return (
     <>
-      <BackLink href="/sales" text={text.back} />
+      <BackLink href="/sales/bills" text={text.back} />
       <div className="mt-1 mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-title">{fill(text.saleTitle, { code: sale.code })}</h1>

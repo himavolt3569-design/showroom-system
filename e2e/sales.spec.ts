@@ -189,7 +189,7 @@ test("the sale's page: batches, totals, Print again says COPY", async ({ page })
 
 test("the sales list; scanning the receipt's QR opens the sale", async ({ page }) => {
   await logInAsAdmin(page);
-  await page.goto("/sales");
+  await page.goto("/sales/bills");
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 1, name: "Sales" })).toBeVisible();
   await expect(main.getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
@@ -233,7 +233,7 @@ test("cancel: a reason, stock back to the same batches, marked Cancelled", async
   expect(await pile(soonBatch)).toBe(3);
   expect(await pile(lateBatch)).toBe(10);
 
-  await page.goto("/sales");
+  await page.goto("/sales/bills");
   const row = main.getByRole("row").filter({ hasText: saleCode });
   await expect(row).toContainText("Cancelled");
   await page.goto(`/inventory/stock?place=${showroomId}`);
@@ -270,7 +270,7 @@ test("company details on Settings → General go on the receipt", async ({ page 
 test("the sales pages fit a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await logInAsAdmin(page);
-  await page.goto("/sales?period=month");
+  await page.goto("/sales/bills?period=month");
   const main = page.getByRole("main");
   await expect(main.getByRole("link", { name: new RegExp(saleCode) })).toBeVisible();
   await fitsThePhone(page);

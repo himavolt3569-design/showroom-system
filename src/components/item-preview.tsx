@@ -17,11 +17,11 @@ export function itemName(item: ItemPreview, text: ItemPreviewText): string {
 }
 
 /** Overlapping pictures of the first few items. */
-export function ItemPictures({ items, size = "size-9" }: { items: ItemPreview[]; size?: string }) {
+export function ItemPictures({ items, size = "size-9", shown = SHOWN_PICTURES }: { items: ItemPreview[]; size?: string; shown?: number }) {
   if (items.length === 0) return null;
   return (
     <span aria-hidden="true" className="flex shrink-0">
-      {items.slice(0, SHOWN_PICTURES).map((item, i) => (
+      {items.slice(0, shown).map((item, i) => (
         <span key={i} className={`rounded-control ring-2 ring-surface ${i > 0 ? "-ml-3" : ""}`} style={{ zIndex: SHOWN_PICTURES - i }}>
           <Photo url={item.photoUrl} size={size} contain />
         </span>
@@ -30,15 +30,17 @@ export function ItemPictures({ items, size = "size-9" }: { items: ItemPreview[];
   );
 }
 
-/** Pictures, then the first item's name and "+N more" under it. */
-export function ItemSummary({ items, text, fallback }: { items: ItemPreview[]; text: ItemPreviewText; fallback: string }) {
+/** Pictures, then the first item's name and "+N more" under it. Narrow places show fewer pictures and a shorter name. */
+export function ItemSummary({ items, text, fallback, pictures = SHOWN_PICTURES, nameClass = "max-w-64" }: {
+  items: ItemPreview[]; text: ItemPreviewText; fallback: string; pictures?: number; nameClass?: string;
+}) {
   if (items.length === 0) return <span className="text-text-muted">{fallback}</span>;
   const rest = items.length - 1;
   return (
     <span className="flex min-w-0 items-center gap-2.5">
-      <ItemPictures items={items} />
+      <ItemPictures items={items} shown={pictures} />
       <span className="min-w-0">
-        <span className="block max-w-64 truncate font-medium" title={items.map((i) => itemName(i, text)).join("\n")}>
+        <span className={`block truncate font-medium ${nameClass}`} title={items.map((i) => itemName(i, text)).join("\n")}>
           {itemName(items[0], text)}
         </span>
         {rest > 0 && <span className="block text-caption text-text-muted">{fill(text.moreItems, { count: rest })}</span>}

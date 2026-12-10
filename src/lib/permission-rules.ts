@@ -20,6 +20,8 @@ export const PERMISSIONS = [
   { key: "purchase.manage", group: "purchase", phase: 1 },
   { key: "staff.view", group: "people", phase: 1 },
   { key: "sales.create", group: "sales", phase: 1 },
+  { key: "sales.view_own", group: "sales", phase: 1 },
+  { key: "sales.view_all", group: "sales", phase: 1 },
   { key: "sales.cancel", group: "sales", phase: 1 },
   { key: "discounts.give", group: "sales", phase: 1 },
   { key: "sales.expired", group: "sales", phase: 1 },

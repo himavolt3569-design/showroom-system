@@ -78,13 +78,13 @@ export function receiptPrinters(on: PrinterSwitches): Printer[] {
   return list.length ? list : ["80"];
 }
 
-export const PERIODS = ["today", "week", "month", "all"] as const;
+export const PERIODS = ["today", "week", "month", "year", "all"] as const;
 export type Period = (typeof PERIODS)[number];
 
 /**
  * When a period starts, as an ISO moment (midnight in Nepal), from Nepal's
  * today ("2026-12-10"): today; this week (from Sunday); this Nepali month
- * (from its 1st). Null for "all".
+ * (from its 1st); this fiscal year (from Shrawan 1, T24). Null for "all".
  */
 export function periodStart(period: Period, todayAd: string): string | null {
   const today = parseDay(todayAd);
@@ -97,6 +97,8 @@ export function periodStart(period: Period, todayAd: string): string | null {
   } else if (period === "month") {
     const bs = adToBs(today);
     day = bsToAd({ year: bs.year, month: bs.month, day: 1 });
+  } else if (period === "year") {
+    day = bsToAd({ year: fiscalYearOf(adToBs(today)).startYear, month: 4, day: 1 });
   }
   return `${dayText(day)}T00:00:00+05:45`;
 }

@@ -230,7 +230,7 @@ export function Counter({ places, placeId, startItems, startCode, today, vatChar
               {places[0].name}
             </p>
           )}
-          <Link href={`/sales?place=${placeId}`} className={secondaryButton}>
+          <Link href={`/sales/bills?place=${placeId}`} className={secondaryButton}>
             <ReceiptText size={18} strokeWidth={1.9} aria-hidden="true" />
             {t.salesLink}
           </Link>
