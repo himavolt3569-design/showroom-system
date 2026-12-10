@@ -1,21 +1,21 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-10, after **T14** (write-offs) was built and its migration pushed. Committed at the developer's OK; not pushed yet (ask first).
+- **Written:** 2026-12-10, after **T14** (write-offs) was built, committed (`1c9abe5`) and pushed at the developer's OK. A fresh handoff for a new session that starts **T18** (scan-to-count stock).
 - **State right now:**
-  - **T1–T13, T15, T16, T17, all of T23 (a, b, c), T24 and T25 are committed and pushed** to GitHub `main`.
-  - **T14 is built but not committed:** lint and `pnpm build` clean, 389 unit tests, **522 PGlite checks**, `e2e/write-offs.spec.ts` 5 tests (laptop twice, phone once) and 16 related e2e tests pass. Check `git status -sb`; after the developer's click-through, commit (and push only with OK).
-  - **21 migrations, all pushed** (the last is `20261210081751_write_offs.sql`, pushed with the developer's OK on 2026-12-10).
-  - **Next:** the developer clicks through T14, then commit. Then **T18 → T19 → T20 → T21 → T22**.
-  - **Still the developer's to do:** try scanning, the counter and **receipt printing** on a real Android phone, an iPhone, a USB scanner and a roll printer (checklist in section 6); send Prem Sir client questions 3, 14–16.
+  - **T1–T17, all of T23 (a, b, c), T24, T25 and T14 are committed and pushed** to GitHub `main` (last code commit `1c9abe5`). This handoff is a docs-only change on top: check `git status -sb`; commit and push it if that hasn't been done (ask first).
+  - **21 migrations, all pushed** (the last is `20261210081751_write_offs.sql`).
+  - **No loose ends:** lint and `pnpm build` clean after T14; 389 unit tests, 522 PGlite checks, `write-offs.spec.ts` and the related e2e specs pass. The developer said "Yes, commit it" and "Yes, push it" for T14.
+  - **Next: T18, scan-to-count stock** (section 6 has the build brief and the questions to ask). Then **T19 → T20 → T21 → T22**.
+  - **Still the developer's to do:** try scanning, the counter and **receipt printing** on a real Android phone, an iPhone, a USB scanner and a roll printer (checklist in section 6); try the write-off photo button on a real phone (it should open the camera); send Prem Sir client questions 3, 14–16.
 - **For:** the next session, human or AI, starting with no memory of this one. Read this first, then:
-  1. [tasks/todo.md](../tasks/todo.md): the work to do. **Follow the build order at its top.** T14's section is short: **section 6 here is the brief**. T25's "Developer's answers" and "T25 built" notes say what the bell does.
+  1. [tasks/todo.md](../tasks/todo.md): the work to do. **Follow the build order at its top.** T18's section is one line: **section 6 here is the brief**. T14's "Developer's answers" and "T14 built" notes say how write-offs work (T18 copies their approval flow).
   2. [tasks/plan.md](../tasks/plan.md): why it's built that way.
-  3. [docs/SPEC-draft.md](SPEC-draft.md): the business rules (stock adjustments and write-offs; section 5 "Key records").
+  3. [docs/SPEC-draft.md](SPEC-draft.md): the business rules ("scan-to-count stock"; counting by hand is "the most irritating part", Q2/Q8/Q21).
   4. [docs/client-questions-2026-12-08.md](client-questions-2026-12-08.md): 16 open questions to Prem Sir (use each "if unsure" answer until he replies). **Question 3 (does the showroom keep its own stock?) is still open**; **16 asks for the receipt's company details**.
-  5. **Look:** no mockup has a write-off screen. Check the [mockups canvas](https://claude.ai/artifact/Koubg8e8NmMQWxavVC8teR) first (read it with the artifact tools `list_files` / `read_file`), then copy the nearest built page (the Purchase bill pages and the Stock page). [docs/DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) for tokens; **number cards are soft colours** (section 2 "Number cards").
+  5. **Look:** no mockup has a count screen. Check the [mockups canvas](https://claude.ai/artifact/Koubg8e8NmMQWxavVC8teR) first (read it with the artifact tools `list_files` / `read_file`), then copy the nearest built pages: the **counter** `/pos` (scan box + camera + lines), the **Write-offs** pages (list, one record with Approve / Refuse) and the Stock page. [docs/DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) for tokens; **number cards are soft colours** (section 2 "Number cards").
   6. [AGENTS.md](../AGENTS.md): **read `node_modules/next/dist/docs/` before writing Next.js code** (Next 16.5 differs from older versions).
 - **Working folder:** `/home/praashon/Projects/showroom-system`
-- **Older, longer handoffs** are in git: discovery `61f256e`, design and planning `6b7cd54`, T1–T3 `1406786`, T4 `93abd0a`, T8 `115d3f8` (full T5–T8 notes), T9 `8d16a10` (full T9 notes), T10 `ff2e331`, T11 `4c6852a`, T12 `fd0bd92` (full T11 and T12 session notes), T13 `f82e8b3`, T15 `4c94292` (full T15 build brief), T16 `99b3757` (full T16 build brief), T17 `9d31cdd` (T17 build brief), after T17 `e978087` (the T23 questions as they were asked), after T23a `1a21cc0` (the full T23b build brief), after T23b `c6a6ae3` (the full T23c build brief), after T23c `55a308f` (the full T24 build brief), after T24 `ba2dfbb` (the full T25 build brief).
+- **Older, longer handoffs** are in git: discovery `61f256e`, design and planning `6b7cd54`, T1–T3 `1406786`, T4 `93abd0a`, T8 `115d3f8` (full T5–T8 notes), T9 `8d16a10` (full T9 notes), T10 `ff2e331`, T11 `4c6852a`, T12 `fd0bd92` (full T11 and T12 session notes), T13 `f82e8b3`, T15 `4c94292` (full T15 build brief), T16 `99b3757` (full T16 build brief), T17 `9d31cdd` (T17 build brief), after T17 `e978087` (the T23 questions as they were asked), after T23a `1a21cc0` (the full T23b build brief), after T23b `c6a6ae3` (the full T23c build brief), after T23c `55a308f` (the full T24 build brief), after T24 `ba2dfbb` (the full T25 build brief), after T25 `ac57714` (the full T14 build brief).
 
 ---
 
@@ -33,7 +33,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 - **Hard requirements:** mobile-first, Nepali + English, BS + AD dates, lakh/crore amounts, offline for agents and shops (later phases), **nothing is ever really deleted, every change is recorded**, no public sign-up.
 - **Look:** copy the **layout of the client's AURA designs exactly** (`docs/designs/`). Change only the **colours** (PasalPal tokens), the **font** (Poppins) and the **logo**. The approved result is the [PasalPal screen mockups](https://claude.ai/artifact/Koubg8e8NmMQWxavVC8teR).
 - **3 phases:** (1) office and warehouse core, (2) agents and shops, (3) offline shop counter (POS).
-- **Build order** (client's request, 2026-12-08, developer's OK; confirmed again 2026-12-09): T7 → … → T13, T15, T16, T17 (done) → **T23** (showroom counter, internet only, in three parts: **T23a, T23b and T23c done**) → **T24 (staff "My sales" dashboard, done)** → **T25 (alerts in the bell, done)** → **T14 (write-offs, built, not committed)** → T18 → T19 → T20 → T21 → T22.
+- **Build order** (client's request, 2026-12-08, developer's OK; confirmed again 2026-12-09): T7 → … → T13, T15, T16, T17 (done) → **T23** (showroom counter, internet only, in three parts: **T23a, T23b and T23c done**) → **T24 (staff "My sales" dashboard, done)** → **T25 (alerts in the bell, done)** → **T14 (write-offs, done)** → **T18 (next)** → T19 → T20 → T21 → T22.
 - **Added 2026-12-09 (client wants "a big supermarket" counter):** written into todo.md T17 (any phone camera incl. iPhone, continuous scanning), T23 (expiry on each line, expired refused, change to give back, receipt prints on Sell, all logged) and new T25 (low stock, expiry and daily sales alerts). Client questions 14–15 ask what "the showroom sees the shop's sales" means and about Chrome's kiosk printing.
 - **Added 2026-12-09 (developer):** wherever a product or category is listed, **show its picture** (done, `9023b93`; see section 2 "Pictures"). Keep doing this on every new screen.
 - **Added 2026-12-09 (developer, on the Stock Transfer and Purchase lists): "No clear item name as well as image… which product's stock is transferred, there's no idea."** Every list of slips, bills or **sales** shows in each row the items' pictures and "name · size × qty" ("+2 more"), never just "2 items" (done in `423c499`; the T23c sales list does it too).
@@ -70,7 +70,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | Cards | `0d20aa9` | Number cards in soft green / blue / sand / sage (client disliked orange); "Save product" on the product form |
 | **T24** | `1bf3af8` | **Sales Dashboard** at `/sales` (copies `SalesDashboard.dc.html`; bills moved to `/sales/bills`): permissions "See own sales" / "See everyone's sales", `sales_summary()`, cards with ↑/↓ vs the period before, line chart, category donut, top 5, Sales by Person / Place, recent sales, Payment Methods; Prem Sir's profit card; "This year" (fiscal) period |
 | **T25** | `20a8388` | **Alerts in the bell**: low / out of stock per place, expiring / expired batches with stock, daily sales summary (Prem Sir picks when: next morning or a time); read/unread per person, Mark all read; a click opens the page behind it; Settings → General **Bell alerts**; the bill list takes `?day=` |
-| **T14** | not committed | **Write-offs** (`/inventory/write-offs`, menu Inventory → Write-offs): reason (Damaged / Expired / Lost / Other) + a photo (private bucket `write-off-photos`), waits for Super Admin or "Approve write-offs" (never one's own), only then one ledger line kind `write_off`; Prem Sir's own approved at once; Withdraw by the one who asked; Refuse needs a note; bell kind `writeoff`; Prem Sir's loss column, card and **loss list** at today's cost; Expiry page "Write off" button on expired batches with stock |
+| **T14** | `1c9abe5` | **Write-offs** (`/inventory/write-offs`, menu Inventory → Write-offs): reason (Damaged / Expired / Lost / Other) + a photo (private bucket `write-off-photos`), waits for Super Admin or "Approve write-offs" (never one's own), only then one ledger line kind `write_off`; Prem Sir's own approved at once; Withdraw by the one who asked; Refuse needs a note; bell kind `writeoff`; Prem Sir's loss column, card and **loss list** at today's cost; Expiry page "Write off" button on expired batches with stock |
 | T16 | `6a9bc2b` | Barcode labels (`/inventory/barcodes`): own Code 128 encoder (SVG), A4 sheets of 65 and 58mm/80mm rolls through the browser's print window, printer switches on Settings → General, codes that can never change or be re-used, "Print labels" links on Stock rows, product batches and purchase bills |
 
 **What T23 and later build on:**
@@ -214,7 +214,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `docs/designs/` | The client's AURA images, the logo sheet, `REVIEW.md` |
 | `docs/client-answers-*.md`, `docs/client-questions-2026-12-08.md` | Client answers; 16 open questions with "if unsure" defaults (14–15 added 2026-12-09, 16 on 2026-12-10) |
 
-**Database** (`supabase/migrations/`, all 20 pushed):
+**Database** (`supabase/migrations/`, all 21 pushed):
 
 | File | What |
 |---|---|
@@ -235,7 +235,8 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | **`20261210053201_sales_receipt.sql`** | T23c: company details on `company_settings`, `sales.discount_pct`, `cancel_sale(id, reason)`, **latest `save_sale()`** |
 | **`20261210062506_sales_dashboard.sql`** | T24: `sales.view_own`, `sales.view_all`, **latest sales read policy**, `sales_summary()` |
 | **`20261210073123_alerts.sql`** | T25: `company_settings.sales_alert_at`, `stock_alerts` + `refresh_stock_alert()` and its two triggers, `alert_reads`, `mark_alerts_read()`, `alerts_for()`, `my_alerts()` |
-| `supabase/checks/pglite-run.mjs` | Not a migration: the PGlite harness that runs every migration and the SQL checks (434 after T25). How to run it is at its top. **Add each task's checks here.** |
+| **`20261210081751_write_offs.sql`** | T14: `write-off-photos` bucket, `write_offs` (+ `write_off_is_final()`, `may_see_write_offs()`), `stock_movements.write_off_id`, `post_write_off()`, `request_write_off()`, `decide_write_off()`, `withdraw_write_off()`, `write_off_piles()`, `write_off_list()`, **latest `stock_movement_list()`** (with `write_off_id`, `write_off_code`), **latest `alerts_for()` / `my_alerts()`** (kind `writeoff`; columns `ref_id`, `ref_code`, `detail`) |
+| `supabase/checks/pglite-run.mjs` | Not a migration: the PGlite harness that runs every migration and the SQL checks (**522 after T14**; it stubs `storage.objects` since T14). How to run it is at its top. **Add each task's checks here.** |
 
 **App code:**
 
@@ -271,6 +272,8 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | **`src/lib/dashboard-rules.ts`** (+ `.test.ts`) | T24 periods before, chart points, shares, axis labels |
 | **`src/components/shell/notifications.tsx`** | T25 the bell (laptop top bar and phone header): number, list, Mark all read, refresh on open / tab back / every 5 min |
 | **`src/lib/alert-rules.ts`** (+ `.test.ts`), **`alerts.ts`**, **`alert-actions.ts`** | T25 rules, loader, server actions (section 2 "Alerts in the bell") |
+| **`src/app/(app)/inventory/write-offs/*`** | T14: `page.tsx` (cards, list, Prem Sir's loss list), `write-off-ui.tsx` (`WriteOffStatus`, `WriteOffTable`, `itemLine`, `batchLine`), `new/page.tsx` + `new/write-off-form.tsx` (place → pile → qty, reason, note, photo; `?batch=&reason=` / `?place=&size=` start it), `[id]/page.tsx` + `[id]/decide.tsx` (`Decide`, `Withdraw`), `actions.ts` (`askWriteOff(FormData)`, `decideWriteOff`, `withdrawWriteOff`) |
+| **`src/lib/write-off-rules.ts`** (+ `.test.ts`), **`src/lib/write-offs.ts`** | T14 rules (form check, decision check, loss at cost, Nepal day) and loaders (list, one with a signed photo link, piles per place, photo upload/remove) |
 | `src/app/(app)/settings/summary-time.tsx` | T25 Super Admin's "Daily sales summary appears" dropdown (saves on change; action `setSummaryTime`) |
 | `src/app/(app)/settings/company-details.tsx` | T23c Company details form (Super Admin) |
 | **`src/components/item-preview.tsx`** | `ItemSummary`, `ItemPictures`, `itemName`: what a slip/bill (and later a sale) holds, for list rows |
@@ -296,7 +299,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `src/lib/format.ts`, `nepali-date.ts` | Rs lakh/crore, `moneyCard()`; BS/AD, fiscal year, `formatWhen()` ("23 Mangsir 2083, 12:50" in Nepal time) |
 | `src/lib/i18n*.ts`, `src/messages/en.json`, `ne.json` | Labels in both languages (`fill()` for `{blanks}`); a test checks both files have the same keys |
 | `src/lib/supabase/*`, `src/proxy.ts` | Supabase clients (`createClient`, `createAdminClient(actorId)`), session refresh |
-| `e2e/*.spec.ts`, **`e2e/test-rows.ts`** | Playwright: login, staff, permissions, records, catalog, products, product-list, costs, batches, stock, **purchases** (+ list row names), **barcodes**, scan, **transfers** (T23a: slip there and back, place picker, no "Sold" at the Showroom, phone width; + list row names), **counter** (T23b: USB-style scan + Enter twice, 5 Harpic = Rs 680 with "10 days left", unknown code, expired asks for a reason, cash Rs 1,000 → Rs 320, Sell, stock −5 FEFO, "Sale · S…" lines; maker's barcode in lower case, tile tap, **10% discount**, mixed cash + eSewa with change, customer; phone bottom bar and sheet; `SHOTS_DIR` saves `counter-laptop/pay/phone/phone-pay.png`), **sales** (T23c: Sell prints at once (`window.print` replaced by a counter), receipt text and QR, Print receipt, Open sale; sale page batches and COPY; list row; Scan sheet opens the sale; cancel puts stock back and "Sale cancelled" lines; company details on the receipt (restored after); phone width; `SHOTS_DIR` saves `receipt-80mm.pdf` and screenshots) (with `SHOTS_DIR` it also saves screenshots and the printouts as `labels-a4.pdf` / `labels-80mm.pdf`). `clearTestRows()` **empties test stock first** and **settles and deletes "E2E …" suppliers** (a product with stock can't be deleted). `logInAsStaff()` (one-time link) and `setStaffSwitch()` are copied in `costs.spec.ts` and `batches.spec.ts`; `costs.spec.ts` also logs staff in through the API to prove RLS. `test-rows.ts` has the shared `clearTestRows(db)`. **`alerts.spec.ts`** (T25) writes ledger lines with the secret key, opens the bell, checks one alert / clears / click / Mark all read / staff without stock permissions / the Settings time (put back afterwards) / `?day=`. |
+| `e2e/*.spec.ts`, **`e2e/test-rows.ts`** | Playwright: login, staff, permissions, records, catalog, products, product-list, costs, batches, stock, **purchases** (+ list row names), **barcodes**, scan, **transfers** (T23a: slip there and back, place picker, no "Sold" at the Showroom, phone width; + list row names), **counter** (T23b: USB-style scan + Enter twice, 5 Harpic = Rs 680 with "10 days left", unknown code, expired asks for a reason, cash Rs 1,000 → Rs 320, Sell, stock −5 FEFO, "Sale · S…" lines; maker's barcode in lower case, tile tap, **10% discount**, mixed cash + eSewa with change, customer; phone bottom bar and sheet; `SHOTS_DIR` saves `counter-laptop/pay/phone/phone-pay.png`), **sales** (T23c: Sell prints at once (`window.print` replaced by a counter), receipt text and QR, Print receipt, Open sale; sale page batches and COPY; list row; Scan sheet opens the sale; cancel puts stock back and "Sale cancelled" lines; company details on the receipt (restored after); phone width; `SHOTS_DIR` saves `receipt-80mm.pdf` and screenshots) (with `SHOTS_DIR` it also saves screenshots and the printouts as `labels-a4.pdf` / `labels-80mm.pdf`). `clearTestRows()` **empties test stock first** and **settles and deletes "E2E …" suppliers** (a product with stock can't be deleted). `logInAsStaff()` (one-time link) and `setStaffSwitch()` are copied in `costs.spec.ts` and `batches.spec.ts`; `costs.spec.ts` also logs staff in through the API to prove RLS. `test-rows.ts` has the shared `clearTestRows(db)` (since T14 it also **withdraws waiting write-offs on test products**). **`write-offs.spec.ts`** (T14): ask with a photo (drawn on a canvas in the page), the bell, approve, loss Rs 200 at a Rs 50 cost, refuse, withdraw (accepts the `confirm()`), the Expiry page button, closed without permission, phone width. **`alerts.spec.ts`** (T25) writes ledger lines with the secret key, opens the bell, checks one alert / clears / click / Mark all read / staff without stock permissions / the Settings time (put back afterwards) / `?day=`. |
 
 **Outside the repo:**
 - **Approved mockups:** [PasalPal screen mockups](https://claude.ai/artifact/Koubg8e8NmMQWxavVC8teR). Files `project/Inventory.dc.html` (T10; has "Recent Stock Movements", "Stock Alerts", "Inventory Stock Overview"), `ProductCategories.dc.html` (T8), `Main.dc.html` (Dashboard), `SalesDashboard.dc.html`, `DashboardBranches.dc.html`, `BrandBoard.dc.html`. Read them with the artifact tools (`list_files`, `read_file`). **There is no Stock page mockup:** check the mockups first, then copy the nearest look (the Expiry page did this with the Products page's cards and table).
@@ -305,6 +308,14 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 - **AI memory notes:** `~/.claude/projects/-home-praashon-Projects-showroom-system/memory/`.
 
 ## 4. What changed
+
+- **T14 notes (2026-12-10):**
+  1. Read this handoff and todo.md T14; **asked eight questions in two rounds** (answers in todo.md T14): the developer took **every best guess** (4 reasons, photo always, Prem Sir's own at once, count corrections wait for **T18**, bell alert, Expiry-page button, approval as a permission, withdraw while waiting). Found **`writeoffs.approve` already existed** (T6, off for every role), so no new permission was needed.
+  2. Migration + **88 PGlite checks** first (522 in all; one check fixed: `audit_log` has `row_key`, not `row_id`). Dry run → developer's OK → pushed.
+  3. App: rules + 15 tests, loaders, three pages, menu, bell, stock-line text, Expiry button, labels in English and Nepali (`writeOffs` section, `nav.writeoffs`, `shell.alertWriteOff*`, `records.tables.write_offs` and new field names; the old "(comes with write-offs)" hints now say "Inventory → Write-offs").
+  4. e2e found two real problems, both fixed: the form was **wider than a phone** (long item name in a one-column grid), and **Send could go before the photo was ready**. Also moved the quantity to its own line in the laptop table (the long name hid it).
+  5. Made without asking (easy to change): **a waiting write-off holds its quantity** (a second request may take only what's left); the photo is stored at 800px WebP under `<person id>/<time>-<random>.webp` and a failed request removes its unused photo; the loss is at **today's** cost; "this month" on the cards is the BS month of the decision; Withdraw asks with the browser's own `confirm()`; the bell's write-off alert uses the sand card colours.
+  6. Developer: "Yes, commit it", then "Yes, push it": `1c9abe5` pushed.
 
 - **T25 notes (2026-12-10):**
   1. Closed T24's loose ends: `pnpm build` **passed while the developer's dev server ran** (dev writes to `.next/dev` now); the developer had clicked through `/sales`: "all fine".
@@ -392,6 +403,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   6. Developer asked "What about T14?" → **T14 stays after T24; T15 is next** (developer's choice). This fresh handoff was written for a new session.
 
 **Decisions still standing (made without asking; easy to change if the client asks):**
+- **T14:** see section 4 "T14 notes" point 5.
 - **T25:** the bell lists the newest **30** (the number counts all); it refreshes when opened, when the tab comes back and **every 5 minutes**; a click marks that alert read; expiry alerts are **per batch over every place** (not per place); summaries only for days with a non-cancelled bill; a stock alert's time shows, expiry and sales show their date instead; old read rows are never cleaned up; summary times are half-hours from 12:00 pm.
 - **T23a:** the Showroom has its own stock (client question 3 open); new stock outs can't use "Sent to showroom"; slips can't be cancelled (send back instead); place switches and VAT switches are Super Admin only; stock in is allowed at the Showroom too (goods straight from the factory); the Products/Categories pages add up every place; a product with no photo shows its category's photo.
 - **T9:** the product form copies the Add Staff form (no mockup); discount isn't stored (MRP and selling price are); commission % is per product (per-agent % is Phase 2); no automatic photo for products; a size picked from a sub-category is saved as text; a failed save still uses up a product number.
@@ -500,15 +512,33 @@ These are also the **rules** for new work.
 
 Do these in order.
 
-1. **The developer clicks through T14** (logged in as Prem Sir, and as a storekeeper or with E2E staff):
-   - Inventory → **Write-offs** → **New write-off**: pick a place and an item, a quantity, a reason, a photo (on a phone the button opens the camera). As staff: "Ask for approval" → the page says it's waiting, stock unchanged, **Withdraw** works. As Prem Sir: "Write off now" → approved at once.
-   - Prem Sir's **bell** shows "Write-off to approve"; the click opens it; **Approve** takes the stock out (Stock page line "Write-off · WO…"); **Refuse** asks why.
-   - The Write-offs page: cards, the list (waiting first), Prem Sir's **Loss** column, card and **Loss list** (needs a cost price on the size).
-   - **Expiry Alerts** → an expired batch with stock has **Write off**: the form opens with that batch and "Expired".
-   - Settings → Permissions: give someone **"Approve write-offs"** and they can approve others' (not their own).
-   Then commit T14 (ask), and push only with OK.
+1. **T18: scan-to-count stock.** todo.md T18 has one check: **start a count, scan items, see counted vs system stock, and post the differences as adjustments.** Checkpoint E after it: **print → scan → count → post works end to end**.
 
-2. **Then:** T18 (scan-to-count stock), T19 (price list PDF/Excel), T20 (Super Admin dashboard: can reuse `sales_summary()`, `loadStockSummary()` and `my_alerts()`), T21 (full Nepali and the BS/AD setting), T22 (deploy, real phone, hand over).
+   **a. What exists to build on:**
+   - Permission **`stock.count`** "Count stock" exists (Manager and Storekeeper by default; Phase 1). **`writeoffs.approve`** exists too, if counts need approval (ask).
+   - The ledger already allows kind **`adjust`**, but RLS lets people insert only `in`/`out`: post through a **security-definer function** with a link column (like `write_off_id`, `sale_item_id`), not a wider insert policy. `stock_movement_check()` (latest in `…_showroom.sql`) refuses anything below zero (`not_enough`): a count can't make a pile negative, and a + adjustment needs a batch where the size has dated batches (`batch_needed`) unless it names one.
+   - **Scanning (T17/T23b):** `CameraView` (exported, `autoStart`, `onCode`), the counter's search box that USB scanners type into (`/pos`, `counter.tsx`), `find_by_code(code, place)` (batch → size → maker's barcode → product), `scan-rules.ts` (`tidyScan`, `acceptScan`: same code ignored 1.5 s while in view). A batch label gives the pile; a maker's barcode or size code gives only the size.
+   - **Approval flow to copy:** T14 write-offs (`request_write_off` / `decide_write_off` / `withdraw_write_off`, `write_off_is_final()`, the bell kind `writeoff` in `alerts_for()` (copy **that** latest version; add a kind and fill `ref_id`/`ref_code`/`detail`), the `[id]` page's `Decide` / `Withdraw`).
+   - **Bell:** every ledger line refreshes `stock_alerts`, so a posted count that leaves a size low shows by itself.
+   - **Places:** Main warehouse and Showroom; `PlacePicker` (`src/components/place-picker.tsx`).
+   - **Cost:** if Prem Sir wants the Rs value of differences, use `loadCosts()` (his only), like the write-off loss.
+
+   **b. Build sketch (choose with the developer where it matters):**
+   - Tables **`stock_counts`** (code `SC0001…`, place, optional category, status open / waiting / approved / refused / cancelled, started_by/at, posted_by/at, decided_by/at, note) and **`stock_count_lines`** (count, size, batch or none, `counted_qty`, `system_qty` at the moment it was counted, counted_by/at); one line per pile per count (a re-scan adds 1 or the typed number replaces it). Final once posted (only the decision, once), like write-offs. Logged.
+   - Functions: `start_count(place, category?)`, `count_line(count, size, batch, qty | +1)`, `post_count(id)` (works out differences: counted − system **at the moment that line was counted**, so sales during the count aren't "missing"), `decide_count(id, approve, note)` → one ledger line kind `adjust` per pile with a difference (`stock_movements.count_line_id`), `cancel_count(id)`.
+   - Pages: `/inventory/counts` (list: open first, item pictures + names per row), `/inventory/counts/new` (place, optional category), `/inventory/counts/[id]` (scan screen: camera + USB box + typed quantity, the lines counted so far; **Review**: counted vs system vs difference, pictures; Post; Approve / Refuse). Menu under Inventory (`stock.count`). Stock lines read "Count · SC0001". A "Count" button on the Stock page.
+   - Bell: "Count to approve" for approvers, if approval is wanted.
+
+   **c. Ask the developer first (one at a time, best guess first):**
+   - **What does a count cover?** Best guess: one place at a time, optionally only one category; only the sizes scanned are compared (others untouched), with a "nothing counted" list on Review for sizes that have stock there but weren't scanned.
+   - **Do count differences need Prem Sir's approval?** Best guess: yes, like write-offs (Prem Sir's own post at once; "Approve write-offs" holders may approve, never their own). Or a separate "Approve counts" permission?
+   - **Blind count?** Best guess: yes, the counter doesn't see the system number while scanning; Review shows it.
+   - **Several people on one count** (two phones at once)? Best guess: yes; each line remembers who counted it.
+   - **Per batch or per size?** Best guess: per batch when a batch label is scanned; a maker's barcode on a size with batches asks which batch; a size with no batches counts as one pile.
+   - **Sales during a count** (the Showroom stays open)? Best guess: the difference uses the system quantity at the moment each line was counted.
+   - **Rs value of differences for Prem Sir?** Best guess: yes, at today's cost, on Review and the count page (his only).
+
+2. **Then:** T19 (price list PDF/Excel), T20 (Super Admin dashboard: can reuse `sales_summary()`, `loadStockSummary()` and `my_alerts()`), T21 (full Nepali and the BS/AD setting), T22 (deploy, real phone, hand over).
 
 3. **The developer tries on real devices** (on the Vercel address, https, after Vercel has built `main`). Not blocking, but report problems before relying on them:
    - **Android (Chrome):** `/scan` → **Use camera** → allow → hold a printed batch label in the box: card + beep within about a second. Holding still must not read again; another label reads at once. Try a maker's barcode. Screen off and on: the camera comes back. **Then the same on `/pos`** (the green scan button by the search box): each read adds the item.
@@ -517,6 +547,7 @@ Do these in order.
    - **Roll printer (80mm or 58mm):** Sell at `/pos`: the print window opens with the receipt; print it and check the width, the QR (scan it with the top bar Scan: the sale opens) and that nothing is cut off. Chrome's kiosk printing (`--kiosk-printing`) prints without the window (client question 15).
    - **Camera blocked:** a red message says how to allow it.
    - **The bell on a phone:** open it, tap an alert (it opens the page and the dot goes), "Mark all read".
+   - **Write-off photo on a phone:** New write-off → "Take or choose a photo" should open the camera; the picture shows before sending.
    - Then tick T17's last box in todo.md.
 
 4. **Waiting on the developer / client:** Prem Sir's real login (`pnpm admin:create --email <his email> --name "Prem Sir"`); send Prem Sir [client-questions-2026-12-08.md](client-questions-2026-12-08.md) (16 questions; **3** "does the showroom keep its own stock?" still open; 14–15 about the showroom seeing shop sales and kiosk printing; **16 the receipt's company details**). Tell him about **Settings → General → Bell alerts** (when the daily sales summary appears).
@@ -525,7 +556,7 @@ Do these in order.
 
 6. **Next.js 16.5.1 is out.** Upgrade only if the developer asks.
 
-**Every new table follows the T9 pattern** (see `20261208063746_products.sql` and `20261209052242_batches.sql`): `deleted_at`/`deleted_by` + `stamp_deleted()`, `touch_updated_at()`, `audit_row('all', 'id')` (`'super_admin'` for Prem Sir-only tables), RLS with `has_permission('…')` (`is_super_admin()` for Prem Sir-only tables), column grants, a line in the `deleted_items` view (copy the latest one from `…_batches.sql`), the table in `RESTORABLE` (`records/actions.ts`), its name in `records.tables` and its columns in `records.fields` in both message files, `deleted_at is null` everywhere live rows are listed, `can('…')` in pages, hidden menu items, and secret-key writes through `createAdminClient(me.id)` so the log names the person. **Exception:** a ledger such as `stock_movements` is insert-only and never soft-deleted (see `…_stock.sql`).
+**Every new table follows the T9 pattern** (see `20261208063746_products.sql` and `20261209052242_batches.sql`): `deleted_at`/`deleted_by` + `stamp_deleted()`, `touch_updated_at()`, `audit_row('all', 'id')` (`'super_admin'` for Prem Sir-only tables), RLS with `has_permission('…')` (`is_super_admin()` for Prem Sir-only tables), column grants, a line in the `deleted_items` view (copy the latest one from `…_batches.sql`), the table in `RESTORABLE` (`records/actions.ts`), its name in `records.tables` and its columns in `records.fields` in both message files, `deleted_at is null` everywhere live rows are listed, `can('…')` in pages, hidden menu items, and secret-key writes through `createAdminClient(me.id)` so the log names the person. **Exceptions:** a ledger such as `stock_movements` is insert-only and never soft-deleted (see `…_stock.sql`); **records** such as bills, sales, slips and write-offs are never soft-deleted either: final, with one cancel or decision (see `…_write_offs.sql`). T18's counts are records.
 
 ### How to work with this developer
 
