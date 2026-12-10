@@ -1,26 +1,28 @@
 "use client";
 
-import { Bell, ChevronDown, ExternalLink, LogOut, ScanBarcode, Search, X } from "lucide-react";
+import { ChevronDown, ExternalLink, LogOut, ScanBarcode, Search, X } from "lucide-react";
 import Link from "next/link";
 import { Suspense, use, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ScanPanel, type ScanPanelText } from "@/components/scanner/scan-panel";
 import { logout } from "@/lib/auth-actions";
 import type { Lang, Messages } from "@/lib/i18n";
+import type { Alert } from "@/lib/alert-rules";
 import { LanguageSwitch } from "./language-switch";
+import { NotificationsBell } from "./notifications";
 import { openUnderButton } from "./popover";
 import { Avatar, type ShellUser } from "./user";
 
-type Props = { shell: Messages["shell"]; lang: Lang; user: Promise<ShellUser>; scan: ScanPanelText; scanLabel: string };
+type Props = { shell: Messages["shell"]; lang: Lang; user: Promise<ShellUser>; alerts: Promise<Alert[]>; scan: ScanPanelText; scanLabel: string };
 
 /** The laptop and tablet top bar from the Dashboard mockup. */
-export function TopBar({ shell, lang, user, scan, scanLabel }: Props) {
+export function TopBar({ shell, lang, user, alerts, scan, scanLabel }: Props) {
   return (
     <header className="hidden min-h-12.5 items-center gap-5 px-5 pt-3 md:flex lg:pr-4.5">
       <SearchBox placeholder={shell.search} />
       <ScanButton label={scanLabel} title={shell.scan} text={scan} lang={lang} />
       <div className="ml-auto flex shrink-0 items-center gap-4 whitespace-nowrap lg:gap-6.5">
         <OnlineStatus online={shell.online} offline={shell.offline} />
-        <NotificationsBell title={shell.notifications} empty={shell.noNotifications} id="notifications" />
+        <NotificationsBell alerts={alerts} text={shell} lang={lang} id="notifications" />
         <LanguageSwitch lang={lang} title={shell.language} size="full" id="language" />
         <Suspense fallback={<span aria-hidden="true" className="size-11.5 rounded-full bg-divider" />}>
           <UserMenu userPromise={user} shell={shell} />
@@ -175,30 +177,5 @@ function OnlineStatus({ online, offline }: { online: string; offline: string }) 
       <span aria-hidden="true" className={`size-2.5 rounded-full ${isOnline ? "bg-green" : "bg-danger"}`} />
       {isOnline ? online : offline}
     </span>
-  );
-}
-
-/** The bell. There are no notifications yet, so it shows no number. */
-export function NotificationsBell({ title, empty, id }: { title: string; empty: string; id: string }) {
-  return (
-    <>
-      <button
-        type="button"
-        popoverTarget={id}
-        aria-label={title}
-        className="flex size-10 items-center justify-center rounded-control text-charcoal hover:bg-surface-muted"
-      >
-        <Bell size={26} strokeWidth={1.9} aria-hidden="true" />
-      </button>
-      <div
-        id={id}
-        popover="auto"
-        onToggle={openUnderButton}
-        className="fixed inset-auto top-16 right-4 m-0 w-72 rounded-card bg-surface p-4 text-charcoal shadow-sheet"
-      >
-        <p className="text-heading">{title}</p>
-        <p className="mt-1 text-body-sm text-text-muted">{empty}</p>
-      </div>
-    </>
   );
 }

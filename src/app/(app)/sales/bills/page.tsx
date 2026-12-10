@@ -6,9 +6,11 @@ import { NumberCard } from "@/components/number-card";
 import { PlacePicker } from "@/components/place-picker";
 import { getCurrentUser } from "@/lib/auth";
 import { nepalToday } from "@/lib/batches";
+import { dayText, parseDay } from "@/lib/expiry";
 import { moneyCard } from "@/lib/format";
 import { fill, messagesFor } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
+import { adToBs, formatBs } from "@/lib/nepali-date";
 import { can } from "@/lib/permissions";
 import { PERIODS, periodStart, type Period } from "@/lib/receipt-rules";
 import { loadPeopleNames } from "@/lib/purchases";
@@ -26,6 +28,7 @@ import { SaleTable } from "../sale-ui";
 // "Cancel sales", "See everyone's sales" and Super Admin see everyone's (RLS
 // decides), and may pick one person (`?person=`). Since T24 it lives at
 // /sales/bills, under the Sales Dashboard (the dashboard's "View All").
+// `?day=2026-12-15` shows one day's bills (T25: the bell's daily sales summary).
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -79,14 +82,22 @@ async function SalesContent({ searchParams }: Pick<PageProps<"/sales/bills">, "s
   const askedPerson = one(params.person);
   const person = seesAll && askedPerson && UUID.test(askedPerson) ? askedPerson : null;
   const today = await nepalToday();
+  // One day (Nepal time), from the bell; not after today.
+  const askedDay = one(params.day);
+  const dayAd = askedDay ? parseDay(askedDay) : null;
+  const day = dayAd && dayText(dayAd) <= today ? dayText(dayAd) : null;
+  const nextDay = dayAd ? new Date(Date.UTC(dayAd.year, dayAd.month - 1, dayAd.day + 1)).toISOString().slice(0, 10) : null;
   const [sales, personName] = await Promise.all([
-    loadSales(periodStart(period, today), place?.id ?? null, { person }),
+    day ? loadSales(`${day}T00:00:00+05:45`, place?.id ?? null, { person, to: `${nextDay}T00:00:00+05:45` })
+      : loadSales(periodStart(period, today), place?.id ?? null, { person }),
     person ? loadPeopleNames([person]).then((names) => names.get(person) ?? messages.salesDashboard.unknownPerson) : null,
   ]);
 
-  const href = (p: Period, placeId: string | null) => {
+  // A period tab leaves the day; the place picker keeps it.
+  const href = (p: Period, placeId: string | null, keepDay = false) => {
     const q = new URLSearchParams();
-    if (p !== "today") q.set("period", p);
+    if (keepDay && day) q.set("day", day);
+    else if (p !== "today") q.set("period", p);
     if (placeId) q.set("place", placeId);
     if (person) q.set("person", person);
     const s = q.toString();
@@ -109,8 +120,8 @@ async function SalesContent({ searchParams }: Pick<PageProps<"/sales/bills">, "s
             <Link
               key={p}
               href={href(p, place?.id ?? null)}
-              aria-current={p === period ? "page" : undefined}
-              className={`rounded-[8px] px-3.5 py-1.5 text-body-sm font-medium whitespace-nowrap ${p === period ? "bg-green text-white" : "text-charcoal hover:bg-green-tint"}`}
+              aria-current={p === period && !day ? "page" : undefined}
+              className={`rounded-[8px] px-3.5 py-1.5 text-body-sm font-medium whitespace-nowrap ${p === period && !day ? "bg-green text-white" : "text-charcoal hover:bg-green-tint"}`}
             >
               {text.periods[p]}
             </Link>
@@ -118,7 +129,7 @@ async function SalesContent({ searchParams }: Pick<PageProps<"/sales/bills">, "s
         </nav>
         {places.length > 1 && (
           <PlacePicker
-            places={[{ id: "all", name: text.allPlaces, href: href(period, null) }, ...places.map((p) => ({ id: p.id, name: p.name, href: href(period, p.id) }))]}
+            places={[{ id: "all", name: text.allPlaces, href: href(period, null, true) }, ...places.map((p) => ({ id: p.id, name: p.name, href: href(period, p.id, true) }))]}
             value={place?.id ?? "all"}
             label={text.place}
           />
@@ -133,7 +144,7 @@ async function SalesContent({ searchParams }: Pick<PageProps<"/sales/bills">, "s
       </div>
 
       <section aria-labelledby="sales-list" className="mt-4 rounded-card bg-surface p-4 shadow-card md:p-5">
-        <h2 id="sales-list" className="text-heading">{text.listTitle}</h2>
+        <h2 id="sales-list" className="text-heading">{day && dayAd ? fill(text.dayTitle, { date: formatBs(adToBs(dayAd), lang) }) : text.listTitle}</h2>
         {sales.length === 0 ? (
           <p className="mt-3 text-body-sm text-text-muted">{text.noSales}</p>
         ) : (

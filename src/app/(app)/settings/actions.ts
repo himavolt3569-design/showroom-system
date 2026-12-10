@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { SUMMARY_TIMES } from "@/lib/alert-rules";
 import { requireSuperAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
@@ -65,6 +66,20 @@ export async function setPlaceSwitch(placeId: string, column: keyof typeof PLACE
     return { ok: false };
   }
   revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** When the daily sales summary appears in the bell (T25): "" = the next morning, or a time like "20:00". */
+export async function setSummaryTime(time: string): Promise<{ ok: boolean }> {
+  await requireSuperAdmin();
+  if (time !== "" && !SUMMARY_TIMES.includes(time)) return { ok: false };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("company_settings").update({ sales_alert_at: time || null }).eq("id", true).select("id");
+  if (error || !data?.length) {
+    console.error("setSummaryTime:", error?.code, error?.message ?? "no row");
+    return { ok: false };
+  }
+  revalidatePath("/settings");
   return { ok: true };
 }
 

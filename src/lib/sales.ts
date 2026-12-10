@@ -117,12 +117,13 @@ type SaleListRow = {
 };
 
 /**
- * Sales from `from` (ISO; null = all), newest first, at one place or all,
- * optionally by one person and fewer rows (the dashboard's recent sales).
+ * Sales from `from` (ISO; null = all) up to `to` (ISO, not included; T25's
+ * one day), newest first, at one place or all, optionally by one person and
+ * fewer rows (the dashboard's recent sales).
  * Read as the logged-in person: a seller gets their own sales only, "Cancel
  * sales", "See everyone's sales" and Super Admin get all (RLS).
  */
-export async function loadSales(from: string | null, placeId: string | null, opts: { person?: string | null; limit?: number } = {}): Promise<SaleRow[]> {
+export async function loadSales(from: string | null, placeId: string | null, opts: { person?: string | null; limit?: number; to?: string | null } = {}): Promise<SaleRow[]> {
   const supabase = await createClient();
   let query = supabase
     .from("sales")
@@ -130,6 +131,7 @@ export async function loadSales(from: string | null, placeId: string | null, opt
     .order("created_at", { ascending: false })
     .limit(Math.min(opts.limit ?? SALES_LIST_MAX, SALES_LIST_MAX));
   if (from) query = query.gte("created_at", from);
+  if (opts.to) query = query.lt("created_at", opts.to);
   if (placeId) query = query.eq("location_id", placeId);
   if (opts.person) query = query.eq("sold_by", opts.person);
   const { data, error } = await query;

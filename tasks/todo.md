@@ -389,8 +389,12 @@ The developer will show these to Prem Sir once there is more to see and bring ba
 - Each alert goes to people who may see it (`stock.view`, `expiry.view`, sales permissions); read/unread per person; a click opens the page behind it.
 - Phase 2 adds delivery, invoice, money-owed and mismatch alerts (spec Q41) and shop alerts.
 
-- [ ] A size going low at the showroom shows one alert (not one per sale), and it clears once stock is back above its level.
-- [ ] Staff without stock or expiry permission don't see those alerts.
+- [x] A size going low at the showroom shows one alert (not one per sale), and it clears once stock is back above its level.
+- [x] Staff without stock or expiry permission don't see those alerts.
+
+**Developer's answers (2026-12-10):** all four kinds; low, out and expiry alerts **vanish once fixed**, daily summaries stay **30 days**; stock alerts for **every place**; **Prem Sir chooses** when the summary appears (Settings → General → Bell alerts: "Next morning", or a time every half hour from 12:00 pm; after that time today's sales show and later sales are added); the summary goes to Super Admin and "See everyone's sales" (each place's day) and to a seller with "See own sales" (their own day).
+
+**T25 built (2026-12-10):** migration `20261210073123_alerts.sql`: `stock_alerts` (low/out per place and size, kept by triggers on the ledger and on "Low stock at", so "since" is when it went low and going low again is a new alert), `alert_reads` (own rows), `alerts_for(user, moment)` (not for the app) and `my_alerts()`, `mark_alerts_read()`, `company_settings.sales_alert_at`. App: `src/lib/alert-rules.ts` (tested), `alerts.ts`, `alert-actions.ts`, the bell `src/components/shell/notifications.tsx` (the mockup's tangerine number, "9+" past 9; the list copies the top bar's menus because no mockup shows it open; refreshes when opened, when the tab comes back and every 5 minutes; a click opens the page behind it and marks it read; "Mark all read"). The bill list takes `?day=` (the summary's link). Checks: PGlite (434), `e2e/alerts.spec.ts` (laptop and phone, twice).
 
 **Depends on:** T23. **Size:** M
 

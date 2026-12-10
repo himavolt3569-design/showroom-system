@@ -47,7 +47,28 @@
     "staff": "Staff",
     "account": "Your account",
     "logOut": "Log out",
-    "scan": "Scan an item"
+    "scan": "Scan an item",
+    "markAllRead": "Mark all read",
+    "newCount": "{count} new",
+    "notificationsNew": "Notifications, {count} new",
+    "alertLow": "Low stock",
+    "alertOut": "Out of stock",
+    "alertSoon": "Expiring soon",
+    "alertExpired": "Expired",
+    "alertSales": "Daily sales",
+    "alertLowText": "{left} left at {place} (low at {level})",
+    "alertOutText": "None left at {place}",
+    "alertSoonText": "Batch {batch}: {left} left, expires {date}",
+    "alertExpiredText": "Batch {batch}: {left} left, expired {date}",
+    "alertSalesTitle": "{place}: sales on {date}",
+    "alertMySalesTitle": "Your sales on {date} at {place}",
+    "alertSalesText": "{bills} · {amount} · {items}",
+    "billOne": "1 bill",
+    "billMany": "{count} bills",
+    "itemOne": "1 item",
+    "itemMany": "{count} items",
+    "alertsShowing": "Showing the newest {shown} of {total}.",
+    "unread": "Not read yet"
   },
   "login": {
     "title": "Log in to PasalPal",
@@ -384,7 +405,8 @@
       "company_address": "Company address",
       "company_phone": "Company phone",
       "company_pan": "Company PAN",
-      "discount_pct": "Discount %"
+      "discount_pct": "Discount %",
+      "sales_alert_at": "Daily sales summary time"
     },
     "on": "On",
     "off": "Off",
@@ -1043,7 +1065,14 @@
     "companySaved": "Saved.",
     "companyNotSet": "Not set yet",
     "companyBadPan": "A PAN is 9 digits.",
-    "companyTooLong": "Too long: name up to 80, address up to 160, phone up to 60 letters."
+    "companyTooLong": "Too long: name up to 80, address up to 160, phone up to 60 letters.",
+    "alertsTitle": "Bell alerts",
+    "alertsNote": "Low stock, expiry and a daily sales summary show in the bell, each only for staff allowed to see them.",
+    "summaryTime": "Daily sales summary appears",
+    "summaryTimeNote": "\"Next morning\" shows yesterday's sales. A time shows today's sales from then, and adds any later sales.",
+    "summaryNextMorning": "Next morning",
+    "summaryAt": "At {time}",
+    "summarySaved": "Saved."
   },
   "suppliers": {
     "title": "Suppliers",
@@ -1639,7 +1668,8 @@
       "qrLabel": "QR code of bill",
       "copyMark": "COPY",
       "cancelledMark": "CANCELLED"
-    }
+    },
+    "dayTitle": "Bills on {date}"
   },
   "salesDashboard": {
     "title": "Sales Dashboard",

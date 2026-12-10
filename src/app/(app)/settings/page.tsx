@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
+import { clockText } from "@/lib/alert-rules";
+import { loadSummaryTime } from "@/lib/alerts";
 import { getCurrentUser } from "@/lib/auth";
-import { messagesFor } from "@/lib/i18n";
+import { fill, messagesFor } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { loadPrinterSwitches } from "@/lib/labels";
 import { purchasesOn } from "@/lib/purchases";
@@ -9,12 +11,13 @@ import { loadCompany, salesVatOn } from "@/lib/sales";
 import { loadPlaces } from "@/lib/stock";
 import { CompanyDetailsForm } from "./company-details";
 import { CompanySwitches } from "./company-switches";
+import { SummaryTimeSetting } from "./summary-time";
 import { placeRows, printerRows, salesRows } from "./settings-ui";
 
 // Settings → General (T15): rules for the whole company, one card. The first
 // rule is "Suppliers and purchase bills", then VAT on sales and each place's
 // switches (T23), then the printers (T16). Below it, the company's details
-// for receipts (T23c).
+// for receipts (T23c), then when the bell shows the daily sales summary (T25).
 // Everyone logged in can read them; only Super Admin changes them.
 
 export default function GeneralSettingsPage() {
@@ -26,8 +29,8 @@ export default function GeneralSettingsPage() {
 }
 
 async function GeneralSettings() {
-  const [me, lang, suppliersOn, printers, vatOn, places, company] = await Promise.all([
-    getCurrentUser(), getLang(), purchasesOn(), loadPrinterSwitches(), salesVatOn(), loadPlaces(), loadCompany(),
+  const [me, lang, suppliersOn, printers, vatOn, places, company, summaryTime] = await Promise.all([
+    getCurrentUser(), getLang(), purchasesOn(), loadPrinterSwitches(), salesVatOn(), loadPlaces(), loadCompany(), loadSummaryTime(),
   ]);
   const { settings: text, nav } = messagesFor(lang);
   const isAdmin = me.role === "super_admin";
@@ -80,6 +83,25 @@ async function GeneralSettings() {
                   <dd className="font-medium">{value ?? text.companyNotSet}</dd>
                 </div>
               ))}
+            </dl>
+            <p className="mt-3 text-caption text-text-muted">{text.onlyAdmin}</p>
+          </>
+        )}
+      </section>
+
+      <section aria-labelledby="bell-alerts" className="mt-4 rounded-card bg-surface p-4 shadow-card md:p-5">
+        <h2 id="bell-alerts" className="text-heading">{text.alertsTitle}</h2>
+        <p className="text-body-sm text-text-muted">{text.alertsNote}</p>
+        {isAdmin ? (
+          <SummaryTimeSetting value={summaryTime} text={text} />
+        ) : (
+          <>
+            <dl className="mt-3 flex items-center justify-between gap-3 border-b border-divider pb-3 text-body-sm">
+              <dt>
+                <span className="block font-medium">{text.summaryTime}</span>
+                <span className="block text-caption text-text-muted">{text.summaryTimeNote}</span>
+              </dt>
+              <dd className="font-semibold whitespace-nowrap">{summaryTime ? fill(text.summaryAt, { time: clockText(summaryTime) }) : text.summaryNextMorning}</dd>
             </dl>
             <p className="mt-3 text-caption text-text-muted">{text.onlyAdmin}</p>
           </>

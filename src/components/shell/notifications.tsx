@@ -1,0 +1,234 @@
+"use client";
+
+import { Bell, CircleAlert, Clock, PackageX, ReceiptText, TriangleAlert, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { Suspense, use, useCallback, useEffect, useRef, useState } from "react";
+import { markAlertsRead, refreshAlerts } from "@/lib/alert-actions";
+import { BELL_MAX, alertHref, badgeText, unreadCount, unreadKeys, type Alert } from "@/lib/alert-rules";
+import { parseDay } from "@/lib/expiry";
+import { formatRs } from "@/lib/format";
+import { fill, type Lang, type Messages } from "@/lib/i18n";
+import { adToBs, formatBs, formatWhen } from "@/lib/nepali-date";
+import { openUnderButton } from "./popover";
+
+// The bell (T25). The mockups show it with a small tangerine number ("3"); no
+// mockup shows it open, so the list copies the top bar's other menus: a white
+// card under the button. Alerts come with the page, then again each time the
+// bell opens, when the tab comes back into view, and every 5 minutes.
+
+type Text = Messages["shell"];
+type Props = { alerts: Promise<Alert[]>; text: Text; lang: Lang; id: string };
+
+const REFRESH_MS = 5 * 60_000;
+
+export function NotificationsBell(props: Props) {
+  return (
+    <Suspense fallback={<BellButton id={props.id} label={props.text.notifications} badge={null} />}>
+      <LiveBell {...props} />
+    </Suspense>
+  );
+}
+
+function BellButton({ id, label, badge }: { id: string; label: string; badge: string | null }) {
+  return (
+    <button
+      type="button"
+      popoverTarget={id}
+      aria-label={label}
+      className="relative flex size-10 shrink-0 items-center justify-center rounded-control text-charcoal hover:bg-surface-muted"
+    >
+      <Bell size={26} strokeWidth={1.9} aria-hidden="true" />
+      {badge && (
+        <span aria-hidden="true" className="absolute top-0 right-0 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-tangerine px-1 text-caption leading-none font-bold text-charcoal">
+          {badge}
+        </span>
+      )}
+    </button>
+  );
+}
+
+function LiveBell({ alerts: fromPage, text, lang, id }: Props) {
+  const first = use(fromPage);
+  const [alerts, setAlerts] = useState(first);
+  // A new page render (after a save elsewhere) brings fresh alerts.
+  const [seen, setSeen] = useState(fromPage);
+  if (seen !== fromPage) {
+    setSeen(fromPage);
+    setAlerts(first);
+  }
+  const panel = useRef<HTMLDivElement>(null);
+  const busy = useRef(false);
+
+  const refresh = useCallback(async () => {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      setAlerts(await refreshAlerts());
+    } catch {
+      // Offline or the server is busy: keep what is shown; the next try fixes it.
+    } finally {
+      busy.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    // Both the laptop and the phone bell are in the page; only the one on screen asks.
+    const tick = () => {
+      if (document.visibilityState !== "visible") return;
+      const button = document.querySelector<HTMLElement>(`[popovertarget="${id}"]`);
+      if (!button || button.offsetParent === null) return;
+      void refresh();
+    };
+    const timer = window.setInterval(tick, REFRESH_MS);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [id, refresh]);
+
+  const markRead = (keys: string[]) => {
+    if (keys.length === 0) return;
+    const set = new Set(keys);
+    setAlerts((list) => list.map((a) => (set.has(a.key) ? { ...a, read: true } : a)));
+    void markAlertsRead(keys);
+  };
+
+  const unread = unreadCount(alerts);
+  const badge = badgeText(unread);
+  const shown = alerts.slice(0, BELL_MAX);
+
+  return (
+    <>
+      <BellButton id={id} label={unread ? fill(text.notificationsNew, { count: unread }) : text.notifications} badge={badge} />
+      <div
+        id={id}
+        ref={panel}
+        popover="auto"
+        role="dialog"
+        aria-label={text.notifications}
+        onToggle={(event) => {
+          openUnderButton(event);
+          if (event.newState === "open") void refresh();
+        }}
+        className="fixed inset-auto top-16 right-4 m-0 max-h-[min(36rem,calc(100dvh-5rem))] w-[min(26rem,calc(100vw-1rem))] flex-col rounded-card bg-surface text-charcoal shadow-sheet open:flex"
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-divider px-4 pt-3 pb-2.5">
+          <div>
+            <p className="text-heading">{text.notifications}</p>
+            {unread > 0 && <p className="text-caption text-text-muted">{fill(text.newCount, { count: unread })}</p>}
+          </div>
+          {unread > 0 && (
+            <button
+              type="button"
+              onClick={() => markRead(unreadKeys(alerts))}
+              className="shrink-0 rounded-control px-2.5 py-2 text-body-sm font-medium text-green hover:bg-green-tint"
+            >
+              {text.markAllRead}
+            </button>
+          )}
+        </div>
+        {alerts.length === 0 ? (
+          <p className="px-4 py-4 text-body-sm text-text-muted">{text.noNotifications}</p>
+        ) : (
+          <ul className="min-h-0 flex-1 overflow-y-auto p-2">
+            {shown.map((alert) => (
+              <li key={alert.key}>
+                <AlertItem
+                  alert={alert}
+                  text={text}
+                  lang={lang}
+                  onOpen={() => {
+                    if (!alert.read) markRead([alert.key]);
+                    panel.current?.hidePopover();
+                  }}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+        {alerts.length > BELL_MAX && (
+          <p className="border-t border-divider px-4 py-2.5 text-caption text-text-muted">
+            {fill(text.alertsShowing, { shown: BELL_MAX, total: alerts.length })}
+          </p>
+        )}
+      </div>
+    </>
+  );
+}
+
+const count = (n: number | null) => (n ?? 0).toLocaleString("en-IN");
+const bsDay = (day: string | null, lang: Lang) => {
+  const ad = day ? parseDay(day) : null;
+  return ad ? formatBs(adToBs(ad), lang) : "—";
+};
+
+/** What one alert says: its label, colour, icon, and two lines. */
+function describe(alert: Alert, text: Text, lang: Lang): { label: string; tone: string; Icon: LucideIcon; title: string; detail: string; when: string | null } {
+  const name = alert.size ? `${alert.productName} · ${alert.size}` : (alert.productName ?? "—");
+  const place = alert.placeName ?? "—";
+  switch (alert.kind) {
+    case "low":
+      return { label: text.alertLow, tone: "bg-warning-bg text-warning", Icon: TriangleAlert, title: name,
+        detail: fill(text.alertLowText, { left: count(alert.onHand), place, level: count(alert.lowAt) }), when: formatWhen(alert.since, lang) };
+    case "out":
+      return { label: text.alertOut, tone: "bg-danger-bg text-danger", Icon: PackageX, title: name,
+        detail: fill(text.alertOutText, { place }), when: formatWhen(alert.since, lang) };
+    case "soon":
+    case "expired":
+      return {
+        label: alert.kind === "soon" ? text.alertSoon : text.alertExpired,
+        tone: alert.kind === "soon" ? "bg-warning-bg text-warning" : "bg-danger-bg text-danger",
+        Icon: alert.kind === "soon" ? Clock : CircleAlert,
+        title: name,
+        detail: fill(alert.kind === "soon" ? text.alertSoonText : text.alertExpiredText, {
+          batch: alert.batchNo ?? "—", left: count(alert.onHand), date: bsDay(alert.expiresOn, lang),
+        }),
+        when: null,
+      };
+    case "sales": {
+      const bills = alert.bills === 1 ? text.billOne : fill(text.billMany, { count: count(alert.bills) });
+      const items = alert.pieces === 1 ? text.itemOne : fill(text.itemMany, { count: count(alert.pieces) });
+      return {
+        label: text.alertSales, tone: "bg-good-bg text-good", Icon: ReceiptText,
+        title: fill(alert.own ? text.alertMySalesTitle : text.alertSalesTitle, { place, date: bsDay(alert.day, lang) }),
+        detail: fill(text.alertSalesText, { bills, amount: formatRs((alert.total ?? 0) / 100), items }),
+        when: null,
+      };
+    }
+  }
+}
+
+function AlertItem({ alert, text, lang, onOpen }: { alert: Alert; text: Text; lang: Lang; onOpen: () => void }) {
+  const { label, tone, Icon, title, detail, when } = describe(alert, text, lang);
+  return (
+    <Link
+      href={alertHref(alert)}
+      onClick={onOpen}
+      className={`flex items-start gap-3 rounded-control px-2.5 py-2.5 hover:bg-surface-muted ${alert.read ? "" : "bg-ivory"}`}
+    >
+      {alert.photoUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={alert.photoUrl} alt="" loading="lazy" decoding="async" className="size-11 shrink-0 rounded-control bg-surface-muted object-contain" />
+      ) : (
+        <span aria-hidden="true" className={`flex size-11 shrink-0 items-center justify-center rounded-control ${tone}`}>
+          <Icon size={20} strokeWidth={1.9} />
+        </span>
+      )}
+      <span className="min-w-0 flex-1">
+        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-caption ${tone}`}>
+          <Icon size={12} strokeWidth={2.2} aria-hidden="true" />
+          {label}
+        </span>
+        <span className={`mt-1 block text-body-sm ${alert.read ? "font-medium" : "font-semibold"}`}>{title}</span>
+        <span className="block text-caption font-normal text-text-muted">{detail}</span>
+        {when && <span className="block text-caption font-normal text-text-muted">{when}</span>}
+      </span>
+      {!alert.read && (
+        <span className="mt-2 size-2.5 shrink-0 rounded-full bg-tangerine">
+          <span className="sr-only">{text.unread}</span>
+        </span>
+      )}
+    </Link>
+  );
+}

@@ -9,18 +9,19 @@ import type { Lang, Messages } from "@/lib/i18n";
 import { Gate } from "./gate";
 import { ALL_LINKS, TAB_KEYS, activeHref, findLink } from "./nav";
 import { LanguageSwitch } from "./language-switch";
-import { NotificationsBell } from "./top-bar";
+import type { Alert } from "@/lib/alert-rules";
+import { NotificationsBell } from "./notifications";
 import { SideMenu } from "./side-menu";
 import type { ShellUser } from "./user";
 
-type Props = { nav: Messages["nav"]; shell: Messages["shell"]; lang: Lang; user: Promise<ShellUser>; allowed: Promise<string[]> };
+type Props = { nav: Messages["nav"]; shell: Messages["shell"]; lang: Lang; user: Promise<ShellUser>; allowed: Promise<string[]>; alerts: Promise<Alert[]> };
 
 /**
  * Phone layout (under 768px, DESIGN-SYSTEM.md section 8): an ivory top bar with
  * the logo icon, screen title and bell; white bottom tabs; and the green side
  * menu sliding out from "More".
  */
-export function PhoneNav({ nav, shell, lang, user, allowed }: Props) {
+export function PhoneNav({ nav, shell, lang, user, allowed, alerts }: Props) {
   const pathname = usePathname();
   const active = activeHref(pathname);
   const current = ALL_LINKS.find((link) => link.href === active);
@@ -45,7 +46,7 @@ export function PhoneNav({ nav, shell, lang, user, allowed }: Props) {
           <ScanBarcode size={22} strokeWidth={1.9} aria-hidden="true" />
         </Link>
         <LanguageSwitch lang={lang} title={shell.language} size="compact" id="language-phone" />
-        <NotificationsBell title={shell.notifications} empty={shell.noNotifications} id="notifications-phone" />
+        <NotificationsBell alerts={alerts} text={shell} lang={lang} id="notifications-phone" />
       </header>
 
       <nav

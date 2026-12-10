@@ -1107,5 +1107,146 @@ await check("sales_summary(): profit for Super Admin only, after discount and VA
   ok("a manager gets no profit anywhere", m.profit === null && m.no_cost === null && m.trend.every((t) => t.profit === null), JSON.stringify(m.trend));
 });
 
+// ---------------------------------------------------------------- T25 alerts in the bell: stock_alerts, alerts_for(), my_alerts(), mark_alerts_read()
+
+const alerts = async (q, who, at = new Date().toISOString(), kind = null) =>
+  (await q(null, `select * from public.alerts_for($1, $2)`, [U[who], at])).filter((a) => !kind || kind.includes(a.kind));
+const moveOut = (q, who, p) => q(who, `select public.move_stock($1::jsonb) as r`, [JSON.stringify({ kind: "out", reason: "given", ...p })]);
+
+await check("a size going low at the showroom: one alert, not one per sale; it clears; a second time is a new alert", async ({ q }) => {
+  const { sr } = await places(q);
+  const at = { location_id: sr.id, variant_id: S1 };
+  const here = async () => (await alerts(q, "manager", undefined, ["low", "out"])).filter((a) => a.location_id === sr.id && a.variant_id === S1);
+  await moveIn(q, "manager", { ...at, qty: 12 });
+  ok("12 on hand, level 10: no alert", (await here()).length === 0);
+  await moveOut(q, "manager", { ...at, qty: 3 });
+  const first = await here();
+  ok("9 left: one low alert", first.length === 1 && first[0].kind === "low" && Number(first[0].on_hand) === 9 && first[0].low_stock_at === 10, JSON.stringify(first));
+  ok("named and placed", first[0].product_name === "Harpic" && first[0].size === "500ml" && first[0].location_name === sr.name && first[0].product_id === prod);
+  await moveOut(q, "manager", { ...at, qty: 1 });
+  await moveOut(q, "manager", { ...at, qty: 2 });
+  const still = await here();
+  ok("two more sales: still one alert, same key, 6 left", still.length === 1 && still[0].key === first[0].key && Number(still[0].on_hand) === 6, JSON.stringify(still));
+  await moveOut(q, "manager", { ...at, qty: 6 });
+  const out = await here();
+  ok("0 left: out of stock instead of low", out.length === 1 && out[0].kind === "out" && out[0].key.startsWith("stock:out:"), JSON.stringify(out));
+  await moveIn(q, "manager", { ...at, qty: 20 });
+  ok("back above its level: cleared", (await here()).length === 0);
+  ok("the state row is gone too", (await q(null, `select count(*)::int as n from public.stock_alerts where location_id = $1 and variant_id = $2`, [sr.id, S1]))[0].n === 0);
+  await moveOut(q, "manager", { ...at, qty: 15 });
+  const again = await here();
+  ok("low again later: a new alert (new key)", again.length === 1 && again[0].kind === "low" && again[0].key !== first[0].key, JSON.stringify(again));
+  const wh = (await alerts(q, "manager", undefined, ["low", "out"])).filter((a) => a.variant_id === S1 && a.location_id !== sr.id);
+  ok("the warehouse (never had S1) has no alert", wh.length === 0, JSON.stringify(wh));
+});
+
+await check("a transfer and a new \"Low stock at\" work the alert out again", async ({ q }) => {
+  const { wh, sr } = await places(q);
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S1, qty: 15 });
+  await transfer(q, "manager", { from_location_id: wh.id, to_location_id: sr.id, items: [{ variant_id: S1, qty: 8 }] });
+  const both = (await alerts(q, "manager", undefined, ["low", "out"])).filter((a) => a.variant_id === S1);
+  ok("both places low after the transfer (7 and 8)", both.length === 2 && both.every((a) => a.kind === "low"), JSON.stringify(both));
+  await q(null, `update public.product_variants set low_stock_at = 5 where id = $1`, [S1]);
+  ok("level 5: both cleared", (await alerts(q, "manager", undefined, ["low", "out"])).filter((a) => a.variant_id === S1).length === 0);
+  await q(null, `update public.product_variants set low_stock_at = 7 where id = $1`, [S1]);
+  const one = (await alerts(q, "manager", undefined, ["low", "out"])).filter((a) => a.variant_id === S1);
+  ok("level 7: only the warehouse (7 ≤ 7)", one.length === 1 && one[0].location_id === wh.id, JSON.stringify(one));
+  await q(null, `update public.product_variants set low_stock_at = 0 where id = $1`, [S1]);
+  ok("level 0: never low", (await alerts(q, "manager", undefined, ["low", "out"])).filter((a) => a.variant_id === S1).length === 0);
+});
+
+await check("stock alerts: who sees them; a switched-off login sees nothing", async ({ q, err }) => {
+  const { sr } = await places(q);
+  await moveIn(q, "manager", { location_id: sr.id, variant_id: S1, qty: 4 });
+  const has = async (who) => (await alerts(q, who, undefined, ["low", "out"])).some((a) => a.variant_id === S1);
+  ok("Super Admin, manager, storekeeper and accountant (See stock) see it",
+    (await has("admin")) && (await has("manager")) && (await has("store")) && (await has("accountant")));
+  await grant(q, "accountant", "stock.view", false);
+  ok("accountant switched off: none", !(await has("accountant")));
+  await grant(q, "store", "stock.view", false);
+  ok("storekeeper with Move stock only: still sees it", await has("store"));
+  await grant(q, "store", "stock.move", false);
+  ok("storekeeper without either: none", !(await has("store")));
+  await q(null, `update public.profiles set is_active = false where id = $1`, [U.manager]);
+  ok("a switched-off login: nothing at all", (await alerts(q, "manager")).length === 0);
+  ok("people can't read the state table", /permission|42501/.test((await err("admin", `select count(*) from public.stock_alerts`)) ?? ""));
+});
+
+await check("expiry alerts: soon from the warning day, expired after the date, only with stock, only with See expiry alerts", async ({ q }) => {
+  const { wh } = await places(q);
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S2, batch_id: B2, qty: 50 });
+  const exp = (who, at) => alerts(q, who, at, ["soon", "expired"]);
+  ok("60 days ahead (warning 30): none", (await exp("admin", "2027-05-01T12:00:00+05:45")).length === 0);
+  ok("31 days ahead: none", (await exp("admin", "2027-05-30T23:59:00+05:45")).length === 0);
+  const soon = await exp("admin", "2027-05-31T00:00:00+05:45");
+  ok("30 days ahead: expiring soon", soon.length === 1 && soon[0].kind === "soon" && soon[0].batch_id === B2 && soon[0].key === `expiry:soon:${B2}`
+    && Number(soon[0].on_hand) === 50 && soon[0].batch_no === "L1" && soon[0].size === "1L", JSON.stringify(soon));
+  ok("since the warning day, 00:00 Nepal", new Date(soon[0].since).toISOString() === "2027-05-30T18:15:00.000Z", soon[0].since);
+  ok("its last day is still soon", (await exp("admin", "2027-06-30T23:59:59+05:45"))[0]?.kind === "soon");
+  const gone = await exp("admin", "2027-07-01T00:00:00+05:45");
+  ok("the day after: expired, a new key", gone.length === 1 && gone[0].kind === "expired" && gone[0].key === `expiry:expired:${B2}`, JSON.stringify(gone));
+  ok("since the day after, 00:00 Nepal", new Date(gone[0].since).toISOString() === "2027-06-30T18:15:00.000Z", gone[0].since);
+  ok("a salesman-like accountant without See expiry alerts: none", (await exp("accountant", "2027-07-01T00:00:00+05:45")).length === 0);
+  ok("storekeeper (See expiry alerts): sees it", (await exp("store", "2027-07-01T00:00:00+05:45")).length === 1);
+  await moveOut(q, "manager", { location_id: wh.id, variant_id: S2, batch_id: B2, qty: 50 });
+  ok("no stock left in the batch: gone", (await exp("admin", "2027-07-01T00:00:00+05:45")).length === 0);
+});
+
+await check("daily sales summary: next morning by default, or Prem Sir's time; 30 days; cancelled left out", async ({ q }) => {
+  const { wh, sr } = await places(q);
+  const at = "2026-12-15T10:00:00+05:45";
+  await rawSale(q, { at, place: sr.id, lines: [{ variant: S1, qty: 4, line: 20000 }, { variant: S2, qty: 1, line: 15000 }] });
+  await rawSale(q, { at: "2026-12-15T21:00:00+05:45", by: U.store, place: sr.id, lines: [{ variant: S1, qty: 2, line: 10000 }] });
+  await rawSale(q, { at, place: sr.id, lines: [{ variant: S2, qty: 9, line: 135000 }], cancelled: true });
+  await rawSale(q, { at, place: wh.id, lines: [{ variant: S1, qty: 1, line: 5000 }] });
+  const day = (who, when) => alerts(q, who, when, ["sales"]);
+  ok("the same evening: not yet", (await day("admin", "2026-12-15T23:59:59+05:45")).length === 0);
+  const next = await day("admin", "2026-12-16T00:00:00+05:45");
+  const s = next.find((a) => a.location_id === sr.id);
+  ok("next morning: one per place that sold", next.length === 2, JSON.stringify(next));
+  ok("Showroom: 2 bills, Rs 450, 7 pieces (cancelled left out)", s && s.bills === 2 && Number(s.total_paisa) === 45000 && Number(s.pieces) === 7, JSON.stringify(s));
+  ok("key and day", s.key === `sales:${sr.id}:2026-12-15` && new Date(s.since).toISOString() === "2026-12-15T18:15:00.000Z", `${s.key} ${s.since}`);
+  ok("no cost or profit anywhere", !Object.keys(s).some((k) => /cost|profit/.test(k)));
+  ok("manager (See everyone's sales) gets the same", (await day("manager", "2026-12-16T00:00:00+05:45")).length === 2);
+  const own = await day("store", "2026-12-16T00:00:00+05:45");
+  ok("storekeeper without sales permissions: none", own.length === 0, JSON.stringify(own));
+  await grant(q, "store", "sales.view_own");
+  const mine = await day("store", "2026-12-16T00:00:00+05:45");
+  ok("with See own sales: their own day only", mine.length === 1 && mine[0].key === `mysales:${sr.id}:2026-12-15` && mine[0].bills === 1 && Number(mine[0].total_paisa) === 10000, JSON.stringify(mine));
+  ok("accountant: none", (await day("accountant", "2026-12-16T00:00:00+05:45")).length === 0);
+  ok("still there 30 days on", (await day("admin", "2027-01-14T12:00:00+05:45")).length === 2);
+  ok("gone after 30 days", (await day("admin", "2027-01-15T00:00:00+05:45")).length === 0);
+
+  await q("manager", `update public.company_settings set sales_alert_at = '20:00' where id`);
+  ok("a manager's change does nothing (Super Admin only)", (await q(null, `select sales_alert_at from public.company_settings`))[0].sales_alert_at === null);
+  await q("admin", `update public.company_settings set sales_alert_at = '20:00' where id`);
+  ok("the time change is logged", (await q(null, `select count(*)::int as n from public.audit_log where table_name = 'company_settings' and (new_values ->> 'sales_alert_at') = '20:00:00'`))[0].n >= 1);
+  ok("at 19:59: not yet", (await day("admin", "2026-12-15T19:59:59+05:45")).length === 0);
+  const eight = (await day("admin", "2026-12-15T20:00:00+05:45")).find((a) => a.location_id === sr.id);
+  ok("at 20:00: today's so far (1 bill)", eight && eight.bills === 1 && Number(eight.total_paisa) === 35000, JSON.stringify(eight));
+  const later = (await day("admin", "2026-12-15T22:00:00+05:45")).find((a) => a.location_id === sr.id);
+  ok("a later sale is counted in, same key", later.bills === 2 && later.key === eight.key, JSON.stringify(later));
+});
+
+await check("read / unread per person; my_alerts() and mark_alerts_read() for the caller only", async ({ q, err }) => {
+  const { sr } = await places(q);
+  await moveIn(q, "manager", { location_id: sr.id, variant_id: S1, qty: 3 });
+  const mine = await q("store", `select * from public.my_alerts()`);
+  const key = mine.find((a) => a.variant_id === S1)?.key;
+  ok("my_alerts(): the caller's, unread", key && mine.every((a) => a.is_read === false), JSON.stringify(mine));
+  ok("mark read: 1 new", (await q("store", `select public.mark_alerts_read($1) as n`, [[key]]))[0].n === 1);
+  ok("again: 0 new", (await q("store", `select public.mark_alerts_read($1) as n`, [[key, key]]))[0].n === 0);
+  ok("read for the storekeeper", (await q("store", `select * from public.my_alerts()`)).find((a) => a.key === key).is_read === true);
+  ok("still unread for the manager", (await q("manager", `select * from public.my_alerts()`)).find((a) => a.key === key).is_read === false);
+  ok("each reads only their own rows", (await q("manager", `select count(*)::int as n from public.alert_reads`))[0].n === 0);
+  ok("can't mark for someone else", /row-level|42501|permission/.test((await err("manager", `insert into public.alert_reads (profile_id, alert_key) values ($1, 'x')`, [U.store])) ?? ""));
+  ok("can't change or delete a read", /permission|42501/.test((await err("store", `delete from public.alert_reads`)) ?? "")
+    && /permission|42501/.test((await err("store", `update public.alert_reads set read_at = now()`)) ?? ""));
+  ok("not logged in: refused", /not_allowed/.test((await err(null, `select public.mark_alerts_read(array['x'])`)) ?? ""));
+  ok("alerts_for() isn't for the app", /permission|42501/.test((await err("store", `select * from public.alerts_for($1, now())`, [U.manager])) ?? ""));
+  ok("nor the state refresh", /permission|42501/.test((await err("store", `select public.refresh_stock_alert($1, $2)`, [sr.id, S1])) ?? ""));
+  ok("anon can't call my_alerts", (await q(null, `select has_function_privilege('anon', 'public.my_alerts()', 'execute') as x`))[0].x === false);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

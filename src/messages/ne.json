@@ -47,7 +47,28 @@
     "staff": "कर्मचारी",
     "account": "तपाईंको खाता",
     "logOut": "लग आउट",
-    "scan": "सामान स्क्यान गर्नुहोस्"
+    "scan": "सामान स्क्यान गर्नुहोस्",
+    "markAllRead": "सबै पढियो",
+    "newCount": "{count} नयाँ",
+    "notificationsNew": "सूचना, {count} नयाँ",
+    "alertLow": "कम स्टक",
+    "alertOut": "स्टक सकियो",
+    "alertSoon": "छिट्टै म्याद सकिने",
+    "alertExpired": "म्याद सकियो",
+    "alertSales": "दैनिक बिक्री",
+    "alertLowText": "{place} मा {left} बाँकी ({level} मा कम मानिन्छ)",
+    "alertOutText": "{place} मा केही बाँकी छैन",
+    "alertSoonText": "ब्याच {batch}: {left} बाँकी, म्याद {date}",
+    "alertExpiredText": "ब्याच {batch}: {left} बाँकी, म्याद {date} मा सकियो",
+    "alertSalesTitle": "{place}: {date} को बिक्री",
+    "alertMySalesTitle": "{place} मा {date} को तपाईंको बिक्री",
+    "alertSalesText": "{bills} · {amount} · {items}",
+    "billOne": "१ बिल",
+    "billMany": "{count} बिल",
+    "itemOne": "१ सामान",
+    "itemMany": "{count} सामान",
+    "alertsShowing": "{total} मध्ये नयाँ {shown} देखाइएको छ।",
+    "unread": "पढ्न बाँकी"
   },
   "login": {
     "title": "पसलपालमा लग इन गर्नुहोस्",
@@ -384,7 +405,8 @@
       "company_address": "कम्पनीको ठेगाना",
       "company_phone": "कम्पनीको फोन",
       "company_pan": "कम्पनीको प्यान",
-      "discount_pct": "छुट %"
+      "discount_pct": "छुट %",
+      "sales_alert_at": "दैनिक बिक्री सार समय"
     },
     "on": "खुला",
     "off": "बन्द",
@@ -1043,7 +1065,14 @@
     "companySaved": "सेभ भयो।",
     "companyNotSet": "अझै राखिएको छैन",
     "companyBadPan": "प्यान ९ अंकको हुन्छ।",
-    "companyTooLong": "धेरै लामो: नाम ८०, ठेगाना १६०, फोन ६० अक्षरसम्म।"
+    "companyTooLong": "धेरै लामो: नाम ८०, ठेगाना १६०, फोन ६० अक्षरसम्म।",
+    "alertsTitle": "घण्टीका सूचना",
+    "alertsNote": "कम स्टक, म्याद र दैनिक बिक्रीको सार घण्टीमा देखिन्छ, हेर्न पाउने कर्मचारीलाई मात्र।",
+    "summaryTime": "दैनिक बिक्रीको सार देखिने समय",
+    "summaryTimeNote": "\"भोलि बिहान\" ले हिजोको बिक्री देखाउँछ। समय छानेमा आजको बिक्री त्यही समयदेखि देखिन्छ, पछिका बिक्री पनि थपिन्छन्।",
+    "summaryNextMorning": "भोलि बिहान",
+    "summaryAt": "{time} मा",
+    "summarySaved": "सेभ भयो।"
   },
   "suppliers": {
     "title": "सप्लायर",
@@ -1639,7 +1668,8 @@
       "qrLabel": "बिलको QR कोड",
       "copyMark": "COPY",
       "cancelledMark": "रद्द"
-    }
+    },
+    "dayTitle": "{date} का बिलहरू"
   },
   "salesDashboard": {
     "title": "बिक्री ड्यासबोर्ड",
