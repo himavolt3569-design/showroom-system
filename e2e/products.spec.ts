@@ -88,7 +88,7 @@ test("Super Admin adds a product with 2 sizes and quantity prices", async ({ pag
 
   // Wrong first: a price above MRP is refused, and nothing is saved.
   await first.getByLabel("Selling price (Rs)").fill("170");
-  await page.getByRole("button", { name: "Add product" }).click();
+  await page.getByRole("button", { name: "Save product" }).click();
   await expect(first.getByText("The selling price can't be above the MRP.")).toBeVisible();
   await first.getByLabel("Selling price (Rs)").fill("150");
 
@@ -130,7 +130,7 @@ test("Super Admin adds a product with 2 sizes and quantity prices", async ({ pag
   await expect(page.getByText("The photo is saved together with the product.")).toBeVisible();
   await expect(page.getByRole("img", { name: product })).toHaveAttribute("src", /^blob:/);
 
-  await page.getByRole("button", { name: "Add product" }).click();
+  await page.getByRole("button", { name: "Save product" }).click();
   await expect(page).toHaveURL(/\/inventory\/products\/[0-9a-f-]{36}\?added=P\d{4}/);
   await expect(page.getByRole("img", { name: product })).toHaveAttribute("src", /\/storage\/v1\/object\/public\/product-photos\/.+\.webp$/);
   await expect(page.getByRole("main").getByRole("status")).toHaveText(/P\d{4} added\./);

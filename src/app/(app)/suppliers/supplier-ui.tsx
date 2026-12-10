@@ -87,19 +87,19 @@ export function PurchaseCards({ summary, owedHref, owedActive = false, lang, tex
   const month = bsMonthLabel(summary.today, lang);
   return (
     <div className="grid grid-cols-2 gap-3 md:gap-3.5 xl:grid-cols-4">
-      <NumberCard icon={Truck} label={text.suppliersCard} value={String(summary.suppliers.length)} tone="bg-charcoal text-white" />
+      <NumberCard icon={Truck} label={text.suppliersCard} value={String(summary.suppliers.length)} tone="blue" />
       <NumberCard
-        icon={HandCoins} label={text.toPayCard} value={moneyCard(summary.toPay)} tone="bg-tangerine text-charcoal" dark
+        icon={HandCoins} label={text.toPayCard} value={moneyCard(summary.toPay)} tone="sage"
         note={fill(text.toPayNote, { count: summary.toPayCount })}
         href={owedHref} active={owedActive} hint={owedHref ? (owedActive ? text.showAllAgain : text.showOnly) : undefined}
       />
       <NumberCard
-        icon={ShoppingBag} label={text.boughtCard} value={moneyCard(summary.boughtThisMonth)} tone="bg-green text-white"
+        icon={ShoppingBag} label={text.boughtCard} value={moneyCard(summary.boughtThisMonth)} tone="green"
         note={`${month} · ${fill(text.billsNote, { count: summary.billsThisMonth })}`}
       />
       <NumberCard
         icon={Wallet} label={text.paidCard} value={moneyCard(summary.paidThisMonth)}
-        tone="bg-burnt-orange text-white" note={month}
+        tone="sand" note={month}
       />
     </div>
   );

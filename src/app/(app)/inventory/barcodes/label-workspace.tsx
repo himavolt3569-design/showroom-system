@@ -76,16 +76,16 @@ export function LabelWorkspace({ items, printers, start, billCode, lang, text }:
   return (
     <>
       <div className="grid grid-cols-2 gap-3 md:gap-3.5 xl:grid-cols-4">
-        <NumberCard icon={Tags} label={text.itemsCard} value={String(items.length)} note={text.itemsNote} tone="bg-charcoal text-white" />
-        <NumberCard icon={Check} label={text.chosenCard} value={String(rows.length)} note={text.chosenNote} tone="bg-green text-white" />
+        <NumberCard icon={Tags} label={text.itemsCard} value={String(items.length)} note={text.itemsNote} tone="blue" />
+        <NumberCard icon={Check} label={text.chosenCard} value={String(rows.length)} note={text.chosenNote} tone="green" />
         <NumberCard
-          icon={Barcode} label={text.labelsCard} value={total.toLocaleString("en-IN")} tone="bg-tangerine text-charcoal" dark
+          icon={Barcode} label={text.labelsCard} value={total.toLocaleString("en-IN")} tone="sage"
           note={fill(text.labelsNote, { max: MAX_LABELS.toLocaleString("en-IN") })}
         />
         {printer === "a4" ? (
-          <NumberCard icon={Layers} label={text.sheetsCard} value={String(sheets)} note={text.sheetsNote} tone="bg-burnt-orange text-white" />
+          <NumberCard icon={Layers} label={text.sheetsCard} value={String(sheets)} note={text.sheetsNote} tone="sand" />
         ) : (
-          <NumberCard icon={PrinterIcon} label={text.rollCard} value={`${ROLLS[printer].width}mm`} note={fill(text.rollNote, { width: ROLLS[printer].width })} tone="bg-burnt-orange text-white" />
+          <NumberCard icon={PrinterIcon} label={text.rollCard} value={`${ROLLS[printer].width}mm`} note={fill(text.rollNote, { width: ROLLS[printer].width })} tone="sand" />
         )}
       </div>
 

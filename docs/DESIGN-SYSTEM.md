@@ -238,6 +238,8 @@ Every status also has an **icon and a word**, never colour alone.
 1. **Mockups follow the client's AURA designs exactly** (developer, 2026-12-07). Keep the same layout, sections and components, including the coloured number cards, photo banners and the dark side menu (now green). Change only the colours (section 5 tokens), the font (Poppins) and the logo. This rule overrides section 10 where they differ.
 
    **Done 2026-12-07:** [PasalPal screen mockups](https://claude.ai/artifact/Koubg8e8NmMQWxavVC8teR). Six frames, one per design image: Dashboard, Sales Dashboard, Dashboard · Branches, Inventory, Product Categories and the Brand board. Number cards use green, charcoal, burnt orange and tangerine. Photos come from the client's design images. Numbers are sample data.
+
+   **Changed 2026-12-10 (client: he didn't like the orange cards, "make it natural"; developer chose option A):** number cards are now **soft and light**: pale green, blue, sand and sage cards (in that order, replacing green, charcoal, burnt orange and tangerine), an icon box a step darker, and text in the same colour's dark shade. Tokens `card-{green,blue,sand,sage}`, `-box`, `-ink` (section 5.4 in `globals.css`); `NumberCard` takes `tone="green" | "blue" | "sand" | "sage"`. Tangerine stays for hero buttons (＋ Add, Pay Now).
 2. Send the mockups to Prem Sir. Adjust once, then lock the tokens into code when Phase 1 starts.
 
 ## 15. Left to the builder

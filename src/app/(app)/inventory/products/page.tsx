@@ -83,23 +83,23 @@ async function ProductsContent({ searchParams }: Pick<PageProps<"/inventory/prod
 
       <div className="grid grid-cols-2 gap-3 md:gap-3.5 xl:grid-cols-4">
         <NumberCard
-          icon={Boxes} label={catalog.totalProducts} value={String(all.length)} tone="bg-green text-white"
+          icon={Boxes} label={catalog.totalProducts} value={String(all.length)} tone="green"
           note={filtered ? undefined : fill(text.sizesTotal, { count: sizeTotal })}
           href={filtered ? filtersHref(filters, { category: null, brand: null, noPrice: false }) : undefined}
           hint={text.showAllAgain}
         />
         <NumberCard
-          icon={Package} label={catalog.stockValue} value={stock ? moneyCard(stock.value) : "—"} tone="bg-charcoal text-white"
+          icon={Package} label={catalog.stockValue} value={stock ? moneyCard(stock.value) : "—"} tone="blue"
           note={stock ? stockValueNote(stock, messages.stock) : text.noStockAccess}
         />
         <NumberCard
-          icon={Tag} label={text.noPriceCard} value={String(unpriced)} tone="bg-burnt-orange text-white"
+          icon={Tag} label={text.noPriceCard} value={String(unpriced)} tone="sand"
           note={unpriced === 0 ? text.allPriced : undefined}
           href={unpriced > 0 || filters.noPrice ? filtersHref(filters, { noPrice: !filters.noPrice }) : undefined}
           active={filters.noPrice} hint={filters.noPrice ? text.showAllAgain : text.showNoPrice}
         />
         <NumberCard
-          icon={Bell} label={catalog.lowStock} value={stock ? String(stock.low.length + stock.out.length) : "—"} tone="bg-tangerine text-charcoal" dark
+          icon={Bell} label={catalog.lowStock} value={stock ? String(stock.low.length + stock.out.length) : "—"} tone="sage"
           note={stock ? (stock.out.length ? fill(text.outNote, { count: stock.out.length }) : undefined) : text.noStockAccess}
           href={stock ? `/inventory/stock?show=${stock.low.length || !stock.out.length ? "low" : "out"}` : undefined}
           hint={text.openStock}

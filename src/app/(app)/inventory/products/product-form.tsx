@@ -397,7 +397,7 @@ export function ProductForm({ start, categories, subCategories, brands, canPrice
 
       <div className="flex flex-wrap gap-3">
         <button type="submit" disabled={pending} className={primaryButton}>
-          {pending ? text.saving : isNew ? text.create : text.save}
+          {pending ? text.saving : text.save}
         </button>
         <Link href="/inventory/products" className={secondaryButton}>{text.cancel}</Link>
       </div>

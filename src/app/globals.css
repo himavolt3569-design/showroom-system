@@ -41,6 +41,22 @@
   --color-info: #1d5fa8;
   --color-info-bg: #e6eef8;
 
+  /* 5.4 Number cards (client, 2026-12-10: "natural" colours instead of the
+     orange cards). A pale card, its icon box a step darker, text and icon in
+     the same family's dark shade (all at least 6:1). */
+  --color-card-green: #e8f3ee;
+  --color-card-green-box: #cfe6db;
+  --color-card-green-ink: #0b4f3b;
+  --color-card-blue: #e6eef8;
+  --color-card-blue-box: #ccddf1;
+  --color-card-blue-ink: #174a82;
+  --color-card-sand: #f3ecdf;
+  --color-card-sand-box: #e6d9c2;
+  --color-card-sand-ink: #6b4f2a;
+  --color-card-sage: #eef1e4;
+  --color-card-sage-box: #dce3c6;
+  --color-card-sage-ink: #4a5e26;
+
   /* 5.7 Charts: series 3 and beyond */
   --color-chart-grey: #8b8173;
 

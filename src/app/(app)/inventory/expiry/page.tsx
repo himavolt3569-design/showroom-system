@@ -73,15 +73,15 @@ async function ExpiryContent({ searchParams }: Pick<PageProps<"/inventory/expiry
 
       <div className="grid grid-cols-2 gap-3 md:gap-3.5 xl:grid-cols-3">
         <NumberCard
-          icon={CalendarX} label={text.expiredCard} value={String(expired.length)} tone="bg-burnt-orange text-white"
+          icon={CalendarX} label={text.expiredCard} value={String(expired.length)} tone="sand"
           href={href("expired")} active={show === "expired"} hint={show === "expired" ? text.showAlerts : text.showExpired}
         />
         <NumberCard
-          icon={Clock} label={text.soonCard} value={String(soon.length)} tone="bg-tangerine text-charcoal" dark
+          icon={Clock} label={text.soonCard} value={String(soon.length)} tone="sage"
           href={href("soon")} active={show === "soon"} hint={show === "soon" ? text.showAlerts : text.showSoon}
         />
         <NumberCard
-          icon={CalendarClock} label={text.trackedCard} value={String(rows.length)} tone="bg-green text-white"
+          icon={CalendarClock} label={text.trackedCard} value={String(rows.length)} tone="green"
           href={href("all")} active={show === "all"} hint={show === "all" ? text.showAlerts : text.showAll}
         />
       </div>

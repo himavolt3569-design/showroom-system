@@ -102,20 +102,20 @@ async function StockContent({ searchParams }: Pick<PageProps<"/inventory/stock">
 
       <div className="grid grid-cols-2 gap-3 md:gap-3.5 xl:grid-cols-4">
         <NumberCard
-          icon={Package} label={text.valueCard} tone="bg-charcoal text-white"
+          icon={Package} label={text.valueCard} tone="blue"
           value={moneyCard(summary!.value)}
           note={stockValueNote(summary!, text)}
         />
         <NumberCard
-          icon={Bell} label={text.lowCard} value={String(low.length)} tone="bg-tangerine text-charcoal" dark
+          icon={Bell} label={text.lowCard} value={String(low.length)} tone="sage"
           href={href("low")} active={show === "low"} hint={hint("low")}
         />
         <NumberCard
-          icon={PackageX} label={text.outCard} value={String(out.length)} tone="bg-burnt-orange text-white"
+          icon={PackageX} label={text.outCard} value={String(out.length)} tone="sand"
           href={href("out")} active={show === "out"} hint={hint("out")}
         />
         <NumberCard
-          icon={Boxes} label={text.inCard} value={String(inStock.length)} tone="bg-green text-white"
+          icon={Boxes} label={text.inCard} value={String(inStock.length)} tone="green"
           href={href("in")} active={show === "in"} hint={hint("in")}
         />
       </div>

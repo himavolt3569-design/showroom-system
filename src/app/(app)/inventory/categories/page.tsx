@@ -84,21 +84,21 @@ async function CategoriesContent({ searchParams }: Pick<PageProps<"/inventory/ca
       {/* The number cards: at the top, and the first two filter the page. */}
       <div className="grid grid-cols-2 gap-3 md:gap-3.5 xl:grid-cols-4">
         <NumberCard
-          icon={Boxes} label={text.totalProducts} value={String(productTotal)} tone="bg-green text-white"
+          icon={Boxes} label={text.totalProducts} value={String(productTotal)} tone="green"
           href={show === "products" ? "/inventory/categories" : "/inventory/categories?show=products"}
           active={show === "products"} hint={show === "products" ? text.showDefault : text.showProducts}
         />
         <NumberCard
-          icon={ShoppingBag} label={text.totalCategories} value={String(categories.length)} tone="bg-charcoal text-white"
+          icon={ShoppingBag} label={text.totalCategories} value={String(categories.length)} tone="blue"
           href={show === "all" ? "/inventory/categories" : "/inventory/categories?show=all"}
           active={show === "all"} hint={show === "all" ? text.showDefault : text.showAll}
         />
         <NumberCard
-          icon={Package} label={text.stockValue} value={stock ? moneyCard(stock.value) : "—"} tone="bg-burnt-orange text-white"
+          icon={Package} label={text.stockValue} value={stock ? moneyCard(stock.value) : "—"} tone="sand"
           note={stock ? stockValueNote(stock, messagesFor(lang).stock) : productsText.noStockAccess}
         />
         <NumberCard
-          icon={Bell} label={text.lowStock} value={stock ? String(stock.low.length + stock.out.length) : "—"} tone="bg-tangerine text-charcoal" dark
+          icon={Bell} label={text.lowStock} value={stock ? String(stock.low.length + stock.out.length) : "—"} tone="sage"
           note={stock ? (stock.out.length ? fill(productsText.outNote, { count: stock.out.length }) : undefined) : productsText.noStockAccess}
           href={stock ? `/inventory/stock?show=${stock.low.length || !stock.out.length ? "low" : "out"}` : undefined}
           hint={productsText.openStock}
