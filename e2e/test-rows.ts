@@ -14,6 +14,7 @@ export async function clearTestRows(db: SupabaseClient) {
   const { data: categories } = await db.from("categories").select("id").ilike("name", "E2E %").is("deleted_at", null);
   const ids = (categories ?? []).map((c: { id: string }) => c.id);
 
+  await withdrawTestWriteOffs(db, ids);
   await emptyTestStock(db, ids);
   await db.from("products").update(gone).ilike("name", "E2E %").is("deleted_at", null);
   if (ids.length) await db.from("products").update(gone).in("category_id", ids).is("deleted_at", null);
@@ -57,6 +58,26 @@ async function clearTestSuppliers(db: SupabaseClient) {
     const { error } = await db.from("suppliers").update({ deleted_at: new Date().toISOString() }).eq("id", id);
     if (error) console.warn(`Couldn't clear a test supplier: ${error.message}`);
   }
+}
+
+/**
+ * Write-offs (T14) on test products that a failed run left waiting would sit
+ * in Prem Sir's bell for ever: they are withdrawn (the one change a waiting
+ * write-off allows). Decided ones stay, like every record.
+ */
+async function withdrawTestWriteOffs(db: SupabaseClient, categoryIds: string[]) {
+  const live = [
+    await db.from("products").select("id").ilike("name", "E2E %").is("deleted_at", null),
+    ...(categoryIds.length ? [await db.from("products").select("id").in("category_id", categoryIds).is("deleted_at", null)] : []),
+  ];
+  const productIds = [...new Set(live.flatMap((r) => (r.data ?? []).map((p: { id: string }) => p.id)))];
+  if (!productIds.length) return;
+  const { data: sizes } = await db.from("product_variants").select("id").in("product_id", productIds);
+  const sizeIds = (sizes ?? []).map((v: { id: string }) => v.id);
+  if (!sizeIds.length) return;
+  const { error } = await db.from("write_offs").update({ status: "withdrawn", decided_at: new Date().toISOString(), decision_note: "E2E cleanup" })
+    .in("variant_id", sizeIds).eq("status", "pending");
+  if (error) console.warn(`Couldn't withdraw test write-offs: ${error.message}`);
 }
 
 /**

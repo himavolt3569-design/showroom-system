@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, CircleAlert, Clock, PackageX, ReceiptText, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Bell, CircleAlert, Clock, PackageMinus, PackageX, ReceiptText, TriangleAlert, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { Suspense, use, useCallback, useEffect, useRef, useState } from "react";
 import { markAlertsRead, refreshAlerts } from "@/lib/alert-actions";
@@ -185,6 +185,16 @@ function describe(alert: Alert, text: Text, lang: Lang): { label: string; tone: 
           batch: alert.batchNo ?? "—", left: count(alert.onHand), date: bsDay(alert.expiresOn, lang),
         }),
         when: null,
+      };
+    case "writeoff":
+      return {
+        label: text.alertWriteOff, tone: "bg-card-sand-box text-card-sand-ink", Icon: PackageMinus, title: name,
+        detail: fill(text.alertWriteOffText, {
+          code: alert.refCode ?? "—", qty: count(alert.pieces),
+          reason: alert.detail && alert.detail in text.alertReasons ? text.alertReasons[alert.detail as keyof Text["alertReasons"]] : "—",
+          place,
+        }),
+        when: formatWhen(alert.since, lang),
       };
     case "sales": {
       const bills = alert.bills === 1 ? text.billOne : fill(text.billMany, { count: count(alert.bills) });

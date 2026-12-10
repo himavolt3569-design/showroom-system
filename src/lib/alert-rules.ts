@@ -8,7 +8,7 @@
  */
 import type { Unit } from "./product-rules";
 
-export const ALERT_KINDS = ["low", "out", "soon", "expired", "sales"] as const;
+export const ALERT_KINDS = ["low", "out", "soon", "expired", "sales", "writeoff"] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 
 export type Alert = {
@@ -36,8 +36,13 @@ export type Alert = {
   pieces: number | null;
   /** A seller's own day ("See own sales"), not the whole place's. */
   own: boolean;
-  /** A picture beside stock and expiry alerts (pictures.ts). */
+  /** A picture beside stock, expiry and write-off alerts (pictures.ts). */
   photoUrl: string | null;
+  /** A write-off to approve (T14): its id and number. */
+  refId: string | null;
+  refCode: string | null;
+  /** A write-off's reason ("damaged", …). */
+  detail: string | null;
 };
 
 /** A row of my_alerts() as Supabase gives it (bigints may arrive as text). */
@@ -48,6 +53,7 @@ export type AlertRow = {
   on_hand: number | string | null; low_stock_at: number | null;
   batch_id: string | null; batch_no: string | null; expires_on: string | null;
   day: string | null; bills: number | null; total_paisa: number | string | null; pieces: number | string | null;
+  ref_id?: string | null; ref_code?: string | null; detail?: string | null;
 };
 
 const num = (v: number | string | null): number | null => (v === null ? null : Number(v));
@@ -76,6 +82,9 @@ export function toAlert(row: AlertRow, photoUrl: string | null): Alert | null {
     pieces: num(row.pieces),
     own: row.key.startsWith("mysales:"),
     photoUrl: row.kind === "sales" ? null : photoUrl,
+    refId: row.ref_id ?? null,
+    refCode: row.ref_code ?? null,
+    detail: row.detail ?? null,
   };
 }
 
@@ -95,9 +104,10 @@ export const BELL_MAX = 30;
 
 /**
  * Where a click leads: the place's Stock page filtered to low or out, the
- * Expiry page filtered to expired or expiring, or that day's bills at that place.
+ * Expiry page filtered to expired or expiring, that day's bills at that place,
+ * or the write-off to approve.
  */
-export function alertHref(alert: Pick<Alert, "kind" | "placeId" | "day">): string {
+export function alertHref(alert: Pick<Alert, "kind" | "placeId" | "day"> & { refId?: string | null }): string {
   const q = new URLSearchParams();
   switch (alert.kind) {
     case "low":
@@ -112,6 +122,8 @@ export function alertHref(alert: Pick<Alert, "kind" | "placeId" | "day">): strin
       if (alert.day) q.set("day", alert.day);
       if (alert.placeId) q.set("place", alert.placeId);
       return q.size ? `/sales/bills?${q}` : "/sales/bills";
+    case "writeoff":
+      return alert.refId ? `/inventory/write-offs/${alert.refId}` : "/inventory/write-offs";
   }
 }
 

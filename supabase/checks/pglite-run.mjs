@@ -1,4 +1,4 @@
-// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a, T23b, T23c and T24 add their own). Docker is not
+// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a, T23b, T23c, T24, T25 and T14 add their own). Docker is not
 // running here, so migrations are tested on PGlite instead of `supabase start`.
 //   cd <scratch folder> && npm i @electric-sql/pglite@0.3
 //   cp <repo>/supabase/checks/pglite-run.mjs . && node pglite-run.mjs <repo>/supabase/migrations
@@ -22,6 +22,7 @@ await db.exec(`
   create table auth.users (id uuid primary key, email text, raw_app_meta_data jsonb default '{}', raw_user_meta_data jsonb default '{}');
   create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid);
   create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
   create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
   create function auth.uid() returns uuid language sql stable as $$ select nullif(auth.jwt() ->> 'sub', '')::uuid $$;
   grant usage on schema auth, storage, extensions, public to anon, authenticated, service_role;
@@ -1246,6 +1247,200 @@ await check("read / unread per person; my_alerts() and mark_alerts_read() for th
   ok("alerts_for() isn't for the app", /permission|42501/.test((await err("store", `select * from public.alerts_for($1, now())`, [U.manager])) ?? ""));
   ok("nor the state refresh", /permission|42501/.test((await err("store", `select public.refresh_stock_alert($1, $2)`, [sr.id, S1])) ?? ""));
   ok("anon can't call my_alerts", (await q(null, `select has_function_privilege('anon', 'public.my_alerts()', 'execute') as x`))[0].x === false);
+});
+
+// ---------------------------------------------------------------- T14 write-offs: request_write_off(), decide_write_off(), withdraw_write_off()
+
+let photoN = 0;
+const woPhoto = async (q) => {
+  const name = `test/${++photoN}.webp`;
+  await q(null, `insert into storage.objects (bucket_id, name) values ('write-off-photos', $1)`, [name]);
+  return name;
+};
+const askWO = async (q, who, p) => (await q(who, `select public.request_write_off($1::jsonb) as r`, [JSON.stringify(p)]))[0].r;
+const tryWO = (err, who, p) => err(who, `select public.request_write_off($1::jsonb)`, [JSON.stringify(p)]);
+const decideWO = async (q, who, id, approve, note = null) =>
+  (await q(who, `select public.decide_write_off($1, $2, $3) as r`, [id, approve, note]))[0].r;
+const tryDecide = (err, who, id, approve, note = null) => err(who, `select public.decide_write_off($1, $2, $3)`, [id, approve, note]);
+const woRow = async (q, id) => (await q(null, `select * from public.write_offs where id = $1`, [id]))[0];
+
+await check("write-offs: a storekeeper asks with a reason and a photo; it waits; stock doesn't move", async ({ q, err }) => {
+  const { wh } = await places(q);
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S1, qty: 20 });
+  const base = { location_id: wh.id, variant_id: S1, qty: 4, reason: "damaged", photo_path: await woPhoto(q) };
+  const r = await askWO(q, "store", base);
+  ok("waiting, code WO0001", r.status === "pending" && r.code === "WO0001", JSON.stringify(r));
+  ok("stock not moved", (await pile(q, wh.id, S1, null)) === 20);
+  const row = await woRow(q, r.id);
+  ok("who and when", row.requested_by === U.store && row.decided_at === null && row.reason === "damaged" && row.qty === 4);
+  ok("no ledger line yet", (await q(null, `select count(*)::int as n from public.stock_movements where write_off_id = $1`, [r.id]))[0].n === 0);
+
+  ok("no photo: refused", /no_photo/.test((await tryWO(err, "store", { ...base, photo_path: null })) ?? ""));
+  ok("a photo that isn't in the bucket: refused", /no_photo/.test((await tryWO(err, "store", { ...base, photo_path: "made/up.webp" })) ?? ""));
+  ok("a bad reason", /bad_reason/.test((await tryWO(err, "store", { ...base, reason: "sold" })) ?? ""));
+  ok("no reason", /bad_reason/.test((await tryWO(err, "store", { ...base, reason: null })) ?? ""));
+  ok("Other needs a note", /need_note/.test((await tryWO(err, "store", { ...base, reason: "other", note: "  " })) ?? ""));
+  ok("Other with a note is fine", (await askWO(q, "store", { ...base, qty: 1, reason: "other", note: "Rats  got in" })).status === "pending");
+  ok("note tidied", (await q(null, `select note from public.write_offs where reason = 'other'`))[0].note === "Rats got in");
+  ok("qty 0", /bad_qty/.test((await tryWO(err, "store", { ...base, qty: 0 })) ?? ""));
+  ok("qty 1.5", /bad_qty/.test((await tryWO(err, "store", { ...base, qty: 1.5 })) ?? ""));
+  ok("qty as text", /bad_qty/.test((await tryWO(err, "store", { ...base, qty: "3" })) ?? ""));
+  const more = await tryWO(err, "store", { ...base, qty: 16 });
+  ok("more than is left after the waiting ones (20 − 5): not_enough", /not_enough/.test(more ?? ""), more);
+  ok("15 more is still fine", (await askWO(q, "store", { ...base, qty: 15 })).status === "pending");
+  ok("the pile is now fully spoken for", /not_enough/.test((await tryWO(err, "store", { ...base, qty: 1 })) ?? ""));
+  ok("a batch of another size", /batch_mismatch/.test((await tryWO(err, "store", { ...base, batch_id: B2 })) ?? ""));
+  ok("an empty pile (S2, no stock)", /not_enough/.test((await tryWO(err, "store", { ...base, variant_id: S2, batch_id: B2 })) ?? ""));
+  ok("no place", /location_deleted/.test((await tryWO(err, "store", { ...base, location_id: null })) ?? ""));
+  ok("accountant (no Ask for write-offs): refused", /not_allowed|42501/.test((await tryWO(err, "accountant", base)) ?? ""));
+  ok("not logged in: refused", /not_allowed|42501/.test((await tryWO(err, null, base)) ?? ""));
+  ok("anon can't call it", (await q(null, `select has_function_privilege('anon', 'public.request_write_off(jsonb)', 'execute') as x`))[0].x === false);
+});
+
+await check("approve: the stock goes out on one write_off line; refuse needs a note; decided only once", async ({ q, err }) => {
+  const { wh } = await places(q);
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S2, batch_id: B2, qty: 20 });
+  const ask = async (qty) => askWO(q, "store", { location_id: wh.id, variant_id: S2, batch_id: B2, qty, reason: "expired", photo_path: await woPhoto(q) });
+  const a = await ask(6);
+  const d = await decideWO(q, "admin", a.id, true);
+  ok("approved", d.status === "approved" && d.code === a.code, JSON.stringify(d));
+  ok("14 left in the batch", (await pile(q, wh.id, S2, B2)) === 14);
+  const lines = await q(null, `select * from public.stock_movements where write_off_id = $1`, [a.id]);
+  ok("one line, kind write_off, −6, same batch, no reason", lines.length === 1 && lines[0].kind === "write_off" && lines[0].qty === -6
+    && lines[0].batch_id === B2 && lines[0].reason === null && lines[0].created_by === U.admin, JSON.stringify(lines));
+  const row = await woRow(q, a.id);
+  ok("decided by Prem Sir", row.status === "approved" && row.decided_by === U.admin && row.decided_at !== null);
+  ok("again: already decided", /already_decided/.test((await tryDecide(err, "admin", a.id, true)) ?? ""));
+  ok("refusing it now: already decided", /already_decided/.test((await tryDecide(err, "admin", a.id, false, "No")) ?? ""));
+  const list = await q("manager", `select * from public.stock_movement_list(10, $1)`, [wh.id]);
+  ok("the stock list names it", list.some((m) => m.write_off_id === a.id && m.write_off_code === a.code), JSON.stringify(list.map((m) => m.write_off_code)));
+
+  const b = await ask(3);
+  ok("refuse without a note", /need_note/.test((await tryDecide(err, "admin", b.id, false, " ")) ?? ""));
+  ok("refused with a note", (await decideWO(q, "admin", b.id, false, "Not  expired yet")).status === "refused");
+  const rb = await woRow(q, b.id);
+  ok("note kept (tidied), stock unchanged", rb.decision_note === "Not expired yet" && (await pile(q, wh.id, S2, B2)) === 14);
+  ok("no line for a refused one", (await q(null, `select count(*)::int as n from public.stock_movements where write_off_id = $1`, [b.id]))[0].n === 0);
+  ok("a decision of null", /bad_decision/.test((await tryDecide(err, "admin", (await ask(1)).id, null)) ?? ""));
+  ok("not found", /not_found/.test((await tryDecide(err, "admin", "00000000-0000-4000-8000-0000000000ff", true)) ?? ""));
+});
+
+await check("approve is refused if the stock went since; withdraw by the one who asked", async ({ q, err }) => {
+  const { wh } = await places(q);
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S1, qty: 10 });
+  const a = await askWO(q, "store", { location_id: wh.id, variant_id: S1, qty: 8, reason: "lost", photo_path: await woPhoto(q) });
+  await moveOut(q, "manager", { location_id: wh.id, variant_id: S1, qty: 5 });
+  const gone = await tryDecide(err, "admin", a.id, true);
+  ok("5 left, 8 to write off: not_enough", /not_enough/.test(gone ?? ""), gone);
+  ok("still waiting", (await woRow(q, a.id)).status === "pending");
+  ok("someone else can't withdraw it", /not_yours/.test((await err("manager", `select public.withdraw_write_off($1)`, [a.id])) ?? ""));
+  ok("not even Prem Sir", /not_yours/.test((await err("admin", `select public.withdraw_write_off($1)`, [a.id])) ?? ""));
+  await q("store", `select public.withdraw_write_off($1)`, [a.id]);
+  const row = await woRow(q, a.id);
+  ok("withdrawn by the storekeeper", row.status === "withdrawn" && row.decided_by === U.store && row.decided_at !== null);
+  ok("then it can't be approved", /already_decided/.test((await tryDecide(err, "admin", a.id, true)) ?? ""));
+  ok("nor withdrawn again", /already_decided/.test((await err("store", `select public.withdraw_write_off($1)`, [a.id])) ?? ""));
+  ok("a withdrawn one doesn't hold stock", (await askWO(q, "store", { location_id: wh.id, variant_id: S1, qty: 5, reason: "lost", photo_path: await woPhoto(q) })).status === "pending");
+});
+
+await check("who approves: Super Admin, or someone given Approve write-offs, never their own", async ({ q, err }) => {
+  const { wh } = await places(q);
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S1, qty: 30 });
+  const ask = async (who, qty = 2) => askWO(q, who, { location_id: wh.id, variant_id: S1, qty, reason: "damaged", photo_path: await woPhoto(q) });
+  const a = await ask("store");
+  ok("a manager can't (nobody has it by default)", /not_allowed|42501/.test((await tryDecide(err, "manager", a.id, true)) ?? ""));
+  ok("nor the one who asked", /not_allowed|42501/.test((await tryDecide(err, "store", a.id, true)) ?? ""));
+  ok("Approve write-offs: off for every role", (await q(null, `select count(*)::int as n from public.role_permissions where permission_key = 'writeoffs.approve' and allowed`))[0].n === 0);
+  await grant(q, "manager", "writeoffs.approve");
+  ok("given to the manager: approves the storekeeper's", (await decideWO(q, "manager", a.id, true)).status === "approved");
+  ok("decided by the manager", (await woRow(q, a.id)).decided_by === U.manager);
+  const own = await ask("manager");
+  ok("but not their own", /own_request/.test((await tryDecide(err, "manager", own.id, true)) ?? ""));
+  ok("Prem Sir decides that one", (await decideWO(q, "admin", own.id, false, "Count again")).status === "refused");
+  await q("admin", `update public.feature_switches set is_on = false where permission_key = 'writeoffs.approve'`);
+  const b = await ask("store");
+  ok("switched off for everyone: the manager can't", /not_allowed|42501/.test((await tryDecide(err, "manager", b.id, true)) ?? ""));
+  ok("Prem Sir still can", (await decideWO(q, "admin", b.id, true)).status === "approved");
+  ok("anon can't decide", (await q(null, `select has_function_privilege('anon', 'public.decide_write_off(uuid, boolean, text)', 'execute') as x`))[0].x === false);
+});
+
+await check("Prem Sir's own write-offs are approved at once", async ({ q }) => {
+  const { wh } = await places(q);
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S1, qty: 9 });
+  const r = await askWO(q, "admin", { location_id: wh.id, variant_id: S1, qty: 9, reason: "damaged", photo_path: await woPhoto(q) });
+  ok("approved straight away", r.status === "approved", JSON.stringify(r));
+  const row = await woRow(q, r.id);
+  ok("asked and decided by him, at once", row.requested_by === U.admin && row.decided_by === U.admin && row.decided_at !== null);
+  ok("stock gone", (await pile(q, wh.id, S1, null)) === 0);
+  ok("one ledger line", (await q(null, `select count(*)::int as n from public.stock_movements where write_off_id = $1`, [r.id]))[0].n === 1);
+  ok("and the bell knows the size is out", (await q(null, `select state from public.stock_alerts where location_id = $1 and variant_id = $2`, [wh.id, S1]))[0]?.state === "out");
+});
+
+await check("write-offs are final: no edits, deletes or direct writes, even by the owner; logged", async ({ q, err }) => {
+  const { wh } = await places(q);
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S1, qty: 10 });
+  const a = await askWO(q, "store", { location_id: wh.id, variant_id: S1, qty: 2, reason: "damaged", photo_path: await woPhoto(q) });
+  ok("people can't update", /permission|42501/.test((await err("admin", `update public.write_offs set qty = 1`)) ?? ""));
+  ok("people can't insert", /permission|42501/.test((await err("store", `insert into public.write_offs (location_id, variant_id, qty, reason, photo_path) values ($1, $2, 1, 'damaged', 'x')`, [wh.id, S1])) ?? ""));
+  ok("the owner can't change the qty", /write_off_is_final/.test((await err(null, `update public.write_offs set qty = 1 where id = $1`, [a.id])) ?? ""));
+  ok("nor approve and change the qty together", /write_off_is_final/.test((await err(null, `update public.write_offs set qty = 1, status = 'refused', decided_at = now(), decision_note = 'x' where id = $1`, [a.id])) ?? ""));
+  ok("nor delete", /write_off_is_final/.test((await err(null, `delete from public.write_offs where id = $1`, [a.id])) ?? ""));
+  ok("nor truncate", /stock_ledger_is_final|final/.test((await err(null, `truncate public.write_offs cascade`)) ?? ""));
+  ok("people can't add a write_off ledger line", /row-level|42501|permission/.test((await err("manager", `insert into public.stock_movements (location_id, variant_id, qty, kind) values ($1, $2, -1, 'write_off')`, [wh.id, S1])) ?? ""));
+  ok("a write_off line needs its write-off", /check/.test((await err(null, `insert into public.stock_movements (location_id, variant_id, qty, kind) values ($1, $2, -1, 'write_off')`, [wh.id, S1])) ?? ""));
+  await decideWO(q, "admin", a.id, true);
+  ok("a second line for the same write-off", /duplicate|unique/.test((await err(null, `insert into public.stock_movements (location_id, variant_id, qty, kind, write_off_id) values ($1, $2, -1, 'write_off', $3)`, [wh.id, S1, a.id])) ?? ""));
+  const log = await q(null, `select action from public.audit_log where table_name = 'write_offs' and row_key ->> 'id' = $1 order by id`, [a.id]);
+  ok("asked and approved are in the change log", log.length === 2, JSON.stringify(log));
+});
+
+await check("who reads write-offs and the piles to pick from", async ({ q }) => {
+  const { wh } = await places(q);
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S1, qty: 10 });
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S2, batch_id: B2, qty: 5 });
+  const a = await askWO(q, "store", { location_id: wh.id, variant_id: S1, qty: 3, reason: "damaged", photo_path: await woPhoto(q) });
+  const list = async (who) => q(who, `select * from public.write_off_list(50)`);
+  const mine = (await list("store")).find((w) => w.id === a.id);
+  ok("the list names everything", mine && mine.product_name === "Harpic" && mine.size === "500ml" && mine.location_name === wh.name
+    && mine.requested_by_name === "Store" && mine.status === "pending" && mine.photo_path.startsWith("test/"), JSON.stringify(mine));
+  ok("manager (Ask for write-offs) sees it", (await list("manager")).length === 1);
+  ok("Prem Sir sees it", (await list("admin")).length === 1);
+  ok("accountant sees none", (await list("accountant")).length === 0);
+  ok("nor through the table", (await q("accountant", `select count(*)::int as n from public.write_offs`))[0].n === 0);
+  await grant(q, "store", "stock.adjust", false);
+  ok("the storekeeper without it: still their own", (await list("store")).length === 1);
+  await grant(q, "accountant", "writeoffs.approve");
+  ok("accountant given Approve write-offs: sees it", (await list("accountant")).length === 1);
+  ok("one by id", (await q("admin", `select * from public.write_off_list(50, $1)`, [a.id])).length === 1);
+
+  const piles = await q("manager", `select * from public.write_off_piles($1)`, [wh.id]);
+  const s1 = piles.find((p) => p.variant_id === S1);
+  const s2 = piles.find((p) => p.variant_id === S2);
+  ok("piles with stock: S1 (10, 3 waiting) and S2 batch L1 (5)", piles.length === 2 && Number(s1.qty) === 10 && Number(s1.waiting) === 3
+    && s2.batch_id === B2 && s2.batch_no === "L1" && Number(s2.qty) === 5 && Number(s2.waiting) === 0, JSON.stringify(piles));
+  ok("none for someone without Ask for write-offs", (await q("store", `select * from public.write_off_piles($1)`, [wh.id])).length === 0);
+});
+
+await check("the bell: a waiting write-off for those who approve, not their own; gone once decided", async ({ q }) => {
+  const { wh } = await places(q);
+  await moveIn(q, "manager", { location_id: wh.id, variant_id: S2, batch_id: B2, qty: 10 });
+  const a = await askWO(q, "store", { location_id: wh.id, variant_id: S2, batch_id: B2, qty: 4, reason: "expired", photo_path: await woPhoto(q) });
+  const wo = async (who) => alerts(q, who, undefined, ["writeoff"]);
+  const mine = await wo("admin");
+  ok("Prem Sir: one alert", mine.length === 1 && mine[0].key === `writeoff:${a.id}` && mine[0].ref_id === a.id && mine[0].ref_code === a.code
+    && Number(mine[0].pieces) === 4 && mine[0].detail === "expired" && mine[0].batch_no === "L1" && mine[0].location_name === wh.name
+    && mine[0].product_name === "Harpic" && mine[0].size === "1L", JSON.stringify(mine));
+  ok("no cost in it", !Object.keys(mine[0]).some((k) => /cost|profit/.test(k)));
+  ok("the storekeeper who asked: none", (await wo("store")).length === 0);
+  ok("a manager without Approve write-offs: none", (await wo("manager")).length === 0);
+  await grant(q, "manager", "writeoffs.approve");
+  ok("given it: one", (await wo("manager")).length === 1);
+  const own = await askWO(q, "manager", { location_id: wh.id, variant_id: S2, batch_id: B2, qty: 1, reason: "damaged", photo_path: await woPhoto(q) });
+  ok("never their own", (await wo("manager")).every((x) => x.ref_id !== own.id));
+  ok("Prem Sir sees both", (await wo("admin")).length === 2);
+  ok("in my_alerts() too", (await q("admin", `select * from public.my_alerts() where kind = 'writeoff'`)).length === 2);
+  await decideWO(q, "admin", a.id, true);
+  ok("decided: gone from the bell", (await wo("admin")).every((x) => x.ref_id !== a.id));
 });
 
 console.log(`${passed} passed, ${failed} failed`);

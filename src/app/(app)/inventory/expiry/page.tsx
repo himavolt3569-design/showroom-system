@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarX, ChevronRight, Clock } from "lucide-react";
+import { CalendarClock, CalendarX, ChevronRight, Clock, PackageMinus } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
@@ -9,12 +9,16 @@ import { alertOrder, expiryState, formatExpiry, parseDay, type ExpiryState } fro
 import { fill, messagesFor, type Lang, type Messages } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
+import { loadPlaces } from "@/lib/stock";
+import { canAskWriteOffs, loadWriteOffPiles } from "@/lib/write-offs";
 import { Photo } from "../products/product-table";
 
 // Expiry Alerts (T12). No mockup has this page, so it copies the Products
 // page (Inventory mockup): coloured number cards that filter, then one white
 // card with the mockup's table (a list of cards on a phone). Needs "See expiry
-// alerts". Batches are added on each product's page.
+// alerts". Batches are added on each product's page. Since T14 an expired
+// batch with stock gets a "Write off" button (with "Ask for adjustments and
+// write-offs"), which opens the New write-off form for it.
 
 type Text = Messages["expiry"];
 type Show = "alerts" | "expired" | "soon" | "all";
@@ -32,9 +36,10 @@ export default function ExpiryPage({ searchParams }: PageProps<"/inventory/expir
 
 async function ExpiryContent({ searchParams }: Pick<PageProps<"/inventory/expiry">, "searchParams">) {
   const [lang, params] = await Promise.all([getLang(), searchParams]);
-  const text = messagesFor(lang).expiry;
-  const [canSee, canOpenProducts] = await Promise.all([
-    can("expiry.view"), Promise.all([can("products.view"), can("products.edit")]).then(([v, e]) => v || e),
+  const messages = messagesFor(lang);
+  const text = messages.expiry;
+  const [canSee, canOpenProducts, canWriteOff] = await Promise.all([
+    can("expiry.view"), Promise.all([can("products.view"), can("products.edit")]).then(([v, e]) => v || e), canAskWriteOffs(),
   ]);
 
   const header = (
@@ -55,7 +60,12 @@ async function ExpiryContent({ searchParams }: Pick<PageProps<"/inventory/expiry
   }
 
   const show: Show = SHOWS.find((s) => s === params.show) ?? "alerts";
-  const [list, todayText] = await Promise.all([loadExpiryList(), nepalToday()]);
+  const [list, todayText, piles] = await Promise.all([
+    loadExpiryList(), nepalToday(),
+    canWriteOff ? loadPlaces().then((places) => loadWriteOffPiles(places.map((p) => p.id))) : Promise.resolve([]),
+  ]);
+  // Batches that still have stock to write off somewhere.
+  const withStock = new Set(piles.filter((p) => p.batchId && p.available > 0).map((p) => p.batchId!));
   const today = parseDay(todayText)!;
   const rows: Row[] = list
     .map((r) => ({ ...r, ...expiryState(parseDay(r.expiresOn)!, today, r.warnDays) }))
@@ -94,7 +104,7 @@ async function ExpiryContent({ searchParams }: Pick<PageProps<"/inventory/expiry
         {shown.length === 0 ? (
           <p className="mt-3 text-body-sm text-text-muted">{rows.length === 0 ? text.noneAtAll : text.none}</p>
         ) : (
-          <ExpiryList rows={shown} canOpen={canOpenProducts} lang={lang} text={text} />
+          <ExpiryList rows={shown} canOpen={canOpenProducts} writeOff={canWriteOff ? withStock : null} lang={lang} text={text} writeOffText={messages.writeOffs} />
         )}
         <p className="mt-3 text-caption text-text-muted">{text.warnNote}</p>
       </section>
@@ -102,7 +112,21 @@ async function ExpiryContent({ searchParams }: Pick<PageProps<"/inventory/expiry
   );
 }
 
-function ExpiryList({ rows, canOpen, lang, text }: { rows: Row[]; canOpen: boolean; lang: Lang; text: Text }) {
+function ExpiryList({ rows, canOpen, writeOff, lang, text, writeOffText }: {
+  rows: Row[]; canOpen: boolean; writeOff: ReadonlySet<string> | null; lang: Lang; text: Text; writeOffText: Messages["writeOffs"];
+}) {
+  // An expired batch with stock left can be written off (T14).
+  const canWriteOff = (r: Row) => Boolean(writeOff && r.state === "expired" && writeOff.has(r.id));
+  const writeOffButton = (r: Row) => (
+    <Link
+      href={`/inventory/write-offs/new?batch=${r.id}&reason=expired`}
+      aria-label={fill(writeOffText.expiryButtonFor, { name: `${r.productName} · ${r.size ?? text.oneSize} · ${r.batchNo}` })}
+      className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-control border border-danger px-3 text-body-sm font-semibold whitespace-nowrap text-danger hover:bg-danger-bg md:h-9"
+    >
+      <PackageMinus size={16} strokeWidth={1.9} aria-hidden="true" />
+      {writeOffText.expiryButton}
+    </Link>
+  );
   const productHref = (r: Row) => `/inventory/products/${r.productId}`;
   const sizeText = (r: Row) => r.size ?? text.oneSize;
   const warranty = (r: Row) => (r.warrantyMonths ? fill(text.warrantyN, { months: r.warrantyMonths }) : "—");
@@ -119,6 +143,7 @@ function ExpiryList({ rows, canOpen, lang, text }: { rows: Row[]; canOpen: boole
               <th className="px-2.5 py-2">{text.colExpires}</th>
               <th className="px-2.5 py-2">{text.colStatus}</th>
               <th className="px-2.5 py-2">{text.colWarranty}</th>
+              {writeOff && <th className="px-2.5 py-2"><span className="sr-only">{writeOffText.expiryButton}</span></th>}
             </tr>
           </thead>
           <tbody>
@@ -145,6 +170,7 @@ function ExpiryList({ rows, canOpen, lang, text }: { rows: Row[]; canOpen: boole
                 <td className="px-2.5 py-2">{formatExpiry(parseDay(r.expiresOn)!, lang)}</td>
                 <td className="px-2.5 py-2"><ExpiryBadge state={r.state} daysLeft={r.daysLeft} text={text} /></td>
                 <td className="px-2.5 py-2 whitespace-nowrap">{warranty(r)}</td>
+                {writeOff && <td className="px-2.5 py-2">{canWriteOff(r) && writeOffButton(r)}</td>}
               </tr>
             ))}
           </tbody>
@@ -168,15 +194,16 @@ function ExpiryList({ rows, canOpen, lang, text }: { rows: Row[]; canOpen: boole
             </>
           );
           return (
-            <li key={r.id} className="border-b border-divider last:border-b-0">
+            <li key={r.id} className="flex items-center gap-2 border-b border-divider last:border-b-0">
               {canOpen ? (
-                <Link href={productHref(r)} className="flex min-h-16 items-center gap-3 py-2.5">
+                <Link href={productHref(r)} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2.5">
                   {body}
-                  <ChevronRight size={18} strokeWidth={1.9} aria-hidden="true" className="text-text-muted" />
+                  {!canWriteOff(r) && <ChevronRight size={18} strokeWidth={1.9} aria-hidden="true" className="text-text-muted" />}
                 </Link>
               ) : (
-                <div className="flex min-h-16 items-center gap-3 py-2.5">{body}</div>
+                <div className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2.5">{body}</div>
               )}
+              {canWriteOff(r) && writeOffButton(r)}
             </li>
           );
         })}

@@ -1,6 +1,6 @@
 import {
   ArrowLeftRight, Barcode, Boxes, CalendarClock, ChartColumn, ChartLine, History, House,
-  NotebookText, Package, ScanBarcode, Settings, ShieldCheck, ShoppingBag, ShoppingCart, SlidersHorizontal,
+  NotebookText, Package, PackageMinus, ScanBarcode, Settings, ShieldCheck, ShoppingBag, ShoppingCart, SlidersHorizontal,
   Store, Tags, Truck, UserCog, Users, type LucideIcon,
 } from "lucide-react";
 import type { Messages } from "@/lib/i18n";
@@ -38,6 +38,7 @@ export const NAV: NavItem[] = [
       { key: "stock", href: "/inventory/stock", icon: Package, phase: 1, permissions: ["stock.view", "stock.move"] },
       { key: "transfers", href: "/inventory/transfers", icon: ArrowLeftRight, phase: 1, permissions: ["stock.view", "stock.move"] },
       { key: "expiry", href: "/inventory/expiry", icon: CalendarClock, phase: 1, permissions: ["expiry.view"] },
+      { key: "writeoffs", href: "/inventory/write-offs", icon: PackageMinus, phase: 1, permissions: ["stock.adjust", "writeoffs.approve"] },
       { key: "barcodes", href: "/inventory/barcodes", icon: Barcode, phase: 1, permissions: ["barcodes.print"] },
     ],
   },

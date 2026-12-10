@@ -43,6 +43,13 @@ describe("toAlert", () => {
     expect(toAlert(row({ kind: "expired", expires_on: "2027-06-30", batch_no: "L1" }), null)).toMatchObject({ expiresOn: "2027-06-30", batchNo: "L1" });
   });
 
+  it("a write-off to approve keeps its id, number, reason and quantity (T14)", () => {
+    const WO = "44444444-4444-4444-8444-444444444444";
+    const a = toAlert(row({ kind: "writeoff", key: `writeoff:${WO}`, on_hand: null, low_stock_at: null, pieces: "4", ref_id: WO, ref_code: "WO0003", detail: "expired" }), "/p.jpg")!;
+    expect(a).toMatchObject({ kind: "writeoff", refId: WO, refCode: "WO0003", detail: "expired", pieces: 4, photoUrl: "/p.jpg" });
+    expect(toAlert(row(), null)).toMatchObject({ refId: null, refCode: null, detail: null });
+  });
+
   it("drops a kind this app doesn't know (a newer database)", () => {
     expect(toAlert(row({ kind: "invoice" }), null)).toBeNull();
   });
@@ -71,6 +78,11 @@ describe("alertHref", () => {
   it("a sales summary opens that day's bills at that place", () => {
     expect(alertHref({ kind: "sales", placeId: PLACE, day: "2026-12-15" })).toBe(`/sales/bills?day=2026-12-15&place=${PLACE}`);
     expect(alertHref({ kind: "sales", placeId: null, day: null })).toBe("/sales/bills");
+  });
+
+  it("a write-off opens its own page", () => {
+    expect(alertHref({ kind: "writeoff", placeId: PLACE, day: null, refId: "abc" })).toBe("/inventory/write-offs/abc");
+    expect(alertHref({ kind: "writeoff", placeId: null, day: null })).toBe("/inventory/write-offs");
   });
 });
 
