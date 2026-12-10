@@ -1,10 +1,11 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-10, after **T24** ("My sales", the Sales Dashboard) was built and tested. Before it: **T23c** and the **number card colour change** were clicked through, committed and pushed (`0d20aa9`, `0e9cf1c`).
+- **Written:** 2026-12-10, after **T24** ("My sales", the Sales Dashboard) was built, committed (`1bf3af8`) and pushed at the developer's request. A fresh handoff for a new session that starts **T25** (alerts in the bell).
 - **State right now:**
-  - **T1–T13, T15, T16, T17 and all of T23 (a, b, c) are committed and pushed** to GitHub `main`. **T24 is built but waits for the developer's click-through before it is committed** (check `git status -sb`).
-  - **19 migrations, all pushed** (the last is `20261210062506_sales_dashboard.sql`, pushed with the developer's OK on 2026-12-10).
-  - **Next: the developer clicks through T24** (`/sales` as Prem Sir and as a seller), then commit; then **T25** (alerts in the bell) → **T14** → T18–T22.
+  - **T1–T13, T15, T16, T17, all of T23 (a, b, c) and T24 are committed and pushed** to GitHub `main`. This handoff is a docs-only change on top: check `git status -sb`; commit and push it if that hasn't been done (ask first).
+  - **19 migrations, all pushed** (the last is `20261210062506_sales_dashboard.sql`).
+  - **Two loose ends from T24:** `pnpm build` was **not** run on it (the developer's dev server was using the folder: stop it, build, start it again), and the developer committed **before clicking through** `/sales` themselves. Ask whether they have, and fix what they report before starting T25.
+  - **Next: T25, alerts in the bell** (section 6 has the build brief and the questions to ask). Then **T14** → T18–T22.
   - **Still the developer's to do:** try scanning, the counter and **receipt printing** on a real Android phone, an iPhone, a USB scanner and a roll printer (checklist in section 6); send Prem Sir client questions 3, 14–16.
 - **For:** the next session, human or AI, starting with no memory of this one. Read this first, then:
   1. [tasks/todo.md](../tasks/todo.md): the work to do. **Follow the build order at its top.** T23's answers 1–16 and the "T23c built" note say what exists; **T24's own section is the brief** (with section 6 here).
@@ -14,7 +15,7 @@
   5. **T24's look:** the approved mockup `project/SalesDashboard.dc.html` in the [mockups canvas](https://claude.ai/artifact/Koubg8e8NmMQWxavVC8teR) (read it with the artifact tools `list_files` / `read_file`) and the client's own image of it, `docs/designs/WhatsApp Image 2026-12-04 at 21.02.00.jpeg` (`docs/designs/REVIEW.md` describes each image). [docs/DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) for tokens; **number cards are now soft colours** (section 2 "Number cards").
   6. [AGENTS.md](../AGENTS.md): **read `node_modules/next/dist/docs/` before writing Next.js code** (Next 16.5 differs from older versions).
 - **Working folder:** `/home/praashon/Projects/showroom-system`
-- **Older, longer handoffs** are in git: discovery `61f256e`, design and planning `6b7cd54`, T1–T3 `1406786`, T4 `93abd0a`, T8 `115d3f8` (full T5–T8 notes), T9 `8d16a10` (full T9 notes), T10 `ff2e331`, T11 `4c6852a`, T12 `fd0bd92` (full T11 and T12 session notes), T13 `f82e8b3`, T15 `4c94292` (full T15 build brief), T16 `99b3757` (full T16 build brief), T17 `9d31cdd` (T17 build brief), after T17 `e978087` (the T23 questions as they were asked), after T23a `1a21cc0` (the full T23b build brief), after T23b `c6a6ae3` (the full T23c build brief).
+- **Older, longer handoffs** are in git: discovery `61f256e`, design and planning `6b7cd54`, T1–T3 `1406786`, T4 `93abd0a`, T8 `115d3f8` (full T5–T8 notes), T9 `8d16a10` (full T9 notes), T10 `ff2e331`, T11 `4c6852a`, T12 `fd0bd92` (full T11 and T12 session notes), T13 `f82e8b3`, T15 `4c94292` (full T15 build brief), T16 `99b3757` (full T16 build brief), T17 `9d31cdd` (T17 build brief), after T17 `e978087` (the T23 questions as they were asked), after T23a `1a21cc0` (the full T23b build brief), after T23b `c6a6ae3` (the full T23c build brief), after T23c `55a308f` (the full T24 build brief).
 
 ---
 
@@ -32,7 +33,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 - **Hard requirements:** mobile-first, Nepali + English, BS + AD dates, lakh/crore amounts, offline for agents and shops (later phases), **nothing is ever really deleted, every change is recorded**, no public sign-up.
 - **Look:** copy the **layout of the client's AURA designs exactly** (`docs/designs/`). Change only the **colours** (PasalPal tokens), the **font** (Poppins) and the **logo**. The approved result is the [PasalPal screen mockups](https://claude.ai/artifact/Koubg8e8NmMQWxavVC8teR).
 - **3 phases:** (1) office and warehouse core, (2) agents and shops, (3) offline shop counter (POS).
-- **Build order** (client's request, 2026-12-08, developer's OK; confirmed again 2026-12-09): T7 → … → T13, T15, T16, T17 (done) → **T23** (showroom counter, internet only, in three parts: **T23a, T23b and T23c done**) → **T24 (staff "My sales" dashboard, next)** → **T25 (alerts in the bell, added 2026-12-09)** → T14 → T18 → T19 → T20 → T21 → T22.
+- **Build order** (client's request, 2026-12-08, developer's OK; confirmed again 2026-12-09): T7 → … → T13, T15, T16, T17 (done) → **T23** (showroom counter, internet only, in three parts: **T23a, T23b and T23c done**) → **T24 (staff "My sales" dashboard, done)** → **T25 (alerts in the bell, added 2026-12-09, next)** → T14 → T18 → T19 → T20 → T21 → T22.
 - **Added 2026-12-09 (client wants "a big supermarket" counter):** written into todo.md T17 (any phone camera incl. iPhone, continuous scanning), T23 (expiry on each line, expired refused, change to give back, receipt prints on Sell, all logged) and new T25 (low stock, expiry and daily sales alerts). Client questions 14–15 ask what "the showroom sees the shop's sales" means and about Chrome's kiosk printing.
 - **Added 2026-12-09 (developer):** wherever a product or category is listed, **show its picture** (done, `9023b93`; see section 2 "Pictures"). Keep doing this on every new screen.
 - **Added 2026-12-09 (developer, on the Stock Transfer and Purchase lists): "No clear item name as well as image… which product's stock is transferred, there's no idea."** Every list of slips, bills or **sales** shows in each row the items' pictures and "name · size × qty" ("+2 more"), never just "2 items" (done in `423c499`; the T23c sales list does it too).
@@ -67,7 +68,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | T23b | `423c499` | **The counter** `/pos` ("POS & Billing", Phase 1, needs "Make sales"): tablet-POS layout, scan (USB/camera/tile), quantity prices, FEFO batches, expiry on lines, expired with reason, Rs **or %** discount and typed price (with "Give discounts"), Pay box (cash/eSewa/Khalti/bank/mixed, change, quick cash, optional customer), phone bottom bar; `save_sale()`; scan card **Sell**; stock lines "Sale · S0001" |
 | T23c | `0e9cf1c` | **Receipt** prints by itself after Sell (80mm → 58mm → A4; COPY on reprints; QR = bill number), **Sales** `/sales` (menu + counter button; Today/This week/This month/All, place, cards, rows with items), **one sale** `/sales/[id]` or `/sales/S0001` (batches, payment, receipt preview, Print again, **Cancel** with a reason → stock back), company details on Settings → General, `discount_pct`, scanning a receipt opens the sale |
 | Cards | `0d20aa9` | Number cards in soft green / blue / sand / sage (client disliked orange); "Save product" on the product form |
-| **T24** | **not committed yet** | **Sales Dashboard** at `/sales` (copies `SalesDashboard.dc.html`; bills moved to `/sales/bills`): permissions "See own sales" / "See everyone's sales", `sales_summary()`, cards with ↑/↓ vs the period before, line chart, category donut, top 5, Sales by Person / Place, recent sales, Payment Methods; Prem Sir's profit card; "This year" (fiscal) period |
+| **T24** | `1bf3af8` | **Sales Dashboard** at `/sales` (copies `SalesDashboard.dc.html`; bills moved to `/sales/bills`): permissions "See own sales" / "See everyone's sales", `sales_summary()`, cards with ↑/↓ vs the period before, line chart, category donut, top 5, Sales by Person / Place, recent sales, Payment Methods; Prem Sir's profit card; "This year" (fiscal) period |
 | T16 | `6a9bc2b` | Barcode labels (`/inventory/barcodes`): own Code 128 encoder (SVG), A4 sheets of 65 and 58mm/80mm rolls through the browser's print window, printer switches on Settings → General, codes that can never change or be re-used, "Print labels" links on Stock rows, product batches and purchase bills |
 
 **What T23 and later build on:**
@@ -286,7 +287,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   2. Migration + **45 PGlite checks** first (all passed); `dashboard-rules.test.ts` before the code. Dry run → developer's OK → pushed.
   3. App: dashboard, bills moved to `/sales/bills`, labels in English and Nepali (`salesDashboard`, `sales.periods.year`, two permission names).
   4. e2e `sales-dashboard.spec.ts` writes sales straight into the tables (no stock lines) and **cancels them in `afterAll`** so they leave the live totals (sales can't be deleted). Screenshots checked at 1280, 1600 (the mockup's width), the staff view and a phone; fixed the cramped 3-column rows (now only ≥ 1536px), the donut legend, long product names and the recent table (a list on phones).
-  5. **Waiting:** the developer's click-through, then commit (ask), then push (ask).
+  5. The developer said "commit" (before clicking through), then "push it": committed `1bf3af8`, pushed. `pnpm build` not run yet (see the top).
 
 - **T23c notes (2026-12-10):**
   1. Ran `pnpm build` (passed); the developer clicked through T23b: "Works, start T23c".
@@ -456,29 +457,27 @@ These are also the **rules** for new work.
 
 Do these in order.
 
-0. **T24 is built (section 2 "The Sales Dashboard").** The developer clicks through `/sales` as Prem Sir (periods, a person, a bar, View All) and as a seller with "See own sales"; then commit and push (ask each). Run `pnpm build` with the dev server stopped first. The brief below is kept for reference.
+0. **Close T24's loose ends:** run `pnpm build` with the dev server stopped (`preview_stop`, or ask the developer to stop theirs); ask the developer whether they clicked through `/sales` (as Prem Sir: periods, a salesperson, a bar, View All; as a seller with "See own sales") and fix anything they report. Section 2 "The Sales Dashboard" says how it is built.
 
-1. **T24: staff sales dashboard ("My sales"), done.** Read todo.md T24 and SPEC-draft "staff dashboards" first, and the mockup `project/SalesDashboard.dc.html` (copy its layout exactly; only colours, Poppins and the logo differ; number cards use the soft tones).
+1. **T25: alerts in the bell.** Read todo.md T25 first (the brief and its two checks), then the shell's bell: `NotificationsBell` in `src/components/shell/top-bar.tsx` (empty so far, no number). **Check the mockups first** (`list_files` / `read_file` on the [mockups canvas](https://claude.ai/artifact/Koubg8e8NmMQWxavVC8teR); every page mockup shows the bell with a number, "3"): if none shows the open list, copy the nearest look (the top bar's existing menus: `popover.ts`, `openUnderButton`) and say so.
 
-   **a. Already decided (todo.md T24, client request 1 in the client questions file):**
-   - Each person sees **their own** sales: **today, this week (Sunday–Saturday), this month (BS month), this fiscal year** (Shrawan–Asar). Rs total, number of bills, items sold, **top 5 items**, **cash vs eSewa / Khalti / bank**.
-   - **Super Admin sees every salesperson side by side** and can open one.
-   - Behind permissions: seeing your own (`sales.view_own`) and seeing others' are **separate** permissions (neither exists yet: add them to `permission-rules.ts` and SQL in Phase 1, like T23a did).
-   - Checks: totals match the bills for each period, tested on **period edges** (BS month start, Saturday night Nepal time); staff can't see another person's sales unless switched on.
+   **a. Already decided (todo.md T25, client 2026-12-09):** alerts inside the system only, **not a ping for every sale or payment**. Phase 1 best guess: **low stock and out of stock at a place** (the size's "Low stock at", T13), **expiring soon and expired batches that still have stock** (T12, `expiry_warn_days`), **a daily sales summary for the showroom** (bills, Rs, items). Each goes only to people who may see it (`stock.view` / `stock.move`, `expiry.view`, `sales.view_all` or Super Admin); **read/unread per person**; a click opens the page behind it (Stock page `?place=&show=low`, Expiry page, `/sales?period=today&place=`). Phase 2 adds delivery, invoice, money-owed, mismatch and shop alerts. Checks: a size going low at the showroom shows **one** alert (not one per sale) and it **clears** once stock is back above its level; staff without stock or expiry permission don't see those alerts.
 
-   **b. Build sketch:**
-   - Reuse `periodStart()` (add "fiscal year": `fiscalYearOf()` in `nepali-date.ts` gives the start year; Shrawan 1 = BS month 4 day 1) and `PERIODS`.
-   - **Totals in SQL**, not by loading rows: a security-definer `sales_summary(p_from, p_person?)` that leaves out cancelled sales, returns total, bills, pieces, by method (from `sale_payments`), top 5 sizes (from `sale_items`), and checks `sales.view_own` (own) / the new "see others" permission or Super Admin (anyone). Test it on PGlite with sales placed just before and after a period start.
-   - Page: where it lives is a question (below). On the sales list, a seller already sees only their own bills (RLS), which the dashboard can link to (`/sales?period=…`).
-   - Pictures beside top items (`loadPictures()`), and the developer's list rule for any list of sales.
+   **b. Build sketch (choose with the developer where it matters):**
+   - **Low/out stock and expiry are states, not events:** work them out when the bell is read, from `stock_sizes(place)` / `stock_piles()` and `expiry_batches()` (or one new security-definer `my_alerts()` that checks each permission and returns `{key, kind, place, size/batch, since, …}`), so an alert clears by itself when stock comes back. For "one alert per time it goes low", the key needs the moment it went low: e.g. a small `stock_alert_state` table (place, size, state, since) kept by a trigger on `stock_movements` (insert only when the state changes), or `since` = the time of the ledger line that crossed the level.
+   - **Read/unread:** a per-person table `alert_reads (profile_id, alert_key, read_at)` (RLS: own rows only; T9 pattern without soft delete, like the ledger it is just a record), "Mark all read".
+   - **Daily sales summary:** no scheduler needed: an alert per selling place per day, worked out from `sales_summary()` (T24) for **yesterday** (key `sales:<place>:<date>`), so it appears the next morning. Only for people who see everyone's sales.
+   - Bell: a number (unread, "9+" past 9), a list (newest first, a picture beside size alerts, the BS date), each row a link; English and Nepali text; tested rules in a `src/lib/alert-rules.ts` (keys, ordering, which permission sees which kind); PGlite checks for the SQL; e2e with a test size going low and back.
+   - Never cost or profit in an alert.
 
    **c. Ask the developer first (one at a time, best guess first):**
-   - **Where does "My sales" live?** Best guess: at the top of `/sales` (the cards and top items above the bill list, with the period tabs shared); Super Admin gets a "By person" view there. (Other: the Dashboard `/` for staff, or a new menu item.)
-   - **Who gets the two new permissions by default?** Best guess: "See own sales" for Manager and Salesman (everyone who sells); "See everyone's sales" for Manager only.
-   - **Does a cancelled sale count against the person who sold it?** Best guess: no, cancelled sales are left out of every total (shown as a count only).
-   - **Is a returned/cancelled sale's day the sale's day or the cancel's day?** Best guess: the sale simply drops out of its own day's totals.
+   - **Which alerts in Phase 1?** Best guess: the four above (low, out, expiring/expired, yesterday's sales summary).
+   - **Does a cleared alert vanish, or stay (greyed) for a while?** Best guess: low/out/expiry alerts vanish when fixed; the bell keeps the last 30 days of daily summaries.
+   - **Which places?** Best guess: stock alerts for every place (warehouse and showroom), the sales summary only for places that sell.
+   - **When does the daily summary appear?** Best guess: the next morning (yesterday's sales), so no scheduled job is needed. (Other: at a set closing time, which needs Vercel Schedules or a database cron.)
+   - **Who gets the daily summary?** Best guess: Super Admin and "See everyone's sales"; a seller with "See own sales" gets their own day.
 
-2. **Then:** **T25** (alerts in the bell), **T14** (write-offs), then T18–T22.
+2. **Then:** **T14** (write-offs), then T18–T22.
 
 3. **The developer tries on real devices** (on the Vercel address, https, after Vercel has built `main`). Not blocking, but report problems before relying on them:
    - **Android (Chrome):** `/scan` → **Use camera** → allow → hold a printed batch label in the box: card + beep within about a second. Holding still must not read again; another label reads at once. Try a maker's barcode. Screen off and on: the camera comes back. **Then the same on `/pos`** (the green scan button by the search box): each read adds the item.
@@ -496,7 +495,7 @@ Do these in order.
 
 5. **Waiting on the developer / client:** Prem Sir's real login (`pnpm admin:create --email <his email> --name "Prem Sir"`); send Prem Sir [client-questions-2026-12-08.md](client-questions-2026-12-08.md) (16 questions; **3** "does the showroom keep its own stock?" still open; 14–15 about the showroom seeing shop sales and kiosk printing; **16 the receipt's company details**).
 
-6. **Possible later asks:** supplier statements (print), linking a payment to a bill, a supplier filter on the Purchase list, VAT reports; the mockup's "All Categories" dropdown instead of the brand one, a Settings page for places, a searchable size picker on the Stock form; "scan to pick the size" on the Stock form and purchase bill rows; a place on the scan card (so Sell shows only at selling places); single-item returns (Phase 2); a printer choice on the counter; the company phone in the side menu (if the developer wants it there).
+6. **Possible later asks:** fill the Products page's "Top Selling" card from `sales_summary()`; an export on the Sales Dashboard (the mockup's Export Report); supplier statements (print), linking a payment to a bill, a supplier filter on the Purchase list, VAT reports; the mockup's "All Categories" dropdown instead of the brand one, a Settings page for places, a searchable size picker on the Stock form; "scan to pick the size" on the Stock form and purchase bill rows; a place on the scan card (so Sell shows only at selling places); single-item returns (Phase 2); a printer choice on the counter; the company phone in the side menu (if the developer wants it there).
 
 7. **Next.js 16.5.1 is out.** Upgrade only if the developer asks.
 
