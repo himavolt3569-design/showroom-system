@@ -1,4 +1,4 @@
-// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a and T23b add their own). Docker is not
+// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a, T23b and T23c add their own). Docker is not
 // running here, so migrations are tested on PGlite instead of `supabase start`.
 //   cd <scratch folder> && npm i @electric-sql/pglite@0.3
 //   cp <repo>/supabase/checks/pglite-run.mjs . && node pglite-run.mjs <repo>/supabase/migrations
@@ -881,6 +881,92 @@ await check("sales are final; nobody writes them by hand", async ({ q, err }) =>
   ok("cancelling once is the only change (for T23c)", (await err(null, `update public.sales set cancelled_at = now(), cancel_reason = 'Wrong' where id = $1`, [r.id])) === null);
   const e6 = await err(null, `update public.sales set cancelled_at = now(), cancel_reason = 'Again' where id = $1`, [r.id]);
   ok("and only once", /already_cancelled/.test(e6 ?? ""), e6);
+});
+
+
+// ---------------------------------------------------------------- T23c receipt, cancel_sale(), discount %, company details
+
+const cancel = (err, who, id, reason = "Customer changed mind") => err(who, `select public.cancel_sale($1, $2)`, [id, reason]);
+
+await check("cancel_sale(): the stock goes back to the same batches; the sale stays, marked", async ({ q, err }) => {
+  const { sr, early } = await counterSetup(q);
+  await q(null, `insert into public.stock_movements (location_id, variant_id, batch_id, qty, kind, reason) values ($1, $2, null, 2, 'in', null)`, [sr.id, S1]);
+  const r = await sell(q, "manager", sale(sr, {
+    lines: [{ variant_id: S2, qty: 5 }, { variant_id: S1, qty: 3 }], expected_total_paisa: 68000 + 15000,
+    payments: [{ method: "cash", amount_paisa: 83000 }],
+  }));
+  const before = { e1: await pile(q, sr.id, S2, early), l1: await pile(q, sr.id, S2, B2), loose: await pile(q, sr.id, S1, null) };
+  ok("sold: E1 0, L1 8, loose 19", before.e1 === 0 && before.l1 === 8 && before.loose === 19, JSON.stringify(before));
+  ok("manager cancels with a reason", (await cancel(err, "manager", r.id, "  Wrong   item ")) === null);
+  ok("E1 back to 3, L1 back to 10, loose back to 22", (await pile(q, sr.id, S2, early)) === 3 && (await pile(q, sr.id, S2, B2)) === 10 && (await pile(q, sr.id, S1, null)) === 22);
+  const s = (await q(null, `select cancelled_at, cancelled_by, cancel_reason from public.sales where id = $1`, [r.id]))[0];
+  ok("marked, with who and the tidy reason", s.cancelled_at && s.cancelled_by === U.manager && s.cancel_reason === "Wrong item", JSON.stringify(s));
+  const back = await q(null, `select m.qty, m.kind, m.created_by, m.batch_id from public.stock_movements m join public.sale_items i on i.id = m.sale_item_id where i.sale_id = $1 and m.qty > 0`, [r.id]);
+  ok("plus lines: kind sale, tied to the items, by the manager", back.length === 3 && back.every((l) => l.kind === "sale" && l.created_by === U.manager), JSON.stringify(back));
+  const e1 = await cancel(err, "manager", r.id);
+  ok("not twice", /already_cancelled/.test(e1 ?? ""), e1);
+  ok("still 3 plus lines", (await q(null, `select count(*)::int as n from public.stock_movements m join public.sale_items i on i.id = m.sale_item_id where i.sale_id = $1 and m.qty > 0`, [r.id]))[0].n === 3);
+  const log = await q(null, `select actor_id from public.audit_log where table_name = 'sales' and action = 'update' and row_key ->> 'id' = $1::text`, [r.id]);
+  ok("the log names who cancelled", log.length === 1 && log[0].actor_id === U.manager, JSON.stringify(log));
+  const list = await q("store", `select qty, sale_code from public.stock_movement_list(20, $1) where kind = 'sale' and qty > 0`, [sr.id]);
+  ok("movement list shows the plus lines with the sale", list.length === 3 && list.every((l) => l.sale_code === r.code), JSON.stringify(list));
+});
+
+await check("cancel_sale() needs Cancel sales and a reason", async ({ q, err }) => {
+  const { sr } = await counterSetup(q);
+  await q(null, `insert into public.person_permissions (profile_id, permission_key, allowed) values ($1, 'sales.create', true)`, [U.store]);
+  const r = await sell(q, "store", sale(sr, { lines: [{ variant_id: S1, qty: 2 }], expected_total_paisa: 10000, payments: [{ method: "cash", amount_paisa: 10000 }] }));
+  const e1 = await cancel(err, "store", r.id);
+  ok("a seller can't cancel their own sale without the permission", /not_allowed/.test(e1 ?? ""), e1);
+  const e2 = await cancel(err, "accountant", r.id);
+  ok("accountant can't", /not_allowed/.test(e2 ?? ""), e2);
+  const e3 = await cancel(err, "manager", r.id, "   ");
+  ok("an empty reason is refused", /bad_reason/.test(e3 ?? ""), e3);
+  const e4 = await cancel(err, "manager", r.id, "x".repeat(301));
+  ok("a long reason is refused", /bad_reason/.test(e4 ?? ""), e4);
+  const e5 = await cancel(err, "manager", "00000000-0000-4000-8000-0000000000ff");
+  ok("an unknown sale", /not_found/.test(e5 ?? ""), e5);
+  ok("still not cancelled", (await q(null, `select cancelled_at from public.sales where id = $1`, [r.id]))[0].cancelled_at === null);
+  ok("Super Admin can", (await cancel(err, "admin", r.id)) === null);
+  ok("anon can't call it", (await q(null, `select has_function_privilege('anon', 'public.cancel_sale(uuid, text)', 'execute') as x`))[0].x === false);
+  // Stock sold on and gone doesn't block a cancel: it only adds back.
+  const r2 = await sell(q, "manager", sale(sr, { lines: [{ variant_id: S1, qty: 20 }], expected_total_paisa: 100000, payments: [{ method: "cash", amount_paisa: 100000 }] }));
+  ok("the showroom's loose S1 is gone", (await pile(q, sr.id, S1, null)) === 0);
+  ok("a cancel still works", (await cancel(err, "manager", r2.id)) === null && (await pile(q, sr.id, S1, null)) === 20);
+});
+
+await check("discount as a percent is kept and checked", async ({ q, err }) => {
+  const { sr } = await counterSetup(q);
+  const pct = (over) => sale(sr, { discount_paisa: 6800, discount_pct: 10, expected_total_paisa: 61200, payments: [{ method: "cash", amount_paisa: 61200 }], ...over });
+  const r = await sell(q, "admin", pct({}));
+  const s = (await q(null, `select discount_paisa, discount_pct from public.sales where id = $1`, [r.id]))[0];
+  ok("10% of Rs 680 = Rs 68, kept", Number(s.discount_paisa) === 6800 && Number(s.discount_pct) === 10, JSON.stringify(s));
+  const e1 = await trySell(err, "admin", pct({ discount_pct: 12 }));
+  ok("a percent that isn't the amount", /bad_discount/.test(e1 ?? ""), e1);
+  const e2 = await trySell(err, "admin", pct({ discount_pct: 101 }));
+  ok("over 100%", /bad_discount/.test(e2 ?? ""), e2);
+  const e3 = await trySell(err, "admin", pct({ discount_pct: 10.555 }));
+  ok("three decimals", /bad_discount/.test(e3 ?? ""), e3);
+  const e4 = await trySell(err, "admin", pct({ discount_pct: "10" }));
+  ok("not a number", /bad_discount/.test(e4 ?? ""), e4);
+  const half = await sell(q, "admin", sale(sr, { lines: [{ variant_id: S1, qty: 4 }], discount_paisa: 2500, discount_pct: 12.5, expected_total_paisa: 17500, payments: [{ method: "cash", amount_paisa: 17500 }] }));
+  ok("12.5%", Number((await q(null, `select discount_pct from public.sales where id = $1`, [half.id]))[0].discount_pct) === 12.5);
+  const rs = await sell(q, "admin", sale(sr, { lines: [{ variant_id: S1, qty: 2 }], discount_paisa: 3000, expected_total_paisa: 7000, payments: [{ method: "cash", amount_paisa: 7000 }] }));
+  ok("a Rs discount keeps no percent", (await q(null, `select discount_pct from public.sales where id = $1`, [rs.id]))[0].discount_pct === null);
+  const e5 = await trySell(err, "manager", pct({}));
+  ok("still needs Give discounts", /no_discount/.test(e5 ?? ""), e5);
+});
+
+await check("company details: everyone reads, only Super Admin writes", async ({ q, err }) => {
+  ok("Super Admin types them", (await err("admin", `update public.company_settings set company_name = 'Prem Udhyog', company_address = 'Butwal', company_phone = '071-540000', company_pan = '123456789' where id`)) === null);
+  const row = (await q("store", `select company_name, company_phone, company_pan from public.company_settings`))[0];
+  ok("anyone logged in reads them", row.company_name === "Prem Udhyog" && row.company_pan === "123456789", JSON.stringify(row));
+  const changed = await q("manager", `update public.company_settings set company_name = 'X' where id returning id`);
+  ok("a manager changes nothing", changed.length === 0);
+  const e1 = await err("admin", `update public.company_settings set company_pan = '12345' where id`);
+  ok("a PAN is 9 digits", e1 !== null, e1);
+  const e2 = await err("admin", `update public.company_settings set company_name = '' where id`);
+  ok("no empty name (null instead)", e2 !== null, e2);
 });
 
 console.log(`${passed} passed, ${failed} failed`);

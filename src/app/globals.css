@@ -137,24 +137,29 @@
 }
 
 /*
- * Barcode labels (T16): while printing, the page holds only the labels. The
- * label page puts them in <body> as #label-print just before the print window
- * opens; everything else (menu, top bar, the page itself) is hidden.
+ * Barcode labels (T16) and receipts (T23c): while printing, the page holds
+ * only the labels or the receipt. The page puts them in <body> as
+ * #label-print or #receipt-print; everything else (menu, top bar, the page
+ * itself) is hidden.
  */
-#label-print {
+#label-print,
+#receipt-print {
   display: none;
 }
 
 @media print {
-  body:has(> #label-print) {
+  body:has(> #label-print),
+  body:has(> #receipt-print) {
     background: #fff;
   }
 
-  body:has(> #label-print) > :not(#label-print) {
+  body:has(> #label-print) > :not(#label-print),
+  body:has(> #receipt-print) > :not(#receipt-print) {
     display: none !important;
   }
 
-  #label-print {
+  #label-print,
+  #receipt-print {
     display: block;
   }
 }

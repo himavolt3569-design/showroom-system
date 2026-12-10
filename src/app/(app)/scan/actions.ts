@@ -5,6 +5,7 @@ import { nameKey } from "@/lib/catalog-rules";
 import { can } from "@/lib/permissions";
 import { pickPicture } from "@/lib/pictures";
 import { findByCode, nepalToday, scanAllowed, type ScanAllowed, type ScanResult } from "@/lib/scan";
+import { isSaleCode } from "@/lib/receipt-rules";
 import { isOurCode, tidyScan } from "@/lib/scan-rules";
 import { isUuid } from "@/lib/staff";
 import { createClient } from "@/lib/supabase/server";
@@ -15,13 +16,22 @@ import { createClient } from "@/lib/supabase/server";
 
 export type ScanAnswer =
   | { ok: true; result: ScanResult; allowed: ScanAllowed; /** Nepal's today, AD "2026-12-09". */ today: string }
-  | { ok: false; reason: "badCode" | "failed" };
+  | { ok: false; reason: "badCode" | "failed" }
+  /** A receipt's QR (T23c): the sale with that bill number, for someone who may read it. */
+  | { ok: "sale"; id: string };
 
 /** Looks up what a camera or scanner read (or what was typed). */
 export async function scanCode(raw: string): Promise<ScanAnswer> {
   const code = tidyScan(String(raw ?? ""));
   if (!code) return { ok: false, reason: "badCode" };
   try {
+    if (isSaleCode(code)) {
+      // RLS: only the seller, "Cancel sales" and Super Admin find it; others
+      // look it up as an item code, like any other code.
+      const supabase = await createClient();
+      const { data } = await supabase.from("sales").select("id").eq("code", code).maybeSingle();
+      if (data) return { ok: "sale", id: (data as { id: string }).id };
+    }
     const [result, allowed, today] = await Promise.all([findByCode(code), scanAllowed(), nepalToday()]);
     return { ok: true, result, allowed, today };
   } catch (e) {

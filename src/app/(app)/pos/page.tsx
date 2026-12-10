@@ -3,7 +3,9 @@ import { PageSkeleton } from "@/components/coming-soon";
 import { nepalToday } from "@/lib/batches";
 import { messagesFor } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
+import { loadPrinterSwitches } from "@/lib/labels";
 import { can } from "@/lib/permissions";
+import { receiptPrinters } from "@/lib/receipt-rules";
 import { loadCounterItems, salesVatOn } from "@/lib/sales";
 import { loadPlaces } from "@/lib/stock";
 import { Counter } from "./counter";
@@ -47,8 +49,8 @@ async function PosContent({ searchParams }: Pick<PageProps<"/pos">, "searchParam
   if (places.length === 0) return notice(text.noPlace);
   const place = places.find((p) => p.id === one(params.place)) ?? places[0];
 
-  const [items, today, vatSwitch, canDiscount, canSellExpired] = await Promise.all([
-    loadCounterItems(place.id), nepalToday(), salesVatOn(), can("discounts.give"), can("sales.expired"),
+  const [items, today, vatSwitch, canDiscount, canSellExpired, printers] = await Promise.all([
+    loadCounterItems(place.id), nepalToday(), salesVatOn(), can("discounts.give"), can("sales.expired"), loadPrinterSwitches(),
   ]);
 
   return (
@@ -63,8 +65,10 @@ async function PosContent({ searchParams }: Pick<PageProps<"/pos">, "searchParam
       vatCharged={vatSwitch && place.vatOn}
       canDiscount={canDiscount}
       canSellExpired={canSellExpired}
+      printer={receiptPrinters(printers)[0]}
       lang={lang}
-      text={{ pos: text, expiry: messages.expiry, scan: messages.scan, units: { unitOne: messages.stock.unitOne, unitMany: messages.stock.unitMany } }}
+      text={{ pos: text, expiry: messages.expiry, scan: messages.scan, units: { unitOne: messages.stock.unitOne, unitMany: messages.stock.unitMany },
+        receipt: { ...messages.sales.receipt, methods: text.methods, oneSize: messages.stock.oneSize } }}
     />
   );
 }

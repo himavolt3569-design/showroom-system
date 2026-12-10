@@ -5,14 +5,16 @@ import { messagesFor } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { loadPrinterSwitches } from "@/lib/labels";
 import { purchasesOn } from "@/lib/purchases";
-import { salesVatOn } from "@/lib/sales";
+import { loadCompany, salesVatOn } from "@/lib/sales";
 import { loadPlaces } from "@/lib/stock";
+import { CompanyDetailsForm } from "./company-details";
 import { CompanySwitches } from "./company-switches";
 import { placeRows, printerRows, salesRows } from "./settings-ui";
 
 // Settings → General (T15): rules for the whole company, one card. The first
 // rule is "Suppliers and purchase bills", then VAT on sales and each place's
-// switches (T23), then the printers (T16).
+// switches (T23), then the printers (T16). Below it, the company's details
+// for receipts (T23c).
 // Everyone logged in can read them; only Super Admin changes them.
 
 export default function GeneralSettingsPage() {
@@ -24,8 +26,8 @@ export default function GeneralSettingsPage() {
 }
 
 async function GeneralSettings() {
-  const [me, lang, suppliersOn, printers, vatOn, places] = await Promise.all([
-    getCurrentUser(), getLang(), purchasesOn(), loadPrinterSwitches(), salesVatOn(), loadPlaces(),
+  const [me, lang, suppliersOn, printers, vatOn, places, company] = await Promise.all([
+    getCurrentUser(), getLang(), purchasesOn(), loadPrinterSwitches(), salesVatOn(), loadPlaces(), loadCompany(),
   ]);
   const { settings: text, nav } = messagesFor(lang);
   const isAdmin = me.role === "super_admin";
@@ -59,6 +61,26 @@ async function GeneralSettings() {
                 ))}
               </div>
             ))}
+            <p className="mt-3 text-caption text-text-muted">{text.onlyAdmin}</p>
+          </>
+        )}
+      </section>
+
+      <section aria-labelledby="company-details" className="mt-4 rounded-card bg-surface p-4 shadow-card md:p-5">
+        <h2 id="company-details" className="text-heading">{text.companyTitle}</h2>
+        <p className="text-body-sm text-text-muted">{text.companyNote}</p>
+        {isAdmin ? (
+          <CompanyDetailsForm company={company} text={text} />
+        ) : (
+          <>
+            <dl className="mt-3 grid gap-2 text-body-sm md:grid-cols-2">
+              {[[text.companyName, company.name], [text.companyPhone, company.phone], [text.companyAddress, company.address], [text.companyPan, company.pan]].map(([label, value]) => (
+                <div key={label} className="border-b border-divider pb-2">
+                  <dt className="text-caption text-text-muted">{label}</dt>
+                  <dd className="font-medium">{value ?? text.companyNotSet}</dd>
+                </div>
+              ))}
+            </dl>
             <p className="mt-3 text-caption text-text-muted">{text.onlyAdmin}</p>
           </>
         )}

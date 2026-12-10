@@ -67,3 +67,26 @@ export async function setPlaceSwitch(placeId: string, column: keyof typeof PLACE
   revalidatePath("/", "layout");
   return { ok: true };
 }
+
+export type CompanyDetails = { name: string; address: string; phone: string; pan: string };
+export type CompanyFail = "badPan" | "tooLong" | "failed";
+
+/** The company's name, address, phone and PAN for receipts (T23c). Empty boxes are cleared. */
+export async function setCompanyDetails(d: CompanyDetails): Promise<{ ok: true } | { ok: false; reason: CompanyFail }> {
+  await requireSuperAdmin();
+  const tidy = (v: unknown) => String(v ?? "").trim().replace(/\s+/g, " ") || null;
+  const row = { company_name: tidy(d.name), company_address: tidy(d.address), company_phone: tidy(d.phone), company_pan: tidy(d.pan) };
+  if (row.company_pan !== null && !/^[0-9]{9}$/.test(row.company_pan)) return { ok: false, reason: "badPan" };
+  if ((row.company_name?.length ?? 0) > 80 || (row.company_address?.length ?? 0) > 160 || (row.company_phone?.length ?? 0) > 60) {
+    return { ok: false, reason: "tooLong" };
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("company_settings").update(row).eq("id", true).select("id");
+  if (error || !data?.length) {
+    console.error("setCompanyDetails:", error?.code, error?.message ?? "no row");
+    return { ok: false, reason: "failed" };
+  }
+  revalidatePath("/settings");
+  revalidatePath("/sales", "layout");
+  return { ok: true };
+}

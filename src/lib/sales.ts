@@ -1,13 +1,17 @@
 import "server-only";
+import QRCode from "qrcode";
 import { cache } from "react";
 import { getCurrentUser } from "./auth";
-import { loadPictures } from "./pictures";
+import { loadItemPreviews, loadPictures, loadSizeNames, type ItemPreview } from "./pictures";
 import type { QtyPrice, Unit } from "./product-rules";
-import type { CounterItem } from "./sale-rules";
+import { loadPeopleNames } from "./purchases";
+import type { ReceiptData, SetPart } from "./receipt-rules";
+import { PAY_METHODS, type CounterItem, type PayMethod } from "./sale-rules";
+import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
 
 // Sales at the counter (T23). T23a: the company's VAT-on-sales switch; T23b:
-// what the counter sells.
+// what the counter sells; T23c: the sales list, one sale and its receipt.
 
 /** VAT on sales is switched on for the company (Settings → General). Read once per request. */
 export const salesVatOn = cache(async (): Promise<boolean> => {
@@ -57,4 +61,268 @@ export async function loadCounterItems(placeId: string): Promise<CounterItem[]> 
     looseQty: Number(r.loose_qty),
     batches: r.batches.map((b) => ({ id: b.id, code: b.code, batchNo: b.batch_no, expiresOn: b.expires_on, qty: Number(b.qty), seq: b.seq })),
   }));
+}
+
+// ---------------------------------------------------------------- Receipts and the sales list (T23c)
+
+/** The company's details for the top of a receipt (Settings → General). Read once per request. */
+export type Company = { name: string | null; address: string | null; phone: string | null; pan: string | null };
+
+export const loadCompany = cache(async (): Promise<Company> => {
+  await getCurrentUser();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("company_settings")
+    .select("company_name, company_address, company_phone, company_pan")
+    .maybeSingle();
+  if (error) throw new Error(`Couldn't read company settings: ${error.message}`);
+  const row = data as { company_name: string | null; company_address: string | null; company_phone: string | null; company_pan: string | null } | null;
+  return { name: row?.company_name ?? null, address: row?.company_address ?? null, phone: row?.company_phone ?? null, pan: row?.company_pan ?? null };
+});
+
+/** Every place's name, deleted ones too (old sales keep theirs). */
+const loadPlaceNames = cache(async (): Promise<Map<string, string>> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("locations").select("id, name");
+  if (error) throw new Error(`Couldn't read the places: ${error.message}`);
+  return new Map((data as { id: string; name: string }[]).map((p) => [p.id, p.name]));
+});
+
+/** One row of the sales list. */
+export type SaleRow = {
+  id: string;
+  code: string;
+  createdAt: string;
+  placeId: string;
+  placeName: string;
+  total: number;
+  cancelled: boolean;
+  seller: string | null;
+  customerName: string | null;
+  /** How it was paid, in the counter's order. */
+  methods: PayMethod[];
+  items: ItemPreview[];
+  /** Pieces sold (all lines added up). */
+  pieces: number;
+};
+
+/** Most rows the list shows at once; the number cards add up the same rows. */
+export const SALES_LIST_MAX = 1000;
+
+type SaleListRow = {
+  id: string; code: string; created_at: string; location_id: string; total_paisa: number | string;
+  cancelled_at: string | null; sold_by: string | null; customer_name: string | null;
+  sale_payments: { method: PayMethod; amount_paisa: number | string }[];
+};
+
+/**
+ * Sales from `from` (ISO; null = all), newest first, at one place or all.
+ * Read as the logged-in person: a seller gets their own sales only, "Cancel
+ * sales" and Super Admin get all (RLS).
+ */
+export async function loadSales(from: string | null, placeId: string | null): Promise<SaleRow[]> {
+  const supabase = await createClient();
+  let query = supabase
+    .from("sales")
+    .select("id, code, created_at, location_id, total_paisa, cancelled_at, sold_by, customer_name, sale_payments(method, amount_paisa)")
+    .order("created_at", { ascending: false })
+    .limit(SALES_LIST_MAX);
+  if (from) query = query.gte("created_at", from);
+  if (placeId) query = query.eq("location_id", placeId);
+  const { data, error } = await query;
+  if (error) throw new Error(`Couldn't read the sales: ${error.message}`);
+  const rows = data as unknown as SaleListRow[];
+  const [places, people, items] = await Promise.all([
+    loadPlaceNames(),
+    loadPeopleNames(rows.map((r) => r.sold_by)),
+    loadItemPreviews({ table: "sale_items", parent: "sale_id" }, rows.map((r) => r.id)),
+  ]);
+  return rows.map((r) => {
+    const list = items.get(r.id) ?? [];
+    return {
+      id: r.id,
+      code: r.code,
+      createdAt: r.created_at,
+      placeId: r.location_id,
+      placeName: places.get(r.location_id) ?? "—",
+      total: Number(r.total_paisa),
+      cancelled: r.cancelled_at !== null,
+      seller: r.sold_by ? (people.get(r.sold_by) ?? null) : null,
+      customerName: r.customer_name,
+      methods: PAY_METHODS.filter((m) => r.sale_payments.some((p) => p.method === m)),
+      items: list,
+      pieces: list.reduce((sum, i) => sum + i.qty, 0),
+    };
+  });
+}
+
+/** A line of one sale, with the batches it was sold from (from the ledger). */
+export type SaleLine = {
+  itemId: string;
+  variantId: string;
+  productId: string;
+  productName: string;
+  size: string | null;
+  unit: Unit;
+  variantCode: string;
+  photoUrl: string | null;
+  qty: number;
+  /** The size's price at the time of the sale. */
+  price: number;
+  typedPrice: number | null;
+  parts: SetPart[];
+  line: number;
+  expiredReason: string | null;
+  batches: { batchNo: string | null; expiresOn: string | null; qty: number }[];
+};
+
+export type SaleDetail = {
+  id: string;
+  code: string;
+  createdAt: string;
+  placeId: string;
+  placeName: string;
+  subtotal: number;
+  discount: number;
+  discountPct: number | null;
+  total: number;
+  vatCharged: boolean;
+  vat: number;
+  cashReceived: number | null;
+  change: number;
+  customerName: string | null;
+  customerPhone: string | null;
+  note: string | null;
+  soldBy: string | null;
+  sellerName: string | null;
+  cancelledAt: string | null;
+  cancelledByName: string | null;
+  cancelReason: string | null;
+  payments: { method: PayMethod; amount: number }[];
+  lines: SaleLine[];
+};
+
+type SaleFull = {
+  id: string; code: string; created_at: string; location_id: string;
+  subtotal_paisa: number | string; discount_paisa: number | string; discount_pct: number | string | null; total_paisa: number | string;
+  vat_charged: boolean; vat_paisa: number | string; cash_received_paisa: number | string | null; change_paisa: number | string;
+  customer_name: string | null; customer_phone: string | null; note: string | null; sold_by: string | null;
+  cancelled_at: string | null; cancelled_by: string | null; cancel_reason: string | null;
+  sale_payments: { method: PayMethod; amount_paisa: number | string }[];
+  sale_items: {
+    id: string; variant_id: string; qty: number; price_paisa: number | string; typed_price_paisa: number | string | null;
+    sets_used: SetPart[]; line_paisa: number | string; expired_reason: string | null; sort: number;
+  }[];
+};
+
+/**
+ * One sale with its lines, payments and batches, or null when it doesn't
+ * exist or the logged-in person may not read it (RLS). `by` is its id or its
+ * bill number (S0001, from a receipt's QR).
+ */
+export async function loadSale(by: { id: string } | { code: string }): Promise<SaleDetail | null> {
+  const supabase = await createClient();
+  const query = supabase.from("sales").select(
+    "id, code, created_at, location_id, subtotal_paisa, discount_paisa, discount_pct, total_paisa, vat_charged, vat_paisa, cash_received_paisa, change_paisa, customer_name, customer_phone, note, sold_by, cancelled_at, cancelled_by, cancel_reason, sale_payments(method, amount_paisa), sale_items(id, variant_id, qty, price_paisa, typed_price_paisa, sets_used, line_paisa, expired_reason, sort)",
+  );
+  const { data, error } = await ("id" in by ? query.eq("id", by.id) : query.eq("code", by.code)).maybeSingle();
+  if (error) throw new Error(`Couldn't read the sale: ${error.message}`);
+  if (!data) return null;
+  const s = data as unknown as SaleFull;
+  const items = [...s.sale_items].sort((a, b) => a.sort - b.sort);
+
+  // Which batches each line was sold from. The sale is readable (above), so
+  // its own ledger lines are read with the secret key: sellers may not see
+  // the stock ledger, but they may see what they sold.
+  const admin = createAdminClient();
+  const [ledger, places, people, names, picture] = await Promise.all([
+    items.length
+      ? admin.from("stock_movements").select("sale_item_id, qty, product_batches(batch_no, expires_on)").in("sale_item_id", items.map((i) => i.id)).lt("qty", 0)
+      : Promise.resolve({ data: [], error: null }),
+    loadPlaceNames(),
+    loadPeopleNames([s.sold_by, s.cancelled_by]),
+    loadSizeNames(),
+    loadPictures(),
+  ]);
+  if (ledger.error) throw new Error(`Couldn't read the sale's batches: ${ledger.error.message}`);
+  const batches = new Map<string, SaleLine["batches"]>();
+  for (const m of ledger.data as unknown as { sale_item_id: string; qty: number; product_batches: { batch_no: string; expires_on: string | null } | null }[]) {
+    const list = batches.get(m.sale_item_id) ?? [];
+    list.push({ batchNo: m.product_batches?.batch_no ?? null, expiresOn: m.product_batches?.expires_on ?? null, qty: -m.qty });
+    batches.set(m.sale_item_id, list);
+  }
+
+  return {
+    id: s.id,
+    code: s.code,
+    createdAt: s.created_at,
+    placeId: s.location_id,
+    placeName: places.get(s.location_id) ?? "—",
+    subtotal: Number(s.subtotal_paisa),
+    discount: Number(s.discount_paisa),
+    discountPct: s.discount_pct === null ? null : Number(s.discount_pct),
+    total: Number(s.total_paisa),
+    vatCharged: s.vat_charged,
+    vat: Number(s.vat_paisa),
+    cashReceived: s.cash_received_paisa === null ? null : Number(s.cash_received_paisa),
+    change: Number(s.change_paisa),
+    customerName: s.customer_name,
+    customerPhone: s.customer_phone,
+    note: s.note,
+    soldBy: s.sold_by,
+    sellerName: s.sold_by ? (people.get(s.sold_by) ?? null) : null,
+    cancelledAt: s.cancelled_at,
+    cancelledByName: s.cancelled_by ? (people.get(s.cancelled_by) ?? null) : null,
+    cancelReason: s.cancel_reason,
+    payments: PAY_METHODS.flatMap((m) => s.sale_payments.filter((p) => p.method === m).map((p) => ({ method: m, amount: Number(p.amount_paisa) }))),
+    lines: items.map((i) => {
+      const name = names.get(i.variant_id);
+      return {
+        itemId: i.id,
+        variantId: i.variant_id,
+        productId: name?.productId ?? "",
+        productName: name?.productName ?? "—",
+        size: name?.size ?? null,
+        unit: name?.unit ?? "piece",
+        variantCode: name?.code ?? "",
+        photoUrl: name ? picture(name.productId) : null,
+        qty: i.qty,
+        price: Number(i.price_paisa),
+        typedPrice: i.typed_price_paisa === null ? null : Number(i.typed_price_paisa),
+        parts: (i.sets_used ?? []).map((p) => ({ qty: Number(p.qty), count: Number(p.count), price: Number(p.price) })),
+        line: Number(i.line_paisa),
+        expiredReason: i.expired_reason,
+        batches: batches.get(i.id) ?? [],
+      };
+    }),
+  };
+}
+
+/** The receipt of a sale: the sale, the company's details and a QR holding the bill number. */
+export async function receiptOf(sale: SaleDetail, oneSize: string): Promise<ReceiptData> {
+  const [company, qrSvg] = await Promise.all([
+    loadCompany(),
+    QRCode.toString(sale.code, { type: "svg", margin: 0, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } }),
+  ]);
+  return {
+    code: sale.code,
+    createdAt: sale.createdAt,
+    place: sale.placeName,
+    company,
+    lines: sale.lines.map((l) => ({ name: `${l.productName} ${l.size ?? oneSize}`, qty: l.qty, parts: l.parts, line: l.line })),
+    subtotal: sale.subtotal,
+    discount: sale.discount,
+    discountPct: sale.discountPct,
+    total: sale.total,
+    vatCharged: sale.vatCharged,
+    vat: sale.vat,
+    payments: sale.payments,
+    cashReceived: sale.cashReceived,
+    change: sale.change,
+    seller: sale.sellerName,
+    customerName: sale.customerName,
+    customerPhone: sale.customerPhone,
+    cancelled: sale.cancelledAt !== null,
+    qrSvg,
+  };
 }

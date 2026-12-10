@@ -266,10 +266,21 @@ export function quickCash(cashPart: number): number[] {
  * amount. Null when it isn't a percent from 0 to 100 with at most 2 decimals.
  */
 export function discountFromPct(subtotal: number, pctText: string): number | null {
+  const pct = parsePct(pctText);
+  if (pct === null) return null;
+  // In hundredths of a percent, so the answer is exact (as save_sale() works it out).
+  return Math.round((subtotal * Math.round(pct * 100)) / 10000);
+}
+
+/**
+ * The percent typed (12.5 for "12.5%"): 0 for an empty box, null when it
+ * isn't a percent from 0 to 100 with at most 2 decimals. Sent with the sale
+ * so the receipt can say "Discount (12.5%)" (T23c).
+ */
+export function parsePct(pctText: string): number | null {
   const clean = pctText.trim().replace(/%$/, "").trim();
   if (!clean) return 0;
   if (!/^\d{1,3}(\.\d{1,2})?$/.test(clean)) return null;
   const pct = Number(clean);
-  if (pct > 100) return null;
-  return Math.round((subtotal * pct) / 100);
+  return pct > 100 ? null : pct;
 }

@@ -1,8 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { messagesFor } from "@/lib/i18n";
+import { getLang } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
-import { loadCounterItems } from "@/lib/sales";
+import type { ReceiptData } from "@/lib/receipt-rules";
+import { loadCounterItems, loadSale, receiptOf } from "@/lib/sales";
 import type { CounterItem, PayMethod } from "@/lib/sale-rules";
 import { createClient } from "@/lib/supabase/server";
 
@@ -16,6 +19,8 @@ export type SalePayload = {
   locationId: string;
   expectedTotal: number;
   discount: number;
+  /** The percent typed for the discount (T23c), or null when it was typed in Rs. */
+  discountPct: number | null;
   lines: { variantId: string; qty: number; typedPrice: number | null; expiredReason: string | null; batches: { batchId: string; qty: number }[] }[];
   payments: { method: PayMethod; amount: number }[];
   cashReceived: number | null;
@@ -28,7 +33,7 @@ export type SaleFail =
   | "noDiscount" | "badDiscount" | "noPriceChange" | "overMrp" | "noExpired" | "notPaid" | "cashShort" | "badPayment" | "badCustomer" | "failed";
 
 export type SaleResult =
-  | { ok: true; id: string; code: string; total: number; change: number; items: CounterItem[] }
+  | { ok: true; id: string; code: string; total: number; change: number; items: CounterItem[]; /** Null if it couldn't be read back: print it from the sale's page. */ receipt: ReceiptData | null }
   | { ok: false; reason: SaleFail; detail: number | null; items: CounterItem[] | null };
 
 const REASONS: [string, SaleFail][] = [
@@ -61,6 +66,7 @@ export async function sell(p: SalePayload): Promise<SaleResult> {
       location_id: p.locationId,
       expected_total_paisa: p.expectedTotal,
       discount_paisa: p.discount,
+      discount_pct: p.discountPct,
       customer_name: p.customerName,
       customer_phone: p.customerPhone,
       lines: p.lines.map((l) => ({
@@ -80,6 +86,19 @@ export async function sell(p: SalePayload): Promise<SaleResult> {
     return { ok: false, reason: reasonOf(error), detail, items: await loadCounterItems(p.locationId) };
   }
   revalidatePath("/inventory", "layout");
+  revalidatePath("/sales", "layout");
   const saved = data as { id: string; code: string; total_paisa: number; change_paisa: number };
-  return { ok: true, id: saved.id, code: saved.code, total: Number(saved.total_paisa), change: Number(saved.change_paisa), items: await loadCounterItems(p.locationId) };
+  const [items, receipt] = await Promise.all([loadCounterItems(p.locationId), savedReceipt(saved.id)]);
+  return { ok: true, id: saved.id, code: saved.code, total: Number(saved.total_paisa), change: Number(saved.change_paisa), items, receipt };
+}
+
+/** The receipt of a sale just saved, to print at once (T23c). The sale is saved even if this fails. */
+async function savedReceipt(id: string): Promise<ReceiptData | null> {
+  try {
+    const [sale, lang] = await Promise.all([loadSale({ id }), getLang()]);
+    return sale ? await receiptOf(sale, messagesFor(lang).stock.oneSize) : null;
+  } catch (e) {
+    console.error("sell: receipt:", e instanceof Error ? e.message : e);
+    return null;
+  }
 }

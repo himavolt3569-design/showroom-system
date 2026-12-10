@@ -61,3 +61,8 @@ Write his answer under each question. **If he isn't sure, use the default.**
     *If unsure:* (a). Each place keeps its own stock; you, and the people you switch on, see every shop's sales and stock. Agents see only their own shops' sales and stock, and only if you switch that on.
 15. **The bill should print by itself when you press Sell. Is it OK if the counter computer runs Chrome in a special "print straight away" mode?** (We set it up once; the setup guide shows how. Without it, the print window opens and staff press Print.)
     *If unsure:* yes, on the counter computer. On phones the print window opens.
+
+## G. Added 2026-12-10: the receipt
+
+16. **What should the top of the counter receipt say? Please give: the company name, the address, the phone number, and the PAN / VAT number.** (You can also type them yourself on Settings → General.)
+    *If unsure:* until you give them, the receipt says "PasalPal" and shows no address, phone or PAN.

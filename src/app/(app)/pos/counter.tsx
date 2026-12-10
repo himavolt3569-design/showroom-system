@@ -1,18 +1,21 @@
 "use client";
 
-import { CircleAlert, CircleCheck, CreditCard, Minus, Plus, ScanBarcode, Search, Store, Trash2, X } from "lucide-react";
+import { CircleAlert, CircleCheck, CreditCard, Minus, Plus, Printer as PrinterIcon, ReceiptText, ScanBarcode, Search, Store, Trash2, X } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import { ExpiryBadge } from "@/components/expiry-badge";
 import { PlacePicker } from "@/components/place-picker";
+import { ReceiptPrint, type ReceiptText as ReceiptWords } from "@/components/receipt";
 import { CameraView } from "@/components/scanner/scan-panel";
 import type { ScanText, Units } from "@/components/scanner/scan-card";
 import { expiryState, parseDay } from "@/lib/expiry";
 import { formatRs } from "@/lib/format";
 import { fill, type Lang, type Messages } from "@/lib/i18n";
+import type { Printer } from "@/lib/label-rules";
 import { adToBs, formatBs } from "@/lib/nepali-date";
 import { rsToPaisa } from "@/lib/product-rules";
 import {
-  PAY_METHODS, addScan, billTotals, checkCustomer, checkPayments, discountFromPct, lineTotal, matchCode, pickBatches, quickCash, setLineQty, usableQty,
+  PAY_METHODS, addScan, billTotals, checkCustomer, checkPayments, discountFromPct, lineTotal, matchCode, parsePct, pickBatches, quickCash, setLineQty, usableQty,
   type BillLine, type CounterItem, type PayMethod, type Payment,
 } from "@/lib/sale-rules";
 import { tidyScan } from "@/lib/scan-rules";
@@ -25,8 +28,11 @@ import { sell, type SaleResult } from "./actions";
 // or a tap on a tile) is matched here at once and adds the item or 1 to its
 // line, and the totals follow. Sell sends the bill to save_sale(), which
 // works it all out again. The layout copies the brand board's tablet POS.
+// After Sell the receipt prints at once (T23c): the print window opens by
+// itself, on the first receipt printer switched on (80mm, 58mm, then A4).
 
-type Text = { pos: Messages["pos"]; expiry: Messages["expiry"]; scan: ScanText; units: Units };
+type Text = { pos: Messages["pos"]; expiry: Messages["expiry"]; scan: ScanText; units: Units; receipt: ReceiptWords };
+type Sold = Extract<SaleResult, { ok: true }>;
 type Note = { good: boolean; text: string } | null;
 type PayChoice = PayMethod | "mixed";
 type DiscountMode = "rs" | "pct";
@@ -39,7 +45,7 @@ const field =
 const itemName = (item: CounterItem) => (item.size ? `${item.productName} · ${item.size}` : item.productName);
 const inStock = (item: CounterItem) => item.looseQty + item.batches.reduce((sum, b) => sum + b.qty, 0);
 
-export function Counter({ places, placeId, startItems, startCode, today, vatCharged, canDiscount, canSellExpired, lang, text }: {
+export function Counter({ places, placeId, startItems, startCode, today, vatCharged, canDiscount, canSellExpired, printer, lang, text }: {
   places: { id: string; name: string; href: string }[];
   placeId: string;
   startItems: CounterItem[];
@@ -48,6 +54,8 @@ export function Counter({ places, placeId, startItems, startCode, today, vatChar
   vatCharged: boolean;
   canDiscount: boolean;
   canSellExpired: boolean;
+  /** Where receipts print. */
+  printer: Printer;
   lang: Lang;
   text: Text;
 }) {
@@ -66,6 +74,9 @@ export function Counter({ places, placeId, startItems, startCode, today, vatChar
   const [discountMode, setDiscountMode] = useState<DiscountMode>("rs");
   const [askExpired, setAskExpired] = useState<{ item: CounterItem; batchId: string | null } | null>(null);
   const [payRound, setPayRound] = useState(0);
+  // The last sale, its receipt, and a count that prints it each time it goes up.
+  const [lastSale, setLastSale] = useState<Sold | null>(null);
+  const [printRound, setPrintRound] = useState(0);
 
   const byId = useMemo(() => new Map(items.map((i) => [i.variantId, i])), [items]);
   const priced = lines.flatMap((line) => {
@@ -75,6 +86,8 @@ export function Counter({ places, placeId, startItems, startCode, today, vatChar
   const subtotal = priced.reduce((sum, p) => sum + p.price.total, 0);
   // One discount for the bill, typed in Rs or as a percent of the subtotal; the sale keeps Rs.
   const discount = discountMode === "pct" ? discountFromPct(subtotal, discountText) : rsToPaisa(discountText) ?? 0;
+  // Kept with the sale so the receipt says "Discount (10%)".
+  const discountPct = discountMode === "pct" && discount ? parsePct(discountText) : null;
   const discountOk = discount !== null && Number.isInteger(discount) && discount >= 0;
   const discountTooBig = discountOk && discount > subtotal;
   const totals = billTotals(priced.map((p) => p.price.total), discountOk ? discount : 0, vatCharged);
@@ -162,8 +175,10 @@ export function Counter({ places, placeId, startItems, startCode, today, vatChar
   function openPay() {
     setPayRound((r) => r + 1); // a fresh box each time; it opens itself
   }
-  function sold(result: Extract<SaleResult, { ok: true }>) {
+  function sold(result: Sold) {
     payDialog.current?.close();
+    setLastSale(result);
+    if (result.receipt) setPrintRound((r) => r + 1);
     setItems(result.items);
     setLines([]);
     setDiscountText("");
@@ -205,15 +220,21 @@ export function Counter({ places, placeId, startItems, startCode, today, vatChar
     <div className="pb-24 lg:pb-0">
       <div className="mt-2 mb-3 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-title">{t.title}</h1>
-        {places.length > 1 ? (
-          <PlacePicker places={places} value={placeId} label={t.place} />
-        ) : (
-          <p className="flex items-center gap-2 text-body font-medium">
-            <Store size={20} strokeWidth={1.9} aria-hidden="true" className="text-green" />
-            <span className="sr-only">{t.place}: </span>
-            {places[0].name}
-          </p>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {places.length > 1 ? (
+            <PlacePicker places={places} value={placeId} label={t.place} />
+          ) : (
+            <p className="flex items-center gap-2 text-body font-medium">
+              <Store size={20} strokeWidth={1.9} aria-hidden="true" className="text-green" />
+              <span className="sr-only">{t.place}: </span>
+              {places[0].name}
+            </p>
+          )}
+          <Link href={`/sales?place=${placeId}`} className={secondaryButton}>
+            <ReceiptText size={18} strokeWidth={1.9} aria-hidden="true" />
+            {t.salesLink}
+          </Link>
+        </div>
       </div>
 
       <div className="flex items-start gap-4">
@@ -267,6 +288,17 @@ export function Counter({ places, placeId, startItems, startCode, today, vatChar
                   ? <CircleCheck size={18} strokeWidth={1.9} aria-hidden="true" className="mt-0.5 shrink-0" />
                   : <CircleAlert size={18} strokeWidth={1.9} aria-hidden="true" className="mt-0.5 shrink-0" />}
                 {note.text}
+              </p>
+            )}
+            {lastSale && lines.length === 0 && (
+              <p className="mt-1.5 flex flex-wrap gap-2">
+                {lastSale.receipt && (
+                  <button type="button" onClick={() => setPrintRound((r) => r + 1)} className={smallButton}>
+                    <PrinterIcon size={16} strokeWidth={1.9} aria-hidden="true" />
+                    {t.printReceipt}
+                  </button>
+                )}
+                <Link href={`/sales/${lastSale.id}`} className={smallButton}>{fill(t.openSale, { code: lastSale.code })}</Link>
               </p>
             )}
           </div>
@@ -345,7 +377,12 @@ export function Counter({ places, placeId, startItems, startCode, today, vatChar
         text={t}
         onSold={sold}
         onItems={setItems}
+        discountPct={discountPct}
       />
+
+      {lastSale?.receipt && (
+        <ReceiptPrint data={lastSale.receipt} printer={printer} printNow={printRound} lang={lang} text={text.receipt} />
+      )}
 
       <ExpiredDialog
         dialog={expiredDialog}
@@ -367,6 +404,9 @@ export function Counter({ places, placeId, startItems, startCode, today, vatChar
     </div>
   );
 }
+
+const smallButton =
+  "inline-flex h-9 items-center gap-1.5 rounded-control border border-input-border bg-surface px-3 text-body-sm font-medium text-charcoal hover:border-green hover:text-green";
 
 const payButton =
   "inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-control bg-tangerine px-5 text-body font-bold text-charcoal transition-[filter] duration-150 hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50";
@@ -595,15 +635,16 @@ function BillLineRow({ priced, today, lang, text, canDiscount, onQty, onTyped }:
   );
 }
 
-function PayDialog({ open, dialog, placeId, priced, totals, text, onSold, onItems }: {
+function PayDialog({ open, dialog, placeId, priced, totals, discountPct, text, onSold, onItems }: {
   /** Opens as soon as it shows (a new one each time Pay Now is pressed). */
   open: boolean;
   dialog: React.RefObject<HTMLDialogElement | null>;
   placeId: string;
   priced: Priced[];
   totals: ReturnType<typeof billTotals>;
+  discountPct: number | null;
   text: Messages["pos"];
-  onSold: (result: Extract<SaleResult, { ok: true }>) => void;
+  onSold: (result: Sold) => void;
   onItems: (items: CounterItem[]) => void;
 }) {
   const t = text;
@@ -644,6 +685,7 @@ function PayDialog({ open, dialog, placeId, priced, totals, text, onSold, onItem
         locationId: placeId,
         expectedTotal: total,
         discount: totals.discount,
+        discountPct,
         lines: priced.map(({ line }) => ({
           variantId: line.variantId, qty: line.qty, typedPrice: line.typedPrice, expiredReason: line.expiredReason, batches: line.pinned,
         })),

@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { getCurrentUser } from "./auth";
 import { photoUrl } from "./photo-search";
+import type { Unit } from "./product-rules";
 import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
 
@@ -39,17 +40,17 @@ export const loadPictures = cache(async (): Promise<PictureOf> => {
 /** One item of a slip or bill, for showing in a list row (name, size, picture). */
 export type ItemPreview = { productName: string; size: string | null; qty: number; photoUrl: string | null };
 
-type SizeName = { productId: string; productName: string; size: string | null };
+export type SizeName = { productId: string; productName: string; size: string | null; code: string; unit: Unit };
 
-/** sizeId → product name and size, for every size (deleted ones too, for old slips and bills). */
-const loadSizeNames = cache(async (): Promise<Map<string, SizeName>> => {
+/** sizeId → product name, size, code and unit, for every size (deleted ones too, for old slips, bills and sales). */
+export const loadSizeNames = cache(async (): Promise<Map<string, SizeName>> => {
   await getCurrentUser();
   const admin = createAdminClient();
-  const { data, error } = await admin.from("product_variants").select("id, size, product_id, products(name)");
+  const { data, error } = await admin.from("product_variants").select("id, code, size, unit, product_id, products(name)");
   if (error) throw new Error(`Couldn't read product names: ${error.message}`);
   const map = new Map<string, SizeName>();
-  for (const v of data as unknown as { id: string; size: string | null; product_id: string; products: { name: string } | null }[]) {
-    map.set(v.id, { productId: v.product_id, productName: v.products?.name ?? "—", size: v.size });
+  for (const v of data as unknown as { id: string; code: string; size: string | null; unit: Unit; product_id: string; products: { name: string } | null }[]) {
+    map.set(v.id, { productId: v.product_id, productName: v.products?.name ?? "—", size: v.size, code: v.code, unit: v.unit });
   }
   return map;
 });
@@ -60,7 +61,10 @@ const loadSizeNames = cache(async (): Promise<Map<string, SizeName>> => {
  * them; only the names and pictures come from the catalog.
  */
 export async function loadItemPreviews(
-  from: { table: "stock_transfer_items"; parent: "transfer_id" } | { table: "purchase_bill_items"; parent: "bill_id" },
+  from:
+    | { table: "stock_transfer_items"; parent: "transfer_id" }
+    | { table: "purchase_bill_items"; parent: "bill_id" }
+    | { table: "sale_items"; parent: "sale_id" },
   ids: string[],
 ): Promise<Map<string, ItemPreview[]>> {
   const out = new Map<string, ItemPreview[]>();

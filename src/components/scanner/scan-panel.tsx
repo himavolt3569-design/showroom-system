@@ -1,6 +1,7 @@
 "use client";
 
 import { Camera, CameraOff, CircleAlert, History, Loader2, ScanLine, Search, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { primaryButton, secondaryButton } from "@/app/(app)/settings/staff/staff-ui";
 import { Photo } from "@/app/(app)/inventory/products/product-table";
@@ -48,6 +49,7 @@ export function ScanPanel({ text, lang, autoFocus = true }: { text: ScanPanelTex
   const [answer, setAnswer] = useState<Extract<ScanAnswer, { ok: true }> | null>(null);
   const [recent, setRecent] = useState<Recent[]>([]);
   const asked = useRef(0);
+  const router = useRouter();
 
   const lookUp = useCallback(async (raw: string) => {
     const tidy = tidyScan(raw);
@@ -59,6 +61,13 @@ export function ScanPanel({ text, lang, autoFocus = true }: { text: ScanPanelTex
     setStatus({ kind: "looking", code: tidy });
     const got = await scanCode(tidy);
     if (n !== asked.current) return; // a newer scan is on its way
+    if (got.ok === "sale") {
+      // A receipt's QR: open the sale, and close the top bar's Scan sheet.
+      setStatus({ kind: "idle" });
+      box.current?.closest("dialog")?.close();
+      router.push(`/sales/${got.id}`);
+      return;
+    }
     if (!got.ok) {
       setStatus({ kind: "error", text: got.reason === "badCode" ? t.badCode : t.failed });
       return;
@@ -67,7 +76,7 @@ export function ScanPanel({ text, lang, autoFocus = true }: { text: ScanPanelTex
     setAnswer(got);
     const name = got.result.match === null ? got.result.code : got.result.match === "deleted" ? got.result.productName : got.result.product.name;
     setRecent((list) => [{ code: got.result.code, name }, ...list.filter((r) => r.code !== got.result.code)].slice(0, RECENT_MAX));
-  }, [t]);
+  }, [router, t]);
 
   // A USB scanner types fast and presses Enter. If the focus is on a button,
   // send what it types to the code box.

@@ -40,10 +40,11 @@ export function StockBadge({ state, text }: { state: StockState; text: Text }) {
 
 /**
  * "Stock in", "Stock out · Sold", "Purchase · PB0003", "Purchase cancelled · PB0003",
- * "Transfer · TR0001 · To Showroom", "Transfer · TR0001 · From Main warehouse" or "Sale · S0001".
+ * "Transfer · TR0001 · To Showroom", "Transfer · TR0001 · From Main warehouse", "Sale · S0001"
+ * or "Sale cancelled · S0001" (T23c: a cancel puts the stock back).
  */
 export function kindText(m: Pick<Movement, "kind" | "reason" | "qty" | "billCode" | "transferCode" | "otherPlace" | "saleCode">, text: Text): string {
-  if (m.kind === "sale") return `${text.kinds.sale}${m.saleCode ? ` · ${m.saleCode}` : ""}`;
+  if (m.kind === "sale") return `${m.qty > 0 ? text.saleCancelled : text.kinds.sale}${m.saleCode ? ` · ${m.saleCode}` : ""}`;
   if (m.kind === "purchase") return `${m.qty < 0 ? text.purchaseCancelled : text.kinds.purchase}${m.billCode ? ` · ${m.billCode}` : ""}`;
   if (m.kind === "transfer") {
     const where = m.otherPlace ? ` · ${fill(m.qty < 0 ? text.transferTo : text.transferFrom, { place: m.otherPlace })}` : "";
