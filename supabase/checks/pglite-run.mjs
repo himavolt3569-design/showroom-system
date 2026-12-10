@@ -1,4 +1,4 @@
-// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a, T23b, T23c, T24, T25, T14 and T18 add their own). Docker is not
+// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a, T23b, T23c, T24, T25, T14, T18 and T19 add their own). Docker is not
 // running here, so migrations are tested on PGlite instead of `supabase start`.
 //   cd <scratch folder> && npm i @electric-sql/pglite@0.3
 //   cp <repo>/supabase/checks/pglite-run.mjs . && node pglite-run.mjs <repo>/supabase/migrations
@@ -94,8 +94,11 @@ function makeQ() {
   let n = 0;
   const as = async (who) => {
     await db.exec("reset role");
-    await db.query(`select set_config('request.jwt.claims', $1, true)`, [who ? JSON.stringify({ sub: U[who], role: "authenticated" }) : ""]);
-    if (who) await db.exec("set local role authenticated");
+    // who: a person in U, "anon" (not logged in: the public), or null (the owner, no rules).
+    const person = who && who !== "anon";
+    await db.query(`select set_config('request.jwt.claims', $1, true)`, [person ? JSON.stringify({ sub: U[who], role: "authenticated" }) : ""]);
+    if (person) await db.exec("set local role authenticated");
+    else if (who === "anon") await db.exec("set local role anon");
   };
   const q = async (who, sql, params = []) => {
     await as(who);
@@ -1817,6 +1820,178 @@ await check("the bell: a waiting count for those who approve, never their own; g
   await decideCount(q, "admin", c.id, true);
   ok("decided: gone", (await bell("admin")).length === 0);
   ok("and the stock alert follows the count (S1 at 8, low)", (await q(null, `select state from public.stock_alerts where location_id = $1 and variant_id = $2`, [wh.id, S1]))[0]?.state === "low");
+});
+
+// ---------------------------------------------------------------- T19 price list: price_list_items(), public_price_list(), price_link(), set_price_link()
+
+// A Salesman (has "See and download the price list" from the role). The storekeeper doesn't.
+U.sales = "00000000-0000-4000-8000-000000000005";
+await db.query(`insert into auth.users (id, email) values ($1, 'sales@t.test')`, [U.sales]);
+await db.query(`insert into public.profiles (id, full_name, email, role_id) values ($1, 'Sales', 'sales@t.test', $2)`, [U.sales, await role("Salesman")]);
+
+/** Harpic 500ml (S1) gets an MRP and a price, with a brand and photos; 1L (S2) only an MRP. */
+const pricedList = async (q) => {
+  const brand = (await q(null, `insert into public.brands (name) values ('Reckitt') returning id`))[0].id;
+  await q(null, `update public.products set brand_id = $2, photo_path = 'products/harpic.jpg' where id = $1`, [prod, brand]);
+  await q(null, `update public.categories set photo_path = 'categories/cleaners.jpg' where id = $1`, [cat]);
+  await q("admin", `update public.product_variants set mrp_paisa = 30000, price_paisa = 28000, qty_prices = '[{"qty": 2, "price": 54000}]' where id = $1`, [S1]);
+  await q("admin", `update public.product_variants set mrp_paisa = 50000 where id = $1`, [S2]);
+  return brand;
+};
+const items = (q, who) => q(who, `select * from public.price_list_items()`);
+const publicList = (q, who, token) => q(who, `select * from public.public_price_list($1)`, [token]);
+const setLink = async (q, who, on, fresh = false) => (await q(who, `select public.set_price_link($1, $2) as t`, [on, fresh]))[0].t;
+const linkToken = async (q) => (await q(null, `select token from public.price_list_link`))[0].token;
+
+await check("price list: priced sizes for those with See the price list; never cost; unpriced and deleted sizes left out", async ({ q }) => {
+  const brand = await pricedList(q);
+  await q("admin", `insert into public.product_costs (variant_id, cost_paisa) values ($1, 20000)`, [S1]);
+  const rows = await items(q, "sales");
+  ok("the Salesman: one row, the priced 500ml", rows.length === 1 && rows[0].variant_id === S1, JSON.stringify(rows));
+  const r = rows[0];
+  ok("with its size, unit, pack, MRP, price and deals", r.size === "500ml" && r.unit === "bottle" && r.pack_size === 1
+    && Number(r.mrp_paisa) === 30000 && Number(r.price_paisa) === 28000 && r.qty_prices.length === 1 && r.qty_prices[0].qty === 2
+    && /^P\d{4}-\d+$/.test(r.variant_code), JSON.stringify(r));
+  ok("with product, category and brand", r.product_id === prod && r.product_name === "Harpic" && /^P\d{4}$/.test(r.product_code)
+    && r.product_photo === "products/harpic.jpg" && r.category_id === cat && r.category_name === "Cleaners"
+    && r.category_photo === "categories/cleaners.jpg" && r.category_sort === 100 && r.brand_id === brand && r.brand_name === "Reckitt", JSON.stringify(r));
+  ok("no cost, stock, supplier or commission in the row", !Object.keys(r).some((k) => /cost|on_hand|stock|qty$|supplier|commission|profit/.test(k)), Object.keys(r).join());
+  const shape = (await q(null, `select pg_get_function_result('public.price_list_items()'::regprocedure) as a,
+    pg_get_function_result('public.public_price_list(text)'::regprocedure) as b`))[0];
+  ok("no such column in either reader", ![shape.a, shape.b].some((s) => /cost|on_hand|supplier|commission|profit/.test(s)), JSON.stringify(shape));
+  ok("both readers have the same columns", shape.a === shape.b, JSON.stringify(shape));
+  ok("the accountant (has it too): one row", (await items(q, "accountant")).length === 1);
+  ok("Super Admin: one row", (await items(q, "admin")).length === 1);
+  ok("the storekeeper (no See the price list): none", (await items(q, "store")).length === 0);
+  await grant(q, "sales", "pricelist.view", false);
+  ok("switched off for the Salesman: none", (await items(q, "sales")).length === 0);
+
+  // A size with no price, a deleted size, a size of a deleted product.
+  await grant(q, "sales", "pricelist.view", true);
+  const S3 = (await q(null, `insert into public.product_variants (product_id, size, unit) values ($1, '250ml', 'bottle') returning id`, [prod]))[0].id;
+  await q("admin", `update public.product_variants set mrp_paisa = 20000, price_paisa = 19000 where id = $1`, [S3]);
+  ok("a second priced size shows", (await items(q, "sales")).length === 2);
+  await q(null, `update public.product_variants set deleted_at = now() where id = $1`, [S3]);
+  ok("deleted: gone", (await items(q, "sales")).map((x) => x.variant_id).join() === S1);
+  const other = (await q(null, `insert into public.products (name, category_id) values ('Lizol', $1) returning id`, [cat]))[0].id;
+  const L1 = (await q(null, `insert into public.product_variants (product_id, size, unit) values ($1, '1L', 'bottle') returning id`, [other]))[0].id;
+  await q("admin", `update public.product_variants set mrp_paisa = 40000, price_paisa = 36000 where id = $1`, [L1]);
+  ok("Lizol shows", (await items(q, "sales")).some((x) => x.variant_id === L1));
+  await q(null, `update public.products set deleted_at = now() where id = $1`, [other]);
+  ok("its product deleted: its size is gone", !(await items(q, "sales")).some((x) => x.variant_id === L1));
+  ok("anon can't call price_list_items", (await q(null, `select has_function_privilege('anon', 'public.price_list_items()', 'execute') as x`))[0].x === false);
+});
+
+await check("price list: ordered by category sort, category name, product name, size order", async ({ q }) => {
+  await pricedList(q);
+  const food = (await q(null, `insert into public.categories (name, sort) values ('Food', 10) returning id`))[0].id;
+  const apple = (await q(null, `insert into public.categories (name, sort) values ('Apples', 100) returning id`))[0].id;
+  const add = async (name, category, sizes) => {
+    const p = (await q(null, `insert into public.products (name, category_id) values ($1, $2) returning id`, [name, category]))[0].id;
+    for (const [size, sort] of sizes) {
+      const v = (await q(null, `insert into public.product_variants (product_id, size, unit, sort) values ($1, $2, 'packet', $3) returning id`, [p, size, sort]))[0].id;
+      await q("admin", `update public.product_variants set mrp_paisa = 2000, price_paisa = 2000 where id = $1`, [v]);
+    }
+  };
+  await add("Wai Wai", food, [["120g", 2], ["70g", 1]]);
+  await add("Aloo", food, [["1kg", 0]]);
+  await add("Fuji", apple, [["1kg", 0]]);
+  const rows = await items(q, "sales");
+  ok("Food (10) first, then Apples, then Cleaners (both 100, by name); products by name; sizes by sort",
+    rows.map((r) => `${r.category_name}/${r.product_name}/${r.size}`).join() === "Food/Aloo/1kg,Food/Wai Wai/70g,Food/Wai Wai/120g,Apples/Fuji/1kg,Cleaners/Harpic/500ml",
+    rows.map((r) => `${r.category_name}/${r.product_name}/${r.size}`).join());
+});
+
+await check("the public link: off at first; a wrong or switched-off token shows nothing; Prem Sir switches it on", async ({ q, err }) => {
+  await pricedList(q);
+  const token = await linkToken(q);
+  ok("one row, a 64-character token, off", /^[0-9a-f]{64}$/.test(token)
+    && (await q(null, `select count(*)::int as n from public.price_list_link`))[0].n === 1
+    && (await q(null, `select is_on from public.price_list_link`))[0].is_on === false, token);
+  ok("a wrong token: none (anon)", (await publicList(q, "anon", "wrong")).length === 0);
+  ok("an empty token: none", (await publicList(q, "anon", "")).length === 0);
+  ok("a null token: none", (await publicList(q, "anon", null)).length === 0);
+  ok("the real token while off: none", (await publicList(q, "anon", token)).length === 0);
+  ok("its company header while off: none", (await q("anon", `select * from public.public_price_company($1)`, [token])).length === 0);
+
+  ok("switched on by Prem Sir, same token back", (await setLink(q, "admin", true)) === token);
+  const rows = await publicList(q, "anon", token);
+  ok("on: the priced row for anyone", rows.length === 1 && rows[0].variant_id === S1 && Number(rows[0].price_paisa) === 28000, JSON.stringify(rows));
+  ok("no cost or stock in it", !Object.keys(rows[0]).some((k) => /cost|on_hand|stock|supplier|commission|profit/.test(k)));
+  ok("logged-in people can open it too", (await publicList(q, "store", token)).length === 1);
+  ok("a wrong token is still none", (await publicList(q, "anon", "wrong")).length === 0);
+  ok("a token in capitals is not the token", (await publicList(q, "anon", token.toUpperCase())).length === 0);
+
+  ok("switched off: none again", (await setLink(q, "admin", false)) === token && (await publicList(q, "anon", token)).length === 0);
+  ok("anon may call the public readers", (await q(null, `select has_function_privilege('anon', 'public.public_price_list(text)', 'execute') as a,
+    has_function_privilege('anon', 'public.public_price_company(text)', 'execute') as b`)).every((r) => r.a && r.b));
+  ok("anon may not call the staff ones", (await q(null, `select has_function_privilege('anon', 'public.price_link()', 'execute') as a,
+    has_function_privilege('anon', 'public.set_price_link(boolean, boolean)', 'execute') as b`)).every((r) => !r.a && !r.b));
+  ok("anon can't switch it on", /42501|permission denied|not_allowed/.test((await err("anon", `select public.set_price_link(true)`)) ?? ""));
+});
+
+await check("a new link: the old token stops at once, the new one works", async ({ q }) => {
+  await pricedList(q);
+  const old = await setLink(q, "admin", true);
+  const fresh = await setLink(q, "admin", true, true);
+  ok("a new 64-character token", /^[0-9a-f]{64}$/.test(fresh) && fresh !== old, fresh);
+  ok("stored", (await linkToken(q)) === fresh);
+  ok("the old one: none", (await publicList(q, "anon", old)).length === 0);
+  ok("the new one: rows", (await publicList(q, "anon", fresh)).length === 1);
+  const off = await setLink(q, "admin", false, true);
+  ok("a new token while switching off: stays off", off !== fresh && (await publicList(q, "anon", off)).length === 0
+    && (await publicList(q, "anon", fresh)).length === 0);
+});
+
+await check("only Prem Sir changes the link; staff see it only while it is on", async ({ q, err }) => {
+  await pricedList(q);
+  // The manager with every switch on.
+  await q(null, `insert into public.person_permissions (profile_id, permission_key, allowed)
+    select $1, key, true from public.permissions where not super_admin_only
+    on conflict (profile_id, permission_key) do update set allowed = true`, [U.manager]);
+  const e = await err("manager", `select public.set_price_link(true)`);
+  ok("a manager with every permission: refused", /not_allowed|42501/.test(e ?? ""), e);
+  ok("a new token by the manager: refused", /not_allowed|42501/.test((await err("manager", `select public.set_price_link(false, true)`)) ?? ""));
+  ok("the Salesman: refused", /not_allowed|42501/.test((await err("sales", `select public.set_price_link(true)`)) ?? ""));
+  ok("still off", (await q(null, `select is_on from public.price_list_link`))[0].is_on === false);
+
+  const token = await linkToken(q);
+  let link = await q("sales", `select * from public.price_link()`);
+  ok("the Salesman while off: the row, no token", link.length === 1 && link[0].is_on === false && link[0].token === null, JSON.stringify(link));
+  link = await q("admin", `select * from public.price_link()`);
+  ok("Prem Sir while off: the token", link.length === 1 && link[0].is_on === false && link[0].token === token);
+  await setLink(q, "admin", true);
+  link = await q("sales", `select * from public.price_link()`);
+  ok("the Salesman while on: the token", link.length === 1 && link[0].is_on === true && link[0].token === token, JSON.stringify(link));
+  ok("the storekeeper (no See the price list): none", (await q("store", `select * from public.price_link()`)).length === 0);
+
+  for (const who of ["sales", "admin", "anon"]) {
+    const read = await err(who, `select * from public.price_list_link`);
+    ok(`${who}: reading the table directly is refused`, /42501|permission denied/.test(read ?? ""), read);
+    const write = await err(who, `update public.price_list_link set is_on = true`);
+    ok(`${who}: changing the table directly is refused`, /42501|permission denied/.test(write ?? ""), write);
+  }
+});
+
+await check("the company header for the public link; changes are logged for Prem Sir", async ({ q }) => {
+  await q("admin", `update public.company_settings set company_name = 'Prem Traders', company_address = 'Kathmandu', company_phone = '01-4000000', company_pan = '123456789'`);
+  const token = await setLink(q, "admin", true);
+  const head = await q("anon", `select * from public.public_price_company($1)`, [token]);
+  ok("name, address and phone (no PAN)", head.length === 1 && head[0].name === "Prem Traders" && head[0].address === "Kathmandu"
+    && head[0].phone === "01-4000000" && Object.keys(head[0]).join() === "name,address,phone", JSON.stringify(head));
+  ok("a wrong token: none", (await q("anon", `select * from public.public_price_company($1)`, ["wrong"])).length === 0);
+
+  const before = (await q(null, `select count(*)::int as n from public.audit_log where table_name = 'price_list_link'`))[0].n;
+  await setLink(q, "admin", false, true);
+  const log = await q(null, `select actor_id, action, row_key, old_values, new_values, super_admin_only from public.audit_log
+    where table_name = 'price_list_link' order by id desc limit 1`);
+  ok("one more log row", (await q(null, `select count(*)::int as n from public.audit_log where table_name = 'price_list_link'`))[0].n === before + 1);
+  ok("by Prem Sir: switched off and a new token, Super Admin only", log[0].actor_id === U.admin && log[0].action === "update"
+    && log[0].row_key.id === true && log[0].old_values.is_on === true && log[0].new_values.is_on === false
+    && typeof log[0].new_values.token === "string" && log[0].super_admin_only === true, JSON.stringify(log));
+  const row = (await q(null, `select updated_by, updated_at from public.price_list_link`))[0];
+  ok("updated by Prem Sir", row.updated_by === U.admin && row.updated_at !== null);
+  ok("the Salesman (records.view off) can't read it in the log", (await q("sales", `select 1 from public.audit_log where table_name = 'price_list_link'`)).length === 0);
 });
 
 console.log(`${passed} passed, ${failed} failed`);

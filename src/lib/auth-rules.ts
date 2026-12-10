@@ -22,6 +22,16 @@ export function isAuthStepPath(pathname: string): boolean {
   return pathname.startsWith("/auth/");
 }
 
+/**
+ * Pages for anyone, logged in or not, that are not login steps: the shared
+ * price list link (/p/price-list/<token>). The proxy lets them through
+ * untouched, so a logged-in staff member opening the link sees it too. Any
+ * other /p/ address is an ordinary app address (login first).
+ */
+export function isOpenPath(pathname: string): boolean {
+  return pathname.startsWith("/p/price-list/");
+}
+
 const BASE = "http://pasalpal.invalid";
 
 /**

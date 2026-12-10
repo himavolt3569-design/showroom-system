@@ -46,7 +46,14 @@ export const NAV: NavItem[] = [
   { key: "purchase", href: "/purchase", icon: ShoppingBag, phase: 1, permissions: PURCHASE },
   { key: "sales", href: "/sales", icon: ChartColumn, phase: 1, permissions: ["sales.create", "sales.cancel", "sales.view_own", "sales.view_all"] },
   { key: "accounting", href: "/accounting", icon: NotebookText, phase: 2 },
-  { key: "reports", href: "/reports", icon: ChartLine, phase: 1 },
+  {
+    key: "reports",
+    icon: ChartLine,
+    children: [
+      { key: "reportsOverview", href: "/reports", icon: ChartLine, phase: 1 },
+      { key: "priceList", href: "/reports/price-list", icon: Tags, phase: 1, permissions: ["pricelist.view"] },
+    ],
+  },
   { key: "customers", href: "/customers", icon: Users, phase: 3 },
   { key: "suppliers", href: "/suppliers", icon: Truck, phase: 1, permissions: PURCHASE },
   {
@@ -62,7 +69,7 @@ export const NAV: NavItem[] = [
 ];
 
 /** The phone's bottom tabs (DESIGN-SYSTEM.md section 8): 4 tabs, then "More". */
-export const TAB_KEYS: NavKey[] = ["dashboard", "products", "stock", "reports"];
+export const TAB_KEYS: NavKey[] = ["dashboard", "products", "stock", "reportsOverview"];
 
 /** Pages reached from outside the menu. */
 const EXTRA_LINKS: NavLink[] = [

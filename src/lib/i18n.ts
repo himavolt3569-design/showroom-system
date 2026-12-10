@@ -18,6 +18,11 @@ export function isLang(value: unknown): value is Lang {
   return value === "en" || value === "ne";
 }
 
+/** The language a value asks for (e.g. ?lang=ne in an address), or English. */
+export function langOf(value: unknown): Lang {
+  return isLang(value) ? value : DEFAULT_LANG;
+}
+
 export function messagesFor(lang: Lang): Messages {
   return MESSAGES[lang];
 }

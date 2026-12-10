@@ -137,29 +137,33 @@
 }
 
 /*
- * Barcode labels (T16) and receipts (T23c): while printing, the page holds
- * only the labels or the receipt. The page puts them in <body> as
- * #label-print or #receipt-print; everything else (menu, top bar, the page
- * itself) is hidden.
+ * Barcode labels (T16), receipts (T23c) and the price list (T19): while
+ * printing, the page holds only the labels, the receipt or the price list.
+ * The page puts them in <body> as #label-print, #receipt-print or
+ * #price-list-print; everything else (menu, top bar, the page itself) is hidden.
  */
 #label-print,
-#receipt-print {
+#receipt-print,
+#price-list-print {
   display: none;
 }
 
 @media print {
   body:has(> #label-print),
-  body:has(> #receipt-print) {
+  body:has(> #receipt-print),
+  body:has(> #price-list-print) {
     background: #fff;
   }
 
   body:has(> #label-print) > :not(#label-print),
-  body:has(> #receipt-print) > :not(#receipt-print) {
+  body:has(> #receipt-print) > :not(#receipt-print),
+  body:has(> #price-list-print) > :not(#price-list-print) {
     display: none !important;
   }
 
   #label-print,
-  #receipt-print {
+  #receipt-print,
+  #price-list-print {
     display: block;
   }
 }

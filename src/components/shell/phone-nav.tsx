@@ -64,7 +64,7 @@ export function PhoneNav({ nav, shell, lang, user, allowed, alerts }: Props) {
                 className={`flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-caption ${on ? "font-semibold text-green" : "font-normal text-text-muted"}`}
               >
                 <link.icon size={24} strokeWidth={on ? 2.2 : 1.9} aria-hidden="true" />
-                <span className="max-w-full truncate px-1">{key === "dashboard" ? nav.home : nav[key]}</span>
+                <span className="max-w-full truncate px-1">{key === "dashboard" ? nav.home : key === "reportsOverview" ? nav.reports : nav[key]}</span>
               </Link>
             </Gate>
           );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAuthStepPath, isPublicPath, safeNext, userFromProfile, type ProfileRow } from "./auth-rules";
+import { isAuthStepPath, isOpenPath, isPublicPath, safeNext, userFromProfile, type ProfileRow } from "./auth-rules";
 
 describe("isPublicPath", () => {
   it("lets only the login page through without a login", () => {
@@ -21,10 +21,30 @@ describe("isAuthStepPath", () => {
   });
 });
 
+describe("isOpenPath", () => {
+  it("covers only the shared price list pages anyone may open, logged in or not", () => {
+    expect(isOpenPath("/p/price-list/abc")).toBe(true);
+    expect(isOpenPath("/p/price-list/abc/download")).toBe(true);
+    expect(isOpenPath("/p/price-list/not-available")).toBe(true);
+    expect(isOpenPath("/price-list")).toBe(false);
+    expect(isOpenPath("/pos")).toBe(false);
+    expect(isOpenPath("/p")).toBe(false);
+    expect(isOpenPath("/p/")).toBe(false);
+    expect(isOpenPath("/p/foo")).toBe(false);
+    expect(isOpenPath("/p/price-list")).toBe(false);
+    expect(isOpenPath("/reports/price-list")).toBe(false);
+  });
+});
+
 describe("safeNext", () => {
   it("keeps a page on this site, with its query", () => {
     expect(safeNext("/inventory/stock")).toBe("/inventory/stock");
     expect(safeNext("/inventory/products?q=harpic")).toBe("/inventory/products?q=harpic");
+  });
+
+  it("keeps a public price list link (it is not a login page, so nobody is bounced from it)", () => {
+    expect(safeNext("/p/price-list/x")).toBe("/p/price-list/x");
+    expect(isPublicPath("/p/price-list/x")).toBe(false);
   });
 
   it("falls back to home for anything else", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fill, isLang, messagesFor } from "./i18n";
+import { fill, isLang, langOf, messagesFor } from "./i18n";
 
 function keyPaths(value: unknown, prefix = ""): string[] {
   if (typeof value !== "object" || value === null) return [prefix];
@@ -30,6 +30,16 @@ describe("isLang", () => {
     expect(isLang("ne")).toBe(true);
     expect(isLang("hi")).toBe(false);
     expect(isLang(undefined)).toBe(false);
+  });
+});
+
+describe("langOf", () => {
+  it("takes ne or en from an address, anything else is English", () => {
+    expect(langOf("ne")).toBe("ne");
+    expect(langOf("en")).toBe("en");
+    expect(langOf("NE")).toBe("en");
+    expect(langOf(["ne"])).toBe("en");
+    expect(langOf(null)).toBe("en");
   });
 });
 

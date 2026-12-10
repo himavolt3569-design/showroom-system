@@ -12,7 +12,7 @@ The plan and the reasons behind it are in [plan.md](plan.md). Work top to bottom
 
 **Build order (changed 2026-12-08, client's request, developer's OK):** Prem Sir wants sales, item and purchase entry, categories, the counter (POS) and barcodes next, and a sales dashboard for each staff member. He has his own showroom and no external shops yet, so an internet-only showroom counter moves up from Phase 3. Task numbers stay the same; work in this order:
 
-> T7 → T8 → T9 → T10 → T11 → T12 → T13 → **T15** → T16 → T17 → **T23 (counter)** → **T24 (staff sales dashboard)** → **T25 (alerts, added 2026-12-09)** → **T14** → **T18** → **T19 (next)** → T20 → T21 → T22
+> T7 → T8 → T9 → T10 → T11 → T12 → T13 → **T15** → T16 → T17 → **T23 (counter)** → **T24 (staff sales dashboard)** → **T25 (alerts, added 2026-12-09)** → **T14** → **T18** → **T19** → **T20 (next)** → T21 → T22
 
 **Added 2026-12-09 (client, via the developer):** a "big supermarket" counter: scan again and again with any phone camera (Android or iPhone), expiry and price on each line, change to give back, the receipt prints on Sell, stock drops at once, everything logged; alerts for the showroom. Written into T17, T23 and the new **T25**. Agents seeing their shops' sales and stock (with Prem Sir's switch) stays in Phase 2; the external shops' counter stays in Phase 3. T25's place in the order is a best guess.
 
@@ -430,9 +430,17 @@ The developer will show these to Prem Sir once there is more to see and bring ba
 ## F. Reports and finish
 
 ### T19. Price list table with PDF and Excel download
-- [ ] Shows image, name, MRP, price and discount. Downloads as PDF and Excel. Has a share link.
+- [x] Shows image, name, MRP, price and discount. Downloads as PDF and Excel. Has a share link.
 
-**Next (2026-12-10):** the build brief and the questions to ask are in [docs/HANDOFF.md](../docs/HANDOFF.md) section 6.
+**Developer's answers (2026-12-10, one at a time; design in [docs/superpowers/specs/2026-12-10-price-list-design.md](../docs/superpowers/specs/2026-12-10-price-list-design.md), plan in [docs/superpowers/plans/2026-12-10-price-list.md](../docs/superpowers/plans/2026-12-10-price-list.md)):**
+1. **For customers and shops:** selling prices only, never cost, stock, supplier or commission (Prem Sir included).
+2. **Where:** Reports → Price list. **Reports is now a sub-menu** (Overview, still "Coming soon", and Price list); the phone's Reports tab opens Overview, which links to the price list.
+3. **Each row:** picture, product · size, code, MRP, price, discount in Rs and %, quantity deals ("2 for Rs 280"), grouped by category; sizes with no selling price are left out.
+4. **PDF through the browser's print window** (A4, "Save as PDF"), so Nepali always draws right; no PDF package.
+5. **Excel:** a real `.xlsx` with `write-excel-file` (one row per size, prices as numbers in Rupees, no pictures).
+6. **Share = a public link** that always shows today's prices (one link for the whole list), opened without a login. **Only Prem Sir** switches it on or off or makes a new one (the old one dies at once). Downloads follow the filters on screen.
+
+**T19 built 2026-12-10 (the developer clicked through):** migration `20261210102544_price_list.sql` (**pushed** with OK; 57 new PGlite checks, 727 in all): one-row table `price_list_link` (token, `is_on`; no grants, logged Super-Admin-only), readers `price_list_items()` (`pricelist.view`), `public_price_list(token)` and `public_price_company(token)` (anon, live token only), `price_link()` (token hidden from staff while off), `set_price_link(on, new)` (Super Admin). App: `src/lib/price-list-rules.ts` (+ tests), `src/lib/price-list.ts`, `src/lib/price-list-xlsx.ts`, `src/components/price-list/` (shared view + A4 print sheet `#price-list-print`; its pictures load only when printing), pages `/reports` (Overview + card), `/reports/price-list` (cards, search / brand / category in the address, table and phone list, Download PDF / Excel, Share; Prem Sir's Switch on/off and Make a new link, which also switches it on), Excel `/reports/price-list/download` (403 without the permission). **Public:** `/p/price-list/<token>` (no menu, `?lang=ne`, noindex, no-store) and its `/download`; the proxy lets `/p/price-list/` through logged in or not (`isOpenPath`) and rewrites a wrong, off or replaced token to `/p/price-list/not-available`, a **real 404 on dev and production builds** (the page calls `notFound()`; `not-found.tsx` shows the words). `e2e/price-list.spec.ts` (5 laptop + 1 phone; passes on `pnpm dev` and on `pnpm build && pnpm start`); 443 unit tests. **Still to check on Vercel:** a made-up `/p/price-list/…` address answers 404.
 
 **Depends on:** T10. **Size:** M
 

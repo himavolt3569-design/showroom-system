@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeHref, canSeeLink, findLink } from "./nav";
+import { TAB_KEYS, activeHref, canSeeLink, findLink } from "./nav";
 
 describe("activeHref", () => {
   it("picks the exact page", () => {
@@ -43,5 +43,26 @@ describe("canSeeLink", () => {
 
   it("keeps the Categories item lit on its brand and category pages", () => {
     expect(activeHref("/inventory/categories/brands")).toBe("/inventory/categories");
+  });
+});
+
+describe("price list menu", () => {
+  it("sits under Reports", () => {
+    expect(findLink("priceList").href).toBe("/reports/price-list");
+    expect(findLink("reportsOverview").href).toBe("/reports");
+  });
+
+  it("needs See price list", () => {
+    expect(canSeeLink(findLink("priceList"), [])).toBe(false);
+    expect(canSeeLink(findLink("priceList"), ["pricelist.view"])).toBe(true);
+  });
+
+  it("lights up on its own page, not Overview", () => {
+    expect(activeHref("/reports/price-list")).toBe("/reports/price-list");
+    expect(activeHref("/reports")).toBe("/reports");
+  });
+
+  it("uses Overview as the phone tab", () => {
+    expect(TAB_KEYS).toContain("reportsOverview");
   });
 });

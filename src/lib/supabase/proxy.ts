@@ -1,6 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
-import { LOGIN_PATH, isAuthStepPath, isPublicPath, safeNext } from "@/lib/auth-rules";
+import { LOGIN_PATH, isAuthStepPath, isOpenPath, isPublicPath, safeNext } from "@/lib/auth-rules";
+import { PRICE_LINK_LANG_HEADER, isPriceToken, priceLinkTokenOf } from "@/lib/price-list-rules";
 import { supabasePublishableKey, supabaseUrl } from "./env";
 
 /**
@@ -41,6 +43,24 @@ export async function updateSession(request: NextRequest) {
 
   // QR login and the switched-off log-out work for anyone, logged in or not.
   if (isAuthStepPath(pathname)) return response;
+  // The shared price list link (/p/price-list/...) works for anyone, logged in or not.
+  if (isOpenPath(pathname)) {
+    // A wrong, switched-off or replaced link answers 404 here: once the page
+    // starts streaming, its status can no longer change (Cache Components).
+    // Live or not, the answer is never stored by a browser or a CDN, so a
+    // link switched off or replaced can't be served from a kept copy.
+    const token = priceLinkTokenOf(pathname);
+    if (token !== null && !(await isLivePriceLink(supabase, token))) {
+      const gone = request.nextUrl.clone();
+      gone.pathname = PRICE_LINK_GONE_PATH;
+      // Always set here (never the browser's own), for the page's <title>.
+      const headers = new Headers(request.headers);
+      headers.set(PRICE_LINK_LANG_HEADER, request.nextUrl.searchParams.get("lang") ?? "");
+      return withCookies(NextResponse.rewrite(gone, { status: 404, request: { headers } }), response, NO_CACHE);
+    }
+    for (const [key, value] of Object.entries(NO_CACHE)) response.headers.set(key, value);
+    return response;
+  }
 
   if (!loggedIn && !isPublicPath(pathname)) {
     if (pathname.startsWith("/api/")) {
@@ -61,8 +81,29 @@ export async function updateSession(request: NextRequest) {
 
 /** A redirect that keeps any refreshed session cookies, so the browser doesn't lose them. */
 function redirectWithCookies(url: URL, from: NextResponse, headers: Record<string, string>) {
-  const redirect = NextResponse.redirect(url);
-  for (const cookie of from.cookies.getAll()) redirect.cookies.set(cookie);
-  for (const [key, value] of Object.entries(headers)) redirect.headers.set(key, value);
-  return redirect;
+  return withCookies(NextResponse.redirect(url), from, headers);
+}
+
+function withCookies(to: NextResponse, from: NextResponse, headers: Record<string, string>) {
+  for (const cookie of from.cookies.getAll()) to.cookies.set(cookie);
+  for (const [key, value] of Object.entries(headers)) to.headers.set(key, value);
+  return to;
+}
+
+const PRICE_LINK_GONE_PATH = "/p/price-list/not-available";
+
+/** The no-cache headers @supabase/ssr adds when it refreshes a session; the price list link always gets them. */
+const NO_CACHE: Record<string, string> = {
+  "Cache-Control": "private, no-cache, no-store, must-revalidate, max-age=0",
+  Expires: "0",
+  Pragma: "no-cache",
+};
+
+/** Whether a price list link is on: the database gives its company line only for a live token. */
+async function isLivePriceLink(supabase: SupabaseClient, token: string): Promise<boolean> {
+  if (!isPriceToken(token)) return false;
+  const { data, error } = await supabase.rpc("public_price_company", { p_token: token });
+  // If the database can't answer, let the page try (it shows the same words if it fails too).
+  if (error) return true;
+  return Array.isArray(data) && data.length > 0;
 }
