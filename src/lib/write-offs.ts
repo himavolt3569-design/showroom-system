@@ -83,6 +83,15 @@ async function readList(limit: number, id?: string): Promise<WriteOff[]> {
 /** Write-offs the person may read, waiting ones first, then newest. */
 export const loadWriteOffs = (limit = 500) => readList(limit);
 
+/** How many write-offs wait for a decision (the Dashboard's "Needs Your OK"): a count, not the rows. */
+export async function countPendingWriteOffs(): Promise<number> {
+  await getCurrentUser();
+  const supabase = await createClient();
+  const { count, error } = await supabase.from("write_offs").select("id", { count: "exact", head: true }).eq("status", "pending");
+  if (error) throw new Error(`Couldn't count write-offs: ${error.message}`);
+  return count ?? 0;
+}
+
 /** One write-off and a short-lived link to its photo, or null if it isn't there (or not theirs to read). */
 export async function loadWriteOff(id: string): Promise<{ writeOff: WriteOff; photoUrl: string | null } | null> {
   const [writeOff] = await readList(1, id);

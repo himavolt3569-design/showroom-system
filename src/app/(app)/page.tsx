@@ -5,7 +5,7 @@ import { NumberCard } from "@/components/number-card";
 import { PlacePicker } from "@/components/place-picker";
 import { getCurrentUser } from "@/lib/auth";
 import { loadExpiryList, nepalToday } from "@/lib/batches";
-import { canApproveCounts, loadCounts } from "@/lib/counts";
+import { canApproveCounts, countWaitingCounts } from "@/lib/counts";
 import { loadProductProfit } from "@/lib/dashboard";
 import { changePct, methodShares, previousRange, trendPoints } from "@/lib/dashboard-rules";
 import { alertOrder, expiryState, parseDay } from "@/lib/expiry";
@@ -18,7 +18,7 @@ import { PERIODS, pctLabel, periodStart, type Period } from "@/lib/receipt-rules
 import { loadSales, loadSalesSummary } from "@/lib/sales";
 import { loadPlaces, loadStockSummary } from "@/lib/stock";
 import { stockAlertOrder, stockValue } from "@/lib/stock-rules";
-import { canApproveWriteOffs, loadWriteOffs } from "@/lib/write-offs";
+import { canApproveWriteOffs, countPendingWriteOffs } from "@/lib/write-offs";
 import { BoxRow, ExpiringList, PlacesTable, ProfitTable, StockAlerts, TopTiles, WAITING_ICONS, WaitingBox, type WaitingItem } from "./dashboard-ui";
 import { PaymentMethods, RecentSales, SalesChart } from "./sales/dashboard-ui";
 
@@ -78,8 +78,8 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchPa
     isAdmin ? loadProductProfit({ from, place: place?.id ?? null }) : null,
     loadStockSummary(place?.id ?? "all"),
     seeExpiry ? loadExpiryList() : null,
-    approveWriteOffs ? loadWriteOffs() : null,
-    approveCounts ? loadCounts() : null,
+    approveWriteOffs ? countPendingWriteOffs() : null,
+    approveCounts ? countWaitingCounts() : null,
     suppliersOn && buys ? loadPurchaseSummary(dates.cal) : null,
   ]);
 
@@ -149,8 +149,8 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchPa
     : null;
 
   const waiting: WaitingItem[] = [
-    ...(writeOffs ? [{ key: "writeOffs", icon: WAITING_ICONS.writeOffs, label: text.waitingWriteOffs, value: String(writeOffs.filter((w) => w.status === "pending").length), href: "/inventory/write-offs" }] : []),
-    ...(counts ? [{ key: "counts", icon: WAITING_ICONS.counts, label: text.waitingCounts, value: String(counts.filter((c) => c.status === "waiting").length), href: "/inventory/counts" }] : []),
+    ...(writeOffs !== null ? [{ key: "writeOffs", icon: WAITING_ICONS.writeOffs, label: text.waitingWriteOffs, value: String(writeOffs), href: "/inventory/write-offs" }] : []),
+    ...(counts !== null ? [{ key: "counts", icon: WAITING_ICONS.counts, label: text.waitingCounts, value: String(counts), href: "/inventory/counts" }] : []),
     ...(purchases ? [{ key: "toPay", icon: WAITING_ICONS.toPay, label: text.toPay, value: moneyCard(purchases.toPay), href: "/suppliers" }] : []),
   ];
 

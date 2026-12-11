@@ -78,6 +78,15 @@ async function readList(limit: number, id?: string): Promise<StockCount[]> {
 /** Counts the person may read: open and waiting first, then newest started. */
 export const loadCounts = (limit = 500) => readList(limit);
 
+/** How many counts wait for a decision (the Dashboard's "Needs Your OK"): a count, not the rows. */
+export async function countWaitingCounts(): Promise<number> {
+  await getCurrentUser();
+  const supabase = await createClient();
+  const { count, error } = await supabase.from("stock_counts").select("id", { count: "exact", head: true }).eq("status", "waiting");
+  if (error) throw new Error(`Couldn't count stock counts: ${error.message}`);
+  return count ?? 0;
+}
+
 /** One count, or null if it isn't there (or not theirs to read). */
 export async function loadCount(id: string): Promise<StockCount | null> {
   const [count] = await readList(1, id);
