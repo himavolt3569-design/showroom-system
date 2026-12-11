@@ -4,7 +4,6 @@ import { NextResponse, type NextRequest } from "next/server";
 import { LOGIN_PATH, isAuthStepPath, isOpenPath, isPublicPath, safeNext } from "@/lib/auth-rules";
 import { PRICE_LINK_LANG_HEADER, isPriceToken, priceLinkTokenOf } from "@/lib/price-list-rules";
 import { supabasePublishableKey, supabaseUrl } from "./env";
-import { PERF_HEADER, perfOn, perfTag, timedFetch } from "./perf";
 
 /**
  * Runs before every page (src/proxy.ts):
@@ -13,18 +12,10 @@ import { PERF_HEADER, perfOn, perfTag, timedFetch } from "./perf";
  * Pages check the login again on the server (src/lib/auth.ts).
  */
 export async function updateSession(request: NextRequest) {
-  // Speed logging (TEMPORARY, src/lib/supabase/perf.ts): tag the request so the
-  // page's database calls can be matched to it. Never trust a tag from outside.
-  const started = Date.now();
-  const tag = perfOn() ? perfTag(request.nextUrl.pathname) : null;
-  if (tag) request.headers.set(PERF_HEADER, tag);
-  else request.headers.delete(PERF_HEADER);
-
   let response = NextResponse.next({ request });
   let noCacheHeaders: Record<string, string> = {};
 
   const supabase = createServerClient(supabaseUrl(), supabasePublishableKey(), {
-    global: tag ? { fetch: timedFetch(tag) } : undefined,
     cookies: {
       getAll() {
         return request.cookies.getAll();
@@ -44,7 +35,6 @@ export async function updateSession(request: NextRequest) {
   // after createServerClient, with nothing in between.
   const { data } = await supabase.auth.getClaims();
   const loggedIn = Boolean(data?.claims);
-  if (tag) console.log(`[perf] ${tag.split("|")[0]} ${request.nextUrl.pathname} proxy ${Date.now() - started}ms ${request.method}`);
   const { pathname, search } = request.nextUrl;
 
   // Only page visits are redirected. Form posts (Server Actions) pass through

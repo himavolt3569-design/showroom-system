@@ -137,8 +137,9 @@ Vercel's logs (the Vercel dashboard, or connecting the Vercel plugin).
 
 ## C. Timing logs on the live site (from 2026-12-11, commit `93d258f`)
 
-The server now writes one `[perf]` line per database call to Vercel's runtime
-logs (see `src/lib/supabase/perf.ts`; **temporary**, remove after the speed work):
+The server wrote one `[perf]` line per database call to Vercel's runtime logs
+(`src/lib/supabase/perf.ts`, **removed** after the speed work; it is in git at
+commit `93d258f` if it is needed again):
 
 ```
 [perf] k3f9 /settings/records +412ms db 38ms rpc/stock_sizes · inst x9f2 up 63s
@@ -223,3 +224,42 @@ loads took 1.8–3.5 s for pages that are 0.3 s when warm.
    once 1 and 2 are done. That's Prem Sir's cost, so it's his decision.
 4. Cold starts: keep the login keys from being fetched on every fresh instance
    if possible.
+
+## E. Dashboard speed-up 1 (commit `0127ddc`, 2026-12-11)
+
+Same test before and after: 10 Dashboard loads from the browser pane, 1.5 s
+apart; server times from the `[perf]` lines.
+
+| | Database calls | Server time, warm (median) | Server time, warm (range) |
+|---|---|---|---|
+| Before (14:55 UTC) | 22 | 0.32 s | 0.27–0.34 s |
+| After (14:59 UTC) | 18 | 0.24 s | 0.20–0.31 s |
+
+About **25 % less server time and 4 fewer calls** per visit. The numbers on
+the Dashboard and the Sales bill list are unchanged (checked on the live site).
+
+**Doubled Dashboard builds (section D) are not a general problem:** over two
+hours, normal Chrome built each page once (143 builds, 0 doubled); only Safari
+(Mac or iPad) doubled, 3 of 10. Not changed.
+
+**Cold starts are now the biggest single cost.** Right after this deploy, a
+fresh server spent ~0.6 s starting and ~1.5 s opening its first connection to
+Supabase (`jwks.json` and `locations` both took ~1.5 s); the Dashboard itself
+then took 0.2 s. Over the two hours in section D, 25 of 101 page loads ran on
+a fresh server.
+
+## F. Cold starts (Vercel logs, 12:10–15:11 UTC, 2026-12-11)
+
+- **Vercel settings (read with `vercel api`):** Fluid compute is **on**, the
+  team is on the **Pro** plan. Vercel's docs: Fluid compute pre-warms
+  instances for production and caches compiled code (Node 20+). There is no
+  "minimum warm instances" setting. The logs show the pre-warming working:
+  some instances were up 8–11 minutes before their first request.
+- **Away from deploys, cold starts cost nothing measurable.** Of 69 page loads
+  more than 5 minutes after a deploy, 18 ran on a server up less than 15 s:
+  median **0.32 s** server time, against **0.37 s** on warm servers.
+- **The slow cold starts are the minutes after a deploy:** 1.5–2.3 s, mostly a
+  fresh server's first connection to Supabase (~1.5 s right after a deploy,
+  ~0.3 s typical). Today had about 8 deploys; after handover there will be few.
+- **Decision:** no keep-warm ping and no bigger function size; neither has
+  anything to fix in normal use.
