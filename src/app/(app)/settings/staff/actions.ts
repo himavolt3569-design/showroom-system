@@ -228,15 +228,32 @@ export async function resetStaffPassword(id: string): Promise<LoginActionResult>
   const { me, target } = found;
 
   const admin = createAdminClient(me.id);
+  // The flag first: if the password then fails, the worst is being asked to
+  // choose a new one at next login. The other way round, a lost flag would keep
+  // the slip's password in use for good (audit finding 3, 2026-12-11).
+  const { error: flagError } = await admin.from("profiles").update({ must_change_password: true }).eq("id", id);
+  if (flagError) {
+    console.error("resetStaffPassword: flag", flagError.code, flagError.message);
+    return { ok: false };
+  }
   const password = makeTempPassword();
   const { error } = await admin.auth.admin.updateUserById(id, { password });
   if (error) {
     console.error("resetStaffPassword: password", error.code, error.message);
     return { ok: false };
   }
-  await admin.from("profiles").update({ must_change_password: true }).eq("id", id);
-  await admin.rpc("unlock_login", { p_email: target.email, p_unlocked_by: me.id });
-  await admin.rpc("end_user_sessions", { p_user: id });
+  // Any step failing means no slip: Super Admin sees "couldn't reset" and tries
+  // again, which makes a new password and repeats every step.
+  const { error: unlockError } = await admin.rpc("unlock_login", { p_email: target.email, p_unlocked_by: me.id });
+  if (unlockError) {
+    console.error("resetStaffPassword: unlock", unlockError.message);
+    return { ok: false };
+  }
+  const { error: endError } = await admin.rpc("end_user_sessions", { p_user: id });
+  if (endError) {
+    console.error("resetStaffPassword: end sessions", endError.message);
+    return { ok: false };
+  }
 
   revalidatePath(STAFF_PATH);
   return { ok: true, handover: await makeHandover(target.fullName, target.email, password) };
