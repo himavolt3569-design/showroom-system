@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseUrl } from "./env";
+import { perfOn, timedFetch } from "./perf";
 
 /**
  * Supabase with the secret key. It skips RLS, so use it only on the server, for
@@ -15,6 +16,10 @@ export function createAdminClient(actorId?: string) {
 
   return createClient(supabaseUrl(), secretKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    global: actorId ? { headers: { "x-pasalpal-actor": actorId } } : undefined,
+    global: {
+      ...(actorId ? { headers: { "x-pasalpal-actor": actorId } } : {}),
+      // Speed logging (TEMPORARY, ./perf.ts): no request tag here, so lines show "----".
+      ...(perfOn() ? { fetch: timedFetch(null) } : {}),
+    },
   });
 }

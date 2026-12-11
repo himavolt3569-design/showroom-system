@@ -1,7 +1,8 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { supabasePublishableKey, supabaseUrl } from "./env";
+import { PERF_HEADER, perfOn, timedFetch } from "./perf";
 
 /**
  * Supabase on the server (Server Components, Server Actions, Route Handlers).
@@ -10,8 +11,11 @@ import { supabasePublishableKey, supabaseUrl } from "./env";
  */
 export async function createClient() {
   const cookieStore = await cookies();
+  // Speed logging (TEMPORARY, ./perf.ts).
+  const perf = perfOn() ? timedFetch((await headers()).get(PERF_HEADER)) : null;
 
   return createServerClient(supabaseUrl(), supabasePublishableKey(), {
+    global: perf ? { fetch: perf } : undefined,
     cookies: {
       getAll() {
         return cookieStore.getAll();
