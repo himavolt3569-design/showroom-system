@@ -8,6 +8,7 @@ import { loadPeopleNames } from "./purchases";
 import type { ReceiptData, SetPart } from "./receipt-rules";
 import type { TrendRow } from "./dashboard-rules";
 import { PAY_METHODS, type CounterItem, type PayMethod } from "./sale-rules";
+import { loadPlaceNames } from "./stock";
 import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
 import { warnIfCut } from "./supabase/max-rows";
@@ -81,14 +82,6 @@ export const loadCompany = cache(async (): Promise<Company> => {
   if (error) throw new Error(`Couldn't read company settings: ${error.message}`);
   const row = data as { company_name: string | null; company_address: string | null; company_phone: string | null; company_pan: string | null } | null;
   return { name: row?.company_name ?? null, address: row?.company_address ?? null, phone: row?.company_phone ?? null, pan: row?.company_pan ?? null };
-});
-
-/** Every place's name, deleted ones too (old sales keep theirs). */
-const loadPlaceNames = cache(async (): Promise<Map<string, string>> => {
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("locations").select("id, name");
-  if (error) throw new Error(`Couldn't read the places: ${error.message}`);
-  return new Map((data as { id: string; name: string }[]).map((p) => [p.id, p.name]));
 });
 
 /** One row of the sales list. */

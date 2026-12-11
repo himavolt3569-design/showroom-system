@@ -1,5 +1,6 @@
 import "server-only";
 import { io } from "next/cache";
+import { cache } from "react";
 import { canSeeCosts, loadCosts } from "./costs";
 import { can } from "./permissions";
 import { loadPictures } from "./pictures";
@@ -170,23 +171,35 @@ export async function loadMovements(limit = 50, place: PlaceChoice = "all"): Pro
   }));
 }
 
-type PlaceRow = { id: string; name: string; kind: Place["kind"]; is_default: boolean; selling_on: boolean; vat_on: boolean };
+type PlaceRow = { id: string; name: string; kind: Place["kind"]; is_default: boolean; selling_on: boolean; vat_on: boolean; deleted_at: string | null };
 
-/** Every live place: the Main warehouse first, then by name. */
-export async function loadPlaces(): Promise<Place[]> {
+/**
+ * Every place, deleted ones too, read once per request: the live list
+ * (loadPlaces) and old records' place names (loadPlaceNames) both come from it.
+ */
+const loadAllPlaces = cache(async (): Promise<PlaceRow[]> => {
   // The Supabase client reads the clock: render at request time (Settings has no other wait before it).
   await io();
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("locations")
-    .select("id, name, kind, is_default, selling_on, vat_on")
-    .is("deleted_at", null)
+    .select("id, name, kind, is_default, selling_on, vat_on, deleted_at")
     .order("is_default", { ascending: false })
     .order("name");
   if (error) throw new Error(`Couldn't read the places: ${error.message}`);
-  return (data as PlaceRow[]).map((r) => ({
-    id: r.id, name: r.name, kind: r.kind, isDefault: r.is_default, sellingOn: r.selling_on, vatOn: r.vat_on,
-  }));
+  return data as PlaceRow[];
+});
+
+/** Every live place: the Main warehouse first, then by name. */
+export async function loadPlaces(): Promise<Place[]> {
+  return (await loadAllPlaces())
+    .filter((r) => r.deleted_at === null)
+    .map((r) => ({ id: r.id, name: r.name, kind: r.kind, isDefault: r.is_default, sellingOn: r.selling_on, vatOn: r.vat_on }));
+}
+
+/** Every place's name, deleted ones too (old sales and slips keep theirs). */
+export async function loadPlaceNames(): Promise<Map<string, string>> {
+  return new Map((await loadAllPlaces()).map((r) => [r.id, r.name]));
 }
 
 /** May the logged-in person see stock? "See stock" or "Move stock". */
