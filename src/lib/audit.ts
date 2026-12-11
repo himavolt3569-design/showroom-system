@@ -3,6 +3,7 @@ import type { AuditAction, AuditRow } from "./audit-rules";
 import { nepalDayRange } from "./audit-rules";
 import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
+import { warnIfCut } from "./supabase/max-rows";
 
 // Reading the change log and the Deleted items (T7). The rows are read as the
 // logged-in person, so RLS decides what they may see. Names for the ids in those
@@ -47,6 +48,7 @@ export async function loadNames(): Promise<Names> {
   ]);
   for (const result of [people, roles, categories, subs, brands, products, sizes, batches, locations, suppliers, bills, transfers, sales]) {
     if (result.error) throw new Error(`Couldn't read names for the log: ${result.error.message}`);
+    warnIfCut("log names", result.data);
   }
   const catalog = new Map<string, string>();
   for (const c of categories.data as { id: string; name: string }[]) catalog.set(c.id, c.name);

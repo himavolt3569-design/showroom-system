@@ -3,6 +3,7 @@ import { io } from "next/cache";
 import { dayText, todayInNepal } from "./expiry";
 import { loadPictures } from "./pictures";
 import { createClient } from "./supabase/server";
+import { warnIfCut } from "./supabase/max-rows";
 
 // Reading batches (T12). Runs as the logged-in person, so RLS decides: "See
 // products", "Add and edit products", "See expiry alerts" or "See stock" read
@@ -65,6 +66,7 @@ export async function loadExpiryList(): Promise<ExpiryRow[]> {
   const supabase = await createClient();
   const [{ data, error }, picture] = await Promise.all([supabase.rpc("expiry_batches"), loadPictures()]);
   if (error) throw new Error(`Couldn't read expiry dates: ${error.message}`);
+  warnIfCut("expiry_batches", data);
   return (data as ExpiryDbRow[]).map((r) => ({
     ...toBatch(r),
     expiresOn: r.expires_on,

@@ -134,3 +134,34 @@ To see where the slow 1–6 s go, the server has to say how long each part took
 (cold start, each database call, building the page). That needs timing lines in
 the server logs, which means a small code change and a deploy, plus a way to read
 Vercel's logs (the Vercel dashboard, or connecting the Vercel plugin).
+
+## C. Timing logs on the live site (from 2026-12-11, commit `93d258f`)
+
+The server now writes one `[perf]` line per database call to Vercel's runtime
+logs (see `src/lib/supabase/perf.ts`; **temporary**, remove after the speed work):
+
+```
+[perf] k3f9 /settings/records +412ms db 38ms rpc/stock_sizes · inst x9f2 up 63s
+[perf] k3f9 /settings/records proxy 12ms GET
+```
+
+`k3f9` is one request. `+412ms` is when the call ended, counted from the proxy
+seeing the request. `db 38ms` is the call itself. `inst x9f2 up 63s` is the
+server instance and how long it has run (`NEW` marks its first call: a cold
+start). Calls through the secret-key client show `----`: they have no request tag.
+
+### C1. Two rounds of the same pages, right after the deploy
+
+| Page | 1st round (13:23:15–31 UTC) | 2nd round (13:23:34–43 UTC) |
+|---|---|---|
+| `/settings/records` | 2,289 ms | 434 ms |
+| `/inventory/products` | 1,051 ms | 528 ms |
+| `/sales` | 2,123 ms | 414 ms |
+| `/` Dashboard | 2,048 ms | 519 ms |
+| `/inventory/stock` | 775 ms | 405 ms |
+| `/settings/staff` | 641 ms | 285 ms |
+
+The first visit after a pause (here: a fresh deploy) is **2–5× slower** than the
+next one. This points at **cold starts** (Vercel starting a new server instance,
+then each page's code loading for the first time). The `[perf]` lines for these
+times (`NEW`, small `up`) should confirm it.

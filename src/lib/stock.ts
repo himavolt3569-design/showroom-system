@@ -6,6 +6,7 @@ import { loadPictures } from "./pictures";
 import type { Unit } from "./product-rules";
 import { stockState, stockValue, type StockState } from "./stock-rules";
 import { createClient } from "./supabase/server";
+import { warnIfCut } from "./supabase/max-rows";
 
 // Reading stock (T13). The database functions return nothing without "See
 // stock" or "Move stock" (Super Admin has both), so a page can call them and
@@ -110,6 +111,7 @@ export async function loadStockSizes(place: PlaceChoice): Promise<StockSize[]> {
     loadPictures(),
   ]);
   if (error) throw new Error(`Couldn't read stock: ${error.message}`);
+  warnIfCut("stock_sizes", data);
   return (data as SizeRow[]).map((r) => {
     const onHand = Number(r.on_hand);
     return {

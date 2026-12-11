@@ -4,6 +4,7 @@ import { pickPicture } from "./pictures";
 import { isPriceToken, type PriceRow } from "./price-list-rules";
 import type { QtyPrice, Unit } from "./product-rules";
 import { createClient } from "./supabase/server";
+import { warnIfCut } from "./supabase/max-rows";
 
 // Readers for the price list (T19). The SQL functions never return cost, stock,
 // supplier or commission, so none can leak from here.
@@ -43,6 +44,7 @@ export async function loadPriceList(): Promise<PriceRow[]> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("price_list_items");
   if (error) throw new Error(`Couldn't load the price list: ${error.message}`);
+  warnIfCut("price_list_items", data);
   return toRows(data as DbRow[] | null);
 }
 
@@ -66,6 +68,7 @@ export async function loadPublicPriceList(token: string): Promise<PublicPriceLis
     console.error("loadPublicPriceList:", items.error?.message ?? company.error?.message);
     return null;
   }
+  warnIfCut("public_price_list", items.data);
   const rows = toRows(items.data as DbRow[] | null);
   const c = (company.data as { name: string | null; address: string | null; phone: string | null }[] | null)?.[0];
   // A wrong or switched-off link gives no company row.

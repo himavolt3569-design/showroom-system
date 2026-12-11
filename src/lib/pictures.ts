@@ -5,6 +5,7 @@ import { photoUrl } from "./photo-search";
 import type { Unit } from "./product-rules";
 import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
+import { warnIfCut } from "./supabase/max-rows";
 
 // The picture shown beside a product wherever it is listed (developer,
 // 2026-12-09: "if there is product and category, show the image"): the
@@ -26,6 +27,7 @@ export const loadPictures = cache(async (): Promise<PictureOf> => {
   const admin = createAdminClient();
   const { data, error } = await admin.from("products").select("id, code, photo_path, categories(photo_path)");
   if (error) throw new Error(`Couldn't read product photos: ${error.message}`);
+  warnIfCut("loadPictures", data);
   const map = new Map<string, string | null>();
   for (const p of data as unknown as { id: string; code: string; photo_path: string | null; categories: { photo_path: string | null } | null }[]) {
     const picture = pickPicture(p.photo_path, p.categories?.photo_path ?? null);
@@ -48,6 +50,7 @@ export const loadSizeNames = cache(async (): Promise<Map<string, SizeName>> => {
   const admin = createAdminClient();
   const { data, error } = await admin.from("product_variants").select("id, code, size, unit, product_id, products(name)");
   if (error) throw new Error(`Couldn't read product names: ${error.message}`);
+  warnIfCut("loadSizeNames", data);
   const map = new Map<string, SizeName>();
   for (const v of data as unknown as { id: string; code: string; size: string | null; unit: Unit; product_id: string; products: { name: string } | null }[]) {
     map.set(v.id, { productId: v.product_id, productName: v.products?.name ?? "—", size: v.size, code: v.code, unit: v.unit });

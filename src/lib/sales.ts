@@ -10,6 +10,7 @@ import type { TrendRow } from "./dashboard-rules";
 import { PAY_METHODS, type CounterItem, type PayMethod } from "./sale-rules";
 import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
+import { warnIfCut } from "./supabase/max-rows";
 
 // Sales at the counter (T23). T23a: the company's VAT-on-sales switch; T23b:
 // what the counter sells; T23c: the sales list, one sale and its receipt.
@@ -45,6 +46,7 @@ export async function loadCounterItems(placeId: string): Promise<CounterItem[]> 
     loadPictures(),
   ]);
   if (error) throw new Error(`Couldn't read the counter's items: ${error.message}`);
+  warnIfCut("counter_items", data);
   return (data as CounterRow[]).map((r) => ({
     variantId: r.variant_id,
     variantCode: r.variant_code,

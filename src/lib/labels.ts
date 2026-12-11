@@ -5,6 +5,7 @@ import { sortLabelItems, type PrinterSwitches } from "./label-rules";
 import { loadPictures } from "./pictures";
 import type { Unit } from "./product-rules";
 import { createClient } from "./supabase/server";
+import { warnIfCut } from "./supabase/max-rows";
 
 // Barcode labels (T16). label_items() returns nothing without "Print
 // barcodes", so a storekeeper can print labels without "See stock". Prices are
@@ -45,6 +46,7 @@ export async function loadLabelItems(): Promise<LabelItem[]> {
   const supabase = await createClient();
   const [{ data, error }, picture] = await Promise.all([supabase.rpc("label_items"), loadPictures()]);
   if (error) throw new Error(`Couldn't read what can be labelled: ${error.message}`);
+  warnIfCut("label_items", data);
   return sortLabelItems(
     (data as ItemRow[]).map((r) => ({
       code: r.code, variantId: r.variant_id, batchId: r.batch_id, productId: r.product_id, productCode: r.product_code,

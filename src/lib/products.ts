@@ -3,6 +3,7 @@ import type { QtyPrice, Unit } from "./product-rules";
 import { photoUrl, type PhotoCredit } from "./photo-search";
 import { pickPicture } from "./pictures";
 import { createClient } from "./supabase/server";
+import { warnIfCut } from "./supabase/max-rows";
 
 // Reading products and their sizes (T9). Runs as the logged-in person, so RLS
 // decides: "See products" or "Add and edit products" (T6). Only live rows;
@@ -119,6 +120,7 @@ export async function productCounts(): Promise<Map<string, number>> {
   const supabase = await createClient();
   const { data, error } = await supabase.from("products").select("category_id, sub_category_id, brand_id").is("deleted_at", null);
   if (error) throw new Error(`Couldn't count products: ${error.message}`);
+  warnIfCut("productCounts", data);
   const counts = new Map<string, number>();
   const add = (id: string | null) => {
     if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
