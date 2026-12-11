@@ -1,0 +1,147 @@
+# PasalPal: a short guide for Prem Sir
+
+PasalPal keeps your stock, sales and money in one place, from the warehouse to
+the showroom counter. This guide shows the everyday jobs. Words in **bold** are
+the exact words on the screen.
+
+You are the **Super Admin**: you see everything, including cost and profit, and
+you decide what each staff member may see and do. Only you see cost and profit.
+
+---
+
+## 1. Opening PasalPal
+
+- **Address:** https://showroomsystem.vercel.app (this moves to your own domain later).
+- **On a phone:** open the address in Chrome (Android) or Safari (iPhone), then
+  **Add to Home screen**, so it opens like an app.
+- **Log in** with your email and password. There is no sign-up page: only you
+  make logins for staff.
+- **5 wrong passwords lock a login.** A staff login: you unlock it on
+  **Settings → Staff**. Your own: it opens again after 15 minutes, or call the
+  developer.
+- **Language and dates:** the flag button in the top bar. Pick **English** or
+  **नेपाली**, then **BS** or **AD** dates. Each person picks their own.
+- **Amounts** show in lakh and crore (Rs 1,25,000).
+
+**On a laptop** the menu is on the left. **On a phone** the tabs are at the
+bottom (Dashboard, Products, Stock, Reports); everything else is under **More**.
+
+---
+
+## 2. First day: set it up once
+
+Do these in order. You can change any of them later.
+
+1. **Settings → General**
+   - **Company details:** company name, address, phone, PAN / VAT number. These
+     print at the top of every receipt.
+   - **Printers:** switch on the printers you have (**A4 printer**, **80mm roll
+     printer**, **58mm roll printer**). Switched-off printers don't show as choices.
+   - **Sales:** **VAT on sales** on or off.
+   - **Places:** which place **sells at the counter** (the showroom) and which
+     **charges VAT**.
+   - **Company rules:** **Suppliers and purchase bills** on, if you buy from
+     suppliers and want to keep their bills.
+   - **Bell alerts:** when the daily sales summary appears.
+2. **Settings → Staff → Add Staff** for each person. They get a temporary
+   password (or a QR code to scan) and choose their own password the first time.
+3. **Settings → Permissions:** choose what each role (Manager, Storekeeper,
+   Accountant, Salesman, Agent) can do. You can also switch something off for
+   everyone, or change one person only.
+4. **Inventory → Categories:** add your categories and brands, with a photo.
+5. **Inventory → Products → Add Product:** name, category, sizes, MRP and
+   selling price, photo, then **Save product**.
+
+---
+
+## 3. Every day
+
+### Stock comes in
+- From a supplier: **Purchase → New Purchase Bill**, add the items (with the
+  batch number and expiry printed on the packet), **Save Bill**. The items go
+  into stock.
+- Without a bill: **Inventory → Stock**, pick the item, **Add to stock**.
+- **Print labels** (on the bill or the stock line) and stick them on the items,
+  so they can be scanned.
+
+### Send stock to the showroom
+**Inventory → Stock Transfer → New transfer**: from (the warehouse), to (the
+showroom), the items, then **Send stock**.
+
+### Sell at the counter
+**POS & Billing**: scan the label (or search by name), and each scan adds the
+item to the bill. **Pay Now**, enter the cash received (it shows the change to
+give back), then **Sell**. The receipt prints. Expired stock is refused; someone
+allowed to may still sell it by giving a reason, which is kept with the sale.
+
+### Check how things are going
+- **Dashboard:** sales, stock value, profit (only you), low stock, items
+  expiring soon, and things waiting for your OK. Pick Today / This week / This
+  month / This year.
+- **Sales:** every bill, with its items. Open one to **Print again** or
+  **Cancel sale**.
+- **The bell** (top bar): low stock, expiring items and the daily sales summary.
+- **Inventory → Expiry Alerts:** what expires soon.
+- **Scan** (top bar): scan any label to see its price, stock and expiry.
+
+---
+
+## 4. When something goes wrong
+
+Nothing in PasalPal is ever really deleted, and every change is written down.
+
+| Problem | What to do |
+|---|---|
+| A sale was wrong | **Sales** → open it → **Cancel sale**. The items go back into stock. Then sell again. |
+| A purchase bill was wrong | **Purchase** → open it → **Cancel Bill**. Then enter it again. |
+| Stock was damaged, expired or lost | **Inventory → Write-offs → New write-off** (with a photo). Staff write-offs wait for your **Approve**; yours go at once. |
+| The shelf and the books don't match | **Inventory → Stock count → New count**, scan what is on the shelf, **Review**, send. Staff counts wait for your **Approve**. |
+| Something was deleted by mistake | **Settings → Records → Deleted items** → **Restore**. |
+| Who changed this? | **Settings → Records**: who, when, and what it was before. |
+| A staff member forgot their password | **Settings → Staff** → open them → **Reset password**. You get a new temporary password and QR code to give them. |
+| A staff member left | **Settings → Staff** → open them → **Switch login off**. Their records stay. |
+
+---
+
+## 5. Sharing your price list
+
+**Reports → Price list** shows today's selling prices. **Switch on** makes a
+link you can **Share** (for example on WhatsApp) with customers and shops.
+**Switch off** stops the link at once. You can also print it or save it as a PDF.
+
+---
+
+## 6. Help
+
+Call the developer for anything that doesn't work, or for a login you can't
+open. Short videos will follow.
+
+---
+
+## For the developer (not for Prem Sir)
+
+### Handover day: switch off the test logins
+
+The test logins `e2e-admin@pasalpal.test` and `e2e-staff@pasalpal.test` live in
+the real database. Profiles are never deleted, so switch them off:
+
+1. Make Prem Sir's own login first (the script refuses to switch off the last
+   Super Admin): `pnpm admin:create --email <his email> --name "Prem Sir"`.
+2. `pnpm login:off --email e2e-staff@pasalpal.test` shows what it will do;
+   add `--yes` to do it.
+3. The same for `e2e-admin@pasalpal.test` (it is made ordinary staff, then off).
+4. After this the e2e tests can't log in to the live database. Tests later need
+   a separate Supabase test project.
+
+### Connecting pasalpal.com later
+
+1. Buy the domain on Namecheap.
+2. Vercel → the project → **Settings → Domains → Add** `pasalpal.com` (and
+   `www.pasalpal.com`). Vercel shows the records to add.
+3. Namecheap → **Domain List → Manage → Advanced DNS**: add the records Vercel
+   showed (usually an **A** record for `@` and a **CNAME** for `www`).
+   Remove Namecheap's default parking records.
+4. Wait until Vercel says **Valid Configuration** (minutes to a few hours).
+5. Supabase → **Authentication → URL Configuration**: set the **Site URL** to
+   `https://pasalpal.com` and add it to the redirect URLs.
+6. Update the address at the top of this guide.

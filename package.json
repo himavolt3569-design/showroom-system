@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "admin:create": "node --env-file=.env.local scripts/create-super-admin.mts",
-    "login:unlock": "node --env-file=.env.local scripts/unlock-login.mts"
+    "login:unlock": "node --env-file=.env.local scripts/unlock-login.mts",
+    "login:off": "node --env-file=.env.local scripts/switch-off-login.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

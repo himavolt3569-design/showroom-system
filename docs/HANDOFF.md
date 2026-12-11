@@ -583,7 +583,10 @@ Do these in order.
 
 1. **The developer clicks through [docs/nepali-check.md](nepali-check.md)** in नेपाली (and once with Dates → AD) and lists wording to fix; fix those labels in `src/messages/ne.json` (keys stay the same as `en.json`).
 
-2. **T22** (deploy, real phone, hand over).
+2. **T22** (deploy, real phone, hand over). **Started 2026-12-11** (not committed yet; see todo.md T22):
+   - **Decided (developer):** stay on https://showroomsystem.vercel.app in the current Vercel account (pasalpal.com not bought); keep the test logins this week and switch them off on handover day; the guide in simple English first.
+   - **Done:** [docs/guide-for-prem-sir.md](guide-for-prem-sir.md) (Prem Sir's guide, with developer notes at the end for handover day and connecting a domain); `pnpm login:off --email … [--yes]` (`scripts/switch-off-login.mts`, dry-run tested on both test logins; the `--yes` path is untested because it changes the live database); `vercel.json` pins functions to **Mumbai (`bom1`)**: they ran in Washington (`iad1`), far from Supabase in Mumbai. This is the first speed fix; measure again after it deploys before doing more.
+   - **Left:** push, then check `x-vercel-id` shows `bom1::bom1::…` and pages feel faster; Prem Sir's login (`pnpm admin:create`, the developer types the password); on handover day `pnpm login:off` for `e2e-staff` then `e2e-admin`; a Nepali copy of the guide after the Nepali check.
 
    **Speed (asked 2026-12-11, do after the features):** on Vercel every page loads slowly, even with the skeleton; the client wants it "snappy". The developer said finish the features first, then make it faster. Start by measuring (Vercel logs / timings per page), not guessing: likely places are many Supabase calls per page done one after another, `loadPictures()` and big lists (e.g. the dashboard reads up to 500 write-offs and counts just to count the waiting ones), the Vercel function region vs Supabase in Mumbai, and caching.
 
