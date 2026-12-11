@@ -16,6 +16,30 @@ export type AuditRow = {
 
 export type Change = { field: string; from: unknown; to: unknown };
 
+/** The tables that grow with every bill, slip and sale: their names are read only for the rows shown. */
+export const RECORD_TABLES = { purchase_bills: "bill_id", stock_transfers: "transfer_id", sales: "sale_id" } as const;
+export type RecordTable = keyof typeof RECORD_TABLES;
+
+/**
+ * Ids of purchase bills, transfer slips and sales that the shown log rows name:
+ * the row itself (a bill's own line) or a field pointing at one (bill_id,
+ * transfer_id, sale_id in the row's key or values).
+ */
+export function recordIdsIn(rows: readonly AuditRow[]): Record<RecordTable, string[]> {
+  const found = { purchase_bills: new Set<string>(), stock_transfers: new Set<string>(), sales: new Set<string>() };
+  const add = (table: RecordTable, value: unknown) => {
+    if (typeof value === "string" && value) found[table].add(value);
+  };
+  for (const row of rows) {
+    if (row.table in RECORD_TABLES) add(row.table as RecordTable, row.rowKey.id);
+    for (const values of [row.rowKey, row.oldValues, row.newValues]) {
+      if (!values) continue;
+      for (const table of Object.keys(RECORD_TABLES) as RecordTable[]) add(table, values[RECORD_TABLES[table]]);
+    }
+  }
+  return { purchase_bills: [...found.purchase_bills], stock_transfers: [...found.stock_transfers], sales: [...found.sales] };
+}
+
 /** Never shown: keys, stamps, and fields the action itself already says. */
 const HIDDEN = new Set([
   "id", "created_at", "created_by", "updated_at", "updated_by", "deleted_at", "deleted_by",

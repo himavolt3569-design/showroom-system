@@ -5,7 +5,7 @@ import { PageSkeleton } from "@/components/coming-soon";
 import { DateInput } from "@/components/date-input";
 import { Select } from "@/components/select";
 import { getCurrentUser } from "@/lib/auth";
-import { loadDeleted, loadLog, loadNames, LOG_LIMIT, type LogFilter, type Names } from "@/lib/audit";
+import { addRecordNames, loadDeleted, loadLog, loadNames, LOG_LIMIT, type LogFilter, type Names } from "@/lib/audit";
 import { changesOf, choiceLabel, groupEntries, type AuditRow, type Entry } from "@/lib/audit-rules";
 import { formatWhen, type Dates } from "@/lib/dates";
 import { formatRs } from "@/lib/format";
@@ -156,6 +156,7 @@ async function LogList({ filter, names, dates, messages }: ListProps) {
   const { records: text } = messages;
   const { rows, more } = await loadLog(filter);
   const entries = groupEntries(rows);
+  const named = await addRecordNames(names, rows);
 
   if (!entries.length) return <p className="py-6 text-body-sm text-text-muted">{text.noEntries}</p>;
 
@@ -168,7 +169,7 @@ async function LogList({ filter, names, dates, messages }: ListProps) {
       </div>
       <ol>
         {entries.map((entry) => (
-          <LogEntry key={entry.rows[0].id} entry={entry} names={names} dates={dates} messages={messages} />
+          <LogEntry key={entry.rows[0].id} entry={entry} names={named} dates={dates} messages={messages} />
         ))}
       </ol>
       {more && <p className="pt-3 text-caption text-text-muted">{fill(text.more, { count: LOG_LIMIT })}</p>}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changesOf, choiceLabel, groupEntries, nepalDayRange, type AuditRow } from "./audit-rules";
+import { changesOf, choiceLabel, groupEntries, nepalDayRange, recordIdsIn, type AuditRow } from "./audit-rules";
 
 const base: AuditRow = {
   id: 1,
@@ -97,5 +97,27 @@ describe("choiceLabel", () => {
     expect(choiceLabel("lang", "fr", names)).toBeNull();
     expect(choiceLabel("lang", "toString", names)).toBeNull();
     expect(choiceLabel("lang", null, names)).toBeNull();
+  });
+});
+
+describe("recordIdsIn", () => {
+  const row = (table: string, rowKey: Record<string, unknown>, newValues: Record<string, unknown> | null = null): AuditRow => ({
+    id: 1, at: "2026-12-11T00:00:00Z", actorId: null, table, rowKey, action: "insert", oldValues: null, newValues,
+  });
+
+  it("finds bills, slips and sales named by a row or its fields, once each", () => {
+    const ids = recordIdsIn([
+      row("sales", { id: "s1" }),
+      row("sale_items", { id: "i1" }, { sale_id: "s1", variant_id: "v1" }),
+      row("sale_payments", { id: "p1" }, { sale_id: "s2" }),
+      row("purchase_bill_items", { id: "b-i" }, { bill_id: "b1" }),
+      row("stock_transfers", { id: "t1" }),
+      row("products", { id: "x1" }, { name: "Soap" }),
+    ]);
+    expect(ids).toEqual({ purchase_bills: ["b1"], stock_transfers: ["t1"], sales: ["s1", "s2"] });
+  });
+
+  it("gives nothing for rows that name no bill, slip or sale", () => {
+    expect(recordIdsIn([row("profiles", { id: "u1" }, { full_name: "Ram" })])).toEqual({ purchase_bills: [], stock_transfers: [], sales: [] });
   });
 });

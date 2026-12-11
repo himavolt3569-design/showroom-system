@@ -1,6 +1,6 @@
 import "server-only";
-import type { AuditAction, AuditRow } from "./audit-rules";
-import { nepalDayRange } from "./audit-rules";
+import type { AuditAction, AuditRow, RecordTable } from "./audit-rules";
+import { nepalDayRange, recordIdsIn } from "./audit-rules";
 import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
 import { warnIfCut } from "./supabase/max-rows";
@@ -26,12 +26,12 @@ type LogDbRow = {
   new_values: Record<string, unknown> | null;
 };
 
-/** id → name, for people, roles and the catalog: categories, brands, products, sizes, batches, places, bills, transfer slips, sales (deleted ones too). */
+/** id → name, for people, roles and the catalog: categories, brands, products, sizes, batches, places, suppliers (deleted ones too). Bills, slips and sales: addRecordNames(). */
 export type Names = { people: Map<string, string>; roles: Map<string, string>; catalog: Map<string, string> };
 
 export async function loadNames(): Promise<Names> {
   const admin = createAdminClient();
-  const [people, roles, categories, subs, brands, products, sizes, batches, locations, suppliers, bills, transfers, sales] = await Promise.all([
+  const [people, roles, categories, subs, brands, products, sizes, batches, locations, suppliers] = await Promise.all([
     admin.from("profiles").select("id, full_name"),
     admin.from("roles").select("id, name"),
     admin.from("categories").select("id, name"),
@@ -42,11 +42,8 @@ export async function loadNames(): Promise<Names> {
     admin.from("product_batches").select("id, batch_no, variant_id"),
     admin.from("locations").select("id, name"),
     admin.from("suppliers").select("id, name"),
-    admin.from("purchase_bills").select("id, code, bill_no"),
-    admin.from("stock_transfers").select("id, code, from_location_id, to_location_id"),
-    admin.from("sales").select("id, code, location_id"),
   ]);
-  for (const result of [people, roles, categories, subs, brands, products, sizes, batches, locations, suppliers, bills, transfers, sales]) {
+  for (const result of [people, roles, categories, subs, brands, products, sizes, batches, locations, suppliers]) {
     if (result.error) throw new Error(`Couldn't read names for the log: ${result.error.message}`);
     warnIfCut("log names", result.data);
   }
@@ -69,18 +66,40 @@ export async function loadNames(): Promise<Names> {
   }
   for (const l of locations.data as { id: string; name: string }[]) catalog.set(l.id, l.name);
   for (const s of suppliers.data as { id: string; name: string }[]) catalog.set(s.id, s.name);
-  for (const b of bills.data as { id: string; code: string; bill_no: string }[]) catalog.set(b.id, `${b.code} (${b.bill_no})`);
-  for (const t of transfers.data as { id: string; code: string; from_location_id: string; to_location_id: string }[]) {
-    catalog.set(t.id, `${t.code} (${catalog.get(t.from_location_id) ?? "—"} → ${catalog.get(t.to_location_id) ?? "—"})`);
-  }
-  for (const s of sales.data as { id: string; code: string; location_id: string }[]) {
-    catalog.set(s.id, `${s.code} (${catalog.get(s.location_id) ?? "—"})`);
-  }
   return {
     people: new Map((people.data as { id: string; full_name: string }[]).map((p) => [p.id, p.full_name])),
     roles: new Map((roles.data as { id: string; name: string }[]).map((r) => [r.id, r.name])),
     catalog,
   };
+}
+
+/**
+ * Adds the names of the purchase bills, transfer slips and sales the shown log
+ * rows mention. These tables grow with every bill and sale, so only those ids
+ * are read (audit finding 5, 2026-12-11), 100 at a time to keep each address short.
+ */
+export async function addRecordNames(names: Names, rows: readonly AuditRow[]): Promise<Names> {
+  const ids = recordIdsIn(rows);
+  const admin = createAdminClient();
+  const read = async <T,>(table: RecordTable, columns: string): Promise<T[]> => {
+    const all: T[] = [];
+    for (let i = 0; i < ids[table].length; i += 100) {
+      const { data, error } = await admin.from(table).select(columns).in("id", ids[table].slice(i, i + 100));
+      if (error) throw new Error(`Couldn't read names for the log: ${error.message}`);
+      all.push(...(data as T[]));
+    }
+    return all;
+  };
+  const [bills, transfers, sales] = await Promise.all([
+    read<{ id: string; code: string; bill_no: string }>("purchase_bills", "id, code, bill_no"),
+    read<{ id: string; code: string; from_location_id: string; to_location_id: string }>("stock_transfers", "id, code, from_location_id, to_location_id"),
+    read<{ id: string; code: string; location_id: string }>("sales", "id, code, location_id"),
+  ]);
+  const catalog = new Map(names.catalog);
+  for (const b of bills) catalog.set(b.id, `${b.code} (${b.bill_no})`);
+  for (const t of transfers) catalog.set(t.id, `${t.code} (${catalog.get(t.from_location_id) ?? "—"} → ${catalog.get(t.to_location_id) ?? "—"})`);
+  for (const s of sales) catalog.set(s.id, `${s.code} (${catalog.get(s.location_id) ?? "—"})`);
+  return { ...names, catalog };
 }
 
 export async function loadLog(filter: LogFilter): Promise<{ rows: AuditRow[]; more: boolean }> {
