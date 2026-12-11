@@ -73,23 +73,24 @@ export async function loadItemPreviews(
   const out = new Map<string, ItemPreview[]>();
   if (ids.length === 0) return out;
   const supabase = await createClient();
-  const [items, names, picture] = await Promise.all([
+  const [items, preview] = await Promise.all([
     supabase.from(from.table).select(`${from.parent}, variant_id, qty, sort`).in(from.parent, ids).order("sort"),
-    loadSizeNames(),
-    loadPictures(),
+    itemPreviewer(),
   ]);
   if (items.error) throw new Error(`Couldn't read the items: ${items.error.message}`);
   for (const row of items.data as unknown as Record<string, string | number>[]) {
     const parent = String(row[from.parent]);
-    const name = names.get(String(row.variant_id));
-    const list = out.get(parent) ?? [];
-    list.push({
-      productName: name?.productName ?? "—",
-      size: name?.size ?? null,
-      qty: Number(row.qty),
-      photoUrl: name ? picture(name.productId) : null,
-    });
-    out.set(parent, list);
+    out.set(parent, [...(out.get(parent) ?? []), ...preview([{ variant_id: String(row.variant_id), qty: row.qty }])]);
   }
   return out;
+}
+
+/** Turns item rows (size and quantity) into list previews with names and pictures. */
+export async function itemPreviewer(): Promise<(rows: readonly { variant_id: string; qty: number | string }[]) => ItemPreview[]> {
+  const [names, picture] = await Promise.all([loadSizeNames(), loadPictures()]);
+  return (rows) =>
+    rows.map((row) => {
+      const name = names.get(row.variant_id);
+      return { productName: name?.productName ?? "—", size: name?.size ?? null, qty: Number(row.qty), photoUrl: name ? picture(name.productId) : null };
+    });
 }

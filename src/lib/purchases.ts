@@ -320,6 +320,20 @@ export type PurchaseSummary = {
   today: string;
 };
 
+/**
+ * What is owed to suppliers in all, in paisa (the Dashboard's "Owed to
+ * suppliers"): one read of the balances, instead of every supplier, their
+ * photos and this month's bills and payments (speed work, 2026-12-11).
+ * A deleted supplier always has 0: it can't be deleted while it owes or is owed.
+ */
+export async function loadOwedToSuppliers(): Promise<number> {
+  await getCurrentUser();
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("supplier_balances").select("balance_paisa").gt("balance_paisa", 0);
+  if (error) throw new Error(`Couldn't read supplier balances: ${error.message}`);
+  return (data as { balance_paisa: number | string }[]).reduce((sum, b) => sum + Number(b.balance_paisa), 0);
+}
+
 export async function loadPurchaseSummary(cal: Cal): Promise<PurchaseSummary> {
   const today = await nepalToday();
   const { from, to } = monthRange(today, cal);

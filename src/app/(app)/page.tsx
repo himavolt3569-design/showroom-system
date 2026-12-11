@@ -13,7 +13,7 @@ import { moneyCard } from "@/lib/format";
 import { fill, messagesFor } from "@/lib/i18n";
 import { getDates } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
-import { canPurchase, loadPurchaseSummary, purchasesOn } from "@/lib/purchases";
+import { canPurchase, loadOwedToSuppliers, purchasesOn } from "@/lib/purchases";
 import { PERIODS, pctLabel, periodStart, type Period } from "@/lib/receipt-rules";
 import { loadSales, loadSalesSummary } from "@/lib/sales";
 import { loadPlaces, loadStockSummary } from "@/lib/stock";
@@ -47,9 +47,9 @@ export default function DashboardPage({ searchParams }: PageProps<"/">) {
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
-  const [me, dates, params, seesAllSales, viewOwn, seeExpiry, approveWriteOffs, approveCounts, buys, suppliersOn] = await Promise.all([
+  const [me, dates, params, seesAllSales, viewOwn, seeExpiry, approveWriteOffs, approveCounts, buys, suppliersOn, places] = await Promise.all([
     getCurrentUser(), getDates(), searchParams, can("sales.view_all"), can("sales.view_own"), can("expiry.view"),
-    canApproveWriteOffs(), canApproveCounts(), canPurchase(), purchasesOn(),
+    canApproveWriteOffs(), canApproveCounts(), canPurchase(), purchasesOn(), loadPlaces(),
   ]);
   const messages = messagesFor(dates.lang);
   const text = messages.dashboard;
@@ -61,7 +61,6 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchPa
 
   const asked = one(params.period);
   const period: Period = PERIODS.includes(asked as Period) ? (asked as Period) : "today";
-  const places = await loadPlaces();
   const place = places.find((p) => p.id === one(params.place)) ?? null;
   const sellingPlaces = places.filter((p) => p.sellingOn || p.kind !== "warehouse");
 
@@ -80,7 +79,7 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchPa
     seeExpiry ? loadExpiryList() : null,
     approveWriteOffs ? countPendingWriteOffs() : null,
     approveCounts ? countWaitingCounts() : null,
-    suppliersOn && buys ? loadPurchaseSummary(dates.cal) : null,
+    suppliersOn && buys ? loadOwedToSuppliers() : null,
   ]);
 
   const href = (over: { period?: Period; place?: string | null }) => {
@@ -151,7 +150,7 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchPa
   const waiting: WaitingItem[] = [
     ...(writeOffs !== null ? [{ key: "writeOffs", icon: WAITING_ICONS.writeOffs, label: text.waitingWriteOffs, value: String(writeOffs), href: "/inventory/write-offs" }] : []),
     ...(counts !== null ? [{ key: "counts", icon: WAITING_ICONS.counts, label: text.waitingCounts, value: String(counts), href: "/inventory/counts" }] : []),
-    ...(purchases ? [{ key: "toPay", icon: WAITING_ICONS.toPay, label: text.toPay, value: moneyCard(purchases.toPay), href: "/suppliers" }] : []),
+    ...(purchases !== null ? [{ key: "toPay", icon: WAITING_ICONS.toPay, label: text.toPay, value: moneyCard(purchases), href: "/suppliers" }] : []),
   ];
 
   const viewAll = (h: string) => ({ href: h, label: text.viewAll });

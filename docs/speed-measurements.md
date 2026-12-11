@@ -165,3 +165,61 @@ The first visit after a pause (here: a fresh deploy) is **2–5× slower** than 
 next one. This points at **cold starts** (Vercel starting a new server instance,
 then each page's code loading for the first time). The `[perf]` lines for these
 times (`NEW`, small `up`) should confirm it.
+
+## D. What the timing logs show (Vercel runtime logs, 12:51–14:51 UTC, 2026-12-11)
+
+Read with the Vercel CLI (`vercel logs --since 2h --query perf --json`): 1,972
+`[perf]` lines, 101 page loads (GET) that called the database.
+
+| Page loads | How many | Average time | Calls per page | Average call | Slowest call per page | Fresh server (`NEW`) |
+|---|---|---|---|---|---|---|
+| Fast (≤ 0.6 s) | 67 | 0.29 s | 6 | 96 ms | 133 ms | 17 |
+| Slow (> 1.5 s) | 18 | 3.95 s | 15 | 838 ms | 2,154 ms | 8 |
+
+### 1. The biggest cause: the database slows down when several heavy pages load at once
+
+The worst loads were all the **Dashboard**, at 14:21 UTC: 5.1 s, 8.4 s and
+12.5 s. In those, single database calls took **2–8 seconds** (`stock_sizes`
+8.3 s, `sales_summary` 7.9 s, `my_alerts` 7.4 s, `purchase_bills` 8.1 s). The
+same calls normally take 50–300 ms (median).
+
+At that moment, each Dashboard visit started **two full Dashboard renders within
+25–75 ms of each other** (14:21:38.032 and .057; 14:21:51.042 and .115), each with
+about 20 database calls. Most likely one is the real visit and the other is a
+menu link loading the page in the background. Not proven yet. So ~40 queries hit
+the database together, plus a category save (8.4 s) running at the same time,
+and every call got slow. The database is on Supabase's Free plan (smallest
+computer).
+
+Slowest calls across all loads (90th percentile): `write_off_list` 5.3 s and
+`stock_count_list` 4.5 s (both removed from the Dashboard by fix 4, 14:32 UTC),
+`expiry_batches` 2.7 s, `purchase_bills` 2.6 s, `stock_sizes` 2.5 s,
+`sales_summary` 2.5 s, `suppliers` 2.2 s, `sales` 2.1 s, `profit_by_product` 2.0 s.
+
+### 2. Cold starts: a fresh server instance adds 1–2 s
+
+8 of the 18 slow loads ran on a server instance that had just started (`NEW`,
+up 1–80 s). A fresh instance first downloads the login keys
+(`.well-known/jwks.json`, median 266 ms, up to 1 s), and loads the code. These
+loads took 1.8–3.5 s for pages that are 0.3 s when warm.
+
+### 3. Smaller things
+
+- **Session refresh** (`token`): 0.6–1.4 s, about once an hour per person
+  (when the login token runs out).
+- **Even the simplest call takes ~50 ms** (`profiles` median 56 ms,
+  `locations` 49 ms), so each round of calls costs at least that.
+- **The proxy (login check before each page) is not a problem:** median 2 ms,
+  90th percentile 7 ms (669 requests).
+
+### What to work on next (the separate speed-up task)
+
+1. Stop the second Dashboard render per visit (check the menu's background
+   loading of `/`), so a visit costs half the database work.
+2. Make the Dashboard ask the database fewer, lighter questions: the heaviest
+   are `stock_sizes`, `sales_summary`, `expiry_batches`, `profit_by_product` and
+   the supplier totals.
+3. Decide whether a bigger Supabase database computer (paid plan) is worth it
+   once 1 and 2 are done. That's Prem Sir's cost, so it's his decision.
+4. Cold starts: keep the login keys from being fetched on every fresh instance
+   if possible.

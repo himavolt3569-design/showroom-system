@@ -1,7 +1,7 @@
 import "server-only";
 import { io } from "next/cache";
 import { cache } from "react";
-import { canSeeCosts, loadCosts } from "./costs";
+import { canSeeCosts, loadAllCosts } from "./costs";
 import { can } from "./permissions";
 import { loadPictures } from "./pictures";
 import type { Unit } from "./product-rules";
@@ -225,8 +225,8 @@ export type StockSummary = {
  */
 export async function loadStockSummary(place: PlaceChoice = "all"): Promise<StockSummary | null> {
   if (!(await canSeeStock())) return null;
-  const [sizes, atCost] = await Promise.all([loadStockSizes(place), canSeeCosts()]);
-  const costs = atCost ? await loadCosts(sizes.map((s) => s.variantId)) : null;
+  const [sizes, atCost, allCosts] = await Promise.all([loadStockSizes(place), canSeeCosts(), loadAllCosts()]);
+  const costs = atCost ? allCosts : null;
   const value = stockValue(sizes.map((s) => ({ onHand: s.onHand, unitPaisa: costs ? (costs.get(s.variantId) ?? null) : s.price })));
   return {
     sizes, value: value.paisa, atCost, unpriced: value.unpriced,

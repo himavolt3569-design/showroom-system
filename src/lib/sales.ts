@@ -2,7 +2,7 @@ import "server-only";
 import QRCode from "qrcode";
 import { cache } from "react";
 import { getCurrentUser } from "./auth";
-import { loadItemPreviews, loadPictures, loadSizeNames, type ItemPreview } from "./pictures";
+import { itemPreviewer, loadPictures, loadSizeNames, type ItemPreview } from "./pictures";
 import type { QtyPrice, Unit } from "./product-rules";
 import { loadPeopleNames } from "./purchases";
 import type { ReceiptData, SetPart } from "./receipt-rules";
@@ -109,6 +109,7 @@ type SaleListRow = {
   id: string; code: string; created_at: string; location_id: string; total_paisa: number | string;
   cancelled_at: string | null; sold_by: string | null; customer_name: string | null;
   sale_payments: { method: PayMethod; amount_paisa: number | string }[];
+  sale_items: { variant_id: string; qty: number | string; sort: number }[];
 };
 
 /**
@@ -122,7 +123,7 @@ export async function loadSales(from: string | null, placeId: string | null, opt
   const supabase = await createClient();
   let query = supabase
     .from("sales")
-    .select("id, code, created_at, location_id, total_paisa, cancelled_at, sold_by, customer_name, sale_payments(method, amount_paisa)")
+    .select("id, code, created_at, location_id, total_paisa, cancelled_at, sold_by, customer_name, sale_payments(method, amount_paisa), sale_items(variant_id, qty, sort)")
     .order("created_at", { ascending: false })
     .limit(Math.min(opts.limit ?? SALES_LIST_MAX, SALES_LIST_MAX));
   if (from) query = query.gte("created_at", from);
@@ -132,13 +133,14 @@ export async function loadSales(from: string | null, placeId: string | null, opt
   const { data, error } = await query;
   if (error) throw new Error(`Couldn't read the sales: ${error.message}`);
   const rows = data as unknown as SaleListRow[];
-  const [places, people, items] = await Promise.all([
+  // The items come in the same read (sale_items above); only names and pictures are added.
+  const [places, people, preview] = await Promise.all([
     loadPlaceNames(),
     loadPeopleNames(rows.map((r) => r.sold_by)),
-    loadItemPreviews({ table: "sale_items", parent: "sale_id" }, rows.map((r) => r.id)),
+    itemPreviewer(),
   ]);
   return rows.map((r) => {
-    const list = items.get(r.id) ?? [];
+    const list = preview([...r.sale_items].sort((a, b) => a.sort - b.sort));
     return {
       id: r.id,
       code: r.code,
