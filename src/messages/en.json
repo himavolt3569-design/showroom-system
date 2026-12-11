@@ -106,6 +106,7 @@
     "locked": "This login is locked after 5 wrong tries. Ask Super Admin to unlock it.",
     "lockedWait": "This login is locked after 5 wrong tries. Try again in {minutes} min.",
     "failed": "Couldn't log in right now. Check the internet and try again in a minute.",
+    "captcha": "Finish the check above (tick the box), then press Login again.",
     "switchedOff": "This login is switched off. Ask Super Admin to switch it back on.",
     "qrExpired": "That login QR code has expired or was already used. Ask Super Admin for a new one."
   },

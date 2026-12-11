@@ -4,6 +4,8 @@ import { CircleAlert, Eye, EyeOff } from "lucide-react";
 import { useActionState, useState } from "react";
 import type { Messages } from "@/lib/i18n";
 import { login, type LoginState } from "./actions";
+import { Turnstile } from "./turnstile";
+import { TURNSTILE_SITE_KEY } from "./turnstile-config";
 
 /** Why the login page was opened, when it wasn't a plain visit (switched off, or an old QR code). */
 export type LoginReason = "off" | "qr" | null;
@@ -16,6 +18,9 @@ const field = "h-12 w-full rounded-control bg-white px-4 text-body text-charcoal
 export function LoginForm({ text, next, reason }: Props) {
   const [state, formAction, pending] = useActionState(login, { status: "idle" } as LoginState);
   const [showPassword, setShowPassword] = useState(false);
+  // The Turnstile check (turnstile.tsx); off while no site key is set.
+  const checkOn = TURNSTILE_SITE_KEY !== "";
+  const [checked, setChecked] = useState(false);
   // The reason note shows until the first try.
   const problem = state.status === "idle" && reason ? text[reason === "off" ? "switchedOff" : "qrExpired"] : messageFor(state, text);
 
@@ -66,6 +71,8 @@ export function LoginForm({ text, next, reason }: Props) {
         </div>
       </div>
 
+      {checkOn && <Turnstile attempt={state} onToken={(token) => setChecked(token !== null)} />}
+
       {problem && (
         <p id="login-problem" role="alert" className="flex gap-2.5 rounded-control bg-white px-4 py-3 text-body-sm text-danger">
           <CircleAlert size={20} strokeWidth={1.9} aria-hidden="true" className="mt-px shrink-0" />
@@ -75,7 +82,7 @@ export function LoginForm({ text, next, reason }: Props) {
 
       <button
         type="submit"
-        disabled={pending}
+        disabled={pending || (checkOn && !checked)}
         className="mt-3 h-12 w-full rounded-full bg-tangerine text-body font-bold text-charcoal transition-[filter] duration-150 hover:brightness-95 disabled:cursor-wait disabled:opacity-80"
       >
         {pending ? text.submitting : text.submit}
@@ -100,5 +107,7 @@ function messageFor(state: LoginState, text: Messages["login"]): string | null {
       return text.switchedOff;
     case "failed":
       return text.failed;
+    case "captcha":
+      return text.captcha;
   }
 }

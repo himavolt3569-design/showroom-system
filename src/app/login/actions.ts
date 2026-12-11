@@ -5,6 +5,7 @@ import { safeNext, userFromProfile, PROFILE_COLUMNS, type ProfileRow } from "@/l
 import { setDisplayCookies } from "@/lib/i18n-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { TURNSTILE_FIELD } from "./turnstile-config";
 
 /** What the login form shows after a try. The form turns it into words in the chosen language. */
 export type LoginState =
@@ -13,6 +14,7 @@ export type LoginState =
   | { status: "wrong"; email: string; triesLeft: number }
   | { status: "locked"; email: string; minutesLeft: number | null }
   | { status: "off"; email: string }
+  | { status: "captcha"; email: string }
   | { status: "failed"; email: string };
 
 type LockStatus = { locked: boolean; minutes_left: number | null };
@@ -40,12 +42,21 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
     if (before.locked) return { status: "locked", email, minutesLeft: before.minutes_left };
 
     const supabase = await createClient();
-    const { data: signedIn, error: authError } = await supabase.auth.signInWithPassword({ email, password });
+    // The Turnstile check's token (turnstile.tsx). Supabase checks it while its
+    // CAPTCHA protection is on, and ignores it while that is off.
+    const captchaToken = String(formData.get(TURNSTILE_FIELD) ?? "") || undefined;
+    const { data: signedIn, error: authError } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+      options: { captchaToken },
+    });
 
     if (authError) {
       // A switched-off login (T5) is banned in Supabase Auth. Supabase says so
       // only after the password was right, so this reveals nothing to a guesser.
       if (authError.code === "user_banned") return { status: "off", email };
+      // No passed "are you a person" check: not a wrong try either.
+      if (authError.code === "captcha_failed") return { status: "captcha", email };
       // Only a wrong email or password counts as a wrong try; a network or
       // rate-limit problem doesn't.
       if (authError.code !== "invalid_credentials") {
