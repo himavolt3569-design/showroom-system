@@ -2,7 +2,7 @@
 
 - **Written:** 2026-12-11, after **T20** (the Super Admin dashboard) was built and tested. A fresh handoff for a new session that starts **T21** (full Nepali and the BS/AD setting). The T20 notes are in [tasks/todo.md](../tasks/todo.md) ("T20 built"); the T20 build brief that was here is in git at `bd13c8f`.
 - **State right now:**
-  - **T1–T20, all of T23 (a, b, c), T24 and T25 are done** on `main`. **T20's commit may not be pushed yet:** check `git status -sb`; push only at the developer's OK.
+  - **T1–T20, all of T23 (a, b, c), T24 and T25 are done** on `main`. T20 is commit `a420d52`, **pushed** at the developer's request (with this handoff).
   - **24 migrations, all pushed** (the last is `20261211090000_dashboard.sql`, pushed at the developer's OK).
   - **No loose ends:** lint, `tsc` and `pnpm build` clean after T20; **446 unit tests**, **744 PGlite checks**; `dashboard.spec.ts`, `sales-dashboard.spec.ts`, `login.spec.ts`, `staff.spec.ts` and `permissions.spec.ts` pass on `pnpm dev`. The **live price link is OFF**.
   - **Next: T21, full Nepali and the BS/AD setting** (todo.md T21; section 6). Then **T22** (deploy, real phone, hand over).
@@ -16,7 +16,7 @@
   6. [AGENTS.md](../AGENTS.md): **read `node_modules/next/dist/docs/` before writing Next.js code** (Next 16.5 differs from older versions).
   7. **How T19 was built** (a pattern you may reuse for big tasks): a written design and plan in `docs/superpowers/specs/` and `docs/superpowers/plans/`, then one helper per task with a reviewer after each, on a **local branch** the developer agreed to, squashed into one commit on main at their OK.
 - **Working folder:** `/home/praashon/Projects/showroom-system`
-- **Older, longer handoffs** are in git: discovery `61f256e`, design and planning `6b7cd54`, T1–T3 `1406786`, T4 `93abd0a`, T8 `115d3f8` (full T5–T8 notes), T9 `8d16a10` (full T9 notes), T10 `ff2e331`, T11 `4c6852a`, T12 `fd0bd92` (full T11 and T12 session notes), T13 `f82e8b3`, T15 `4c94292` (full T15 build brief), T16 `99b3757` (full T16 build brief), T17 `9d31cdd` (T17 build brief), after T17 `e978087` (the T23 questions as they were asked), after T23a `1a21cc0` (the full T23b build brief), after T23b `c6a6ae3` (the full T23c build brief), after T23c `55a308f` (the full T24 build brief), after T24 `ba2dfbb` (the full T25 build brief), after T25 `ac57714` (the full T14 build brief), after T14 `2e34444` (the full T18 build brief and questions), after T18 `e1d7675` (the full T19 build brief and questions).
+- **Older, longer handoffs** are in git: discovery `61f256e`, design and planning `6b7cd54`, T1–T3 `1406786`, T4 `93abd0a`, T8 `115d3f8` (full T5–T8 notes), T9 `8d16a10` (full T9 notes), T10 `ff2e331`, T11 `4c6852a`, T12 `fd0bd92` (full T11 and T12 session notes), T13 `f82e8b3`, T15 `4c94292` (full T15 build brief), T16 `99b3757` (full T16 build brief), T17 `9d31cdd` (T17 build brief), after T17 `e978087` (the T23 questions as they were asked), after T23a `1a21cc0` (the full T23b build brief), after T23b `c6a6ae3` (the full T23c build brief), after T23c `55a308f` (the full T24 build brief), after T24 `ba2dfbb` (the full T25 build brief), after T25 `ac57714` (the full T14 build brief), after T14 `2e34444` (the full T18 build brief and questions), after T18 `e1d7675` (the full T19 build brief and questions), after T19 `bd13c8f` (the full T20 build brief and questions).
 
 ---
 
@@ -223,7 +223,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `docs/designs/` | The client's AURA images, the logo sheet, `REVIEW.md` |
 | `docs/client-answers-*.md`, `docs/client-questions-2026-12-08.md` | Client answers; 16 open questions with "if unsure" defaults (14–15 added 2026-12-09, 16 on 2026-12-10) |
 
-**Database** (`supabase/migrations/`, all 21 pushed):
+**Database** (`supabase/migrations/`, all 24 pushed):
 
 | File | What |
 |---|---|
@@ -247,7 +247,8 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | **`20261210081751_write_offs.sql`** | T14: `write-off-photos` bucket, `write_offs` (+ `write_off_is_final()`, `may_see_write_offs()`), `stock_movements.write_off_id`, `post_write_off()`, `request_write_off()`, `decide_write_off()`, `withdraw_write_off()`, `write_off_piles()`, `write_off_list()`, **latest `stock_movement_list()`** (with `write_off_id`, `write_off_code`), **latest `alerts_for()` / `my_alerts()`** (kind `writeoff`; columns `ref_id`, `ref_code`, `detail`) |
 | **`20261210090149_stock_counts.sql`** | T18: `stock_count_code_seq`, `stock_counts` (+ `stock_count_is_final()`), `stock_count_lines` (+ `stock_count_line_check()`, generated `difference`), `may_see_counts()`, `stock_movements.count_line_id`, `start_count`, `count_line`, `remove_count_line`, `post_count`, `send_count`, `decide_count`, `take_back_count`, `cancel_count`, `stock_count_list`, `stock_count_lines`, `stock_count_missing`, `count_items`; **latest `stock_movement_list()`** (count id and code) and **latest `alerts_for()` / `my_alerts()`** (kind `count`) |
 | **`20261210102544_price_list.sql`** | T19: `price_list_link` (one row: `token`, `is_on`; no grants, RLS on, logged Super-Admin-only), internal `price_list_rows(boolean)`, `price_list_items()` (`pricelist.view`), `public_price_list(token)` + `public_price_company(token)` (anon, live token only), `price_link()` (token hidden from staff while off), `set_price_link(on, new_token)` (Super Admin; a new token also switches it on) |
-| `supabase/checks/pglite-run.mjs` | Not a migration: the PGlite harness that runs every migration and the SQL checks (**522 after T14**; it stubs `storage.objects` since T14). How to run it is at its top. **Add each task's checks here.** |
+| **`20261211090000_dashboard.sql`** | T20: `profit_by_product(from, to, place, limit)` → jsonb `{sales, cost, profit, no_cost, top[]}`; **Super Admin only** (`not_allowed` for everyone else, anon has no execute); worked out like `sales_summary()` (line share after discount and VAT, today's cost, cancelled and no-cost lines left out). `bad_limit` outside 1–50 |
+| `supabase/checks/pglite-run.mjs` | Not a migration: the PGlite harness that runs every migration and the SQL checks (**744 after T20**; it stubs `storage.objects` since T14). How to run it is at its top. **Add each task's checks here.** |
 
 **App code:**
 
@@ -282,6 +283,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | **`src/app/(app)/sales/*`** | T24 dashboard (`page.tsx`, `dashboard-ui.tsx`); T23c bill list (now `bills/page.tsx`), one sale (`[id]`: Print again, Cancel), `actions.ts` (`cancelSale`) |
 | **`src/app/(app)/reports/*`, `src/app/p/*`, `src/components/price-list/*`** | T19: Reports Overview (`reports/page.tsx`), the price list page + Prem Sir's link controls + actions + Excel route (`reports/price-list/`); the public page, its Excel route and the 404 "not available" page (`p/price-list/`); the shared view and A4 print sheet |
 | **`src/lib/price-list*.ts`** | T19: `price-list-rules.ts` (discount, deals, filters, grouping, Excel rows, file name; tested), `price-list.ts` (loaders; the public one works without a login), `price-list-xlsx.ts` (the `.xlsx` download) |
+| **`src/app/(app)/page.tsx`, `src/app/(app)/dashboard-ui.tsx`, `src/lib/dashboard.ts`** | T20: the dashboard at `/` (copies `project/Main.dc.html`). `page.tsx` decides what each person sees and loads it in parallel; `dashboard-ui.tsx` has `BoxRow` (mockup widths when a row is full, even split otherwise), `ProfitTable`, `PlacesTable`, `TopTiles`, `StockAlerts`, `ExpiringList`, `WaitingBox`; it reuses `Panel`, `SalesChart`, `RecentSales`, `PaymentMethods` from `sales/dashboard-ui.tsx`. `dashboard.ts`: `loadProductProfit()` (null unless `canSeeCosts()`). `pctOnCost()` in `src/lib/profit.ts`. Messages: `dashboard.*` in both files (`page.welcome` / `welcomeText` removed). Test: `e2e/dashboard.spec.ts` |
 | **`src/lib/supabase/proxy.ts`, `src/lib/auth-rules.ts`** | T19: `isOpenPath()` lets `/p/price-list/` through logged in or not; the proxy checks a public token and rewrites a dead one to the 404 page |
 | **`src/lib/dashboard-rules.ts`** (+ `.test.ts`) | T24 periods before, chart points, shares, axis labels |
 | **`src/components/shell/notifications.tsx`** | T25 the bell (laptop top bar and phone header): number, list, Mark all read, refresh on open / tab back / every 5 min |
@@ -325,6 +327,12 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 ## 4. What changed
 
+- **T20 notes (2026-12-11):**
+  1. Read the handoff header and section 6 only (the developer asked for speed: "about a week" left, without lowering code or security). Asked the 4 questions that mattered **in one batch**; the developer took every best guess: Prem Sir sees all, staff by permission (never cost, profit, stock value); **Today** by default with the period picker; stock value **at cost and at selling price**; a **Top Products by Profit** box. Used the best guesses for the rest (5 rows per list; one "Needs Your OK" box).
+  2. Read the mockup `project/Main.dc.html` (the "Dashboard" board; `DashboardBranches.dc.html` is the Branches one) and mapped it row by row. Its three marketing banners hold real boxes (Top Products by Profit or, for staff, Payment Methods; Expiring Soon; Needs Your OK). Left out: **Export Report** (no export yet).
+  3. Migration + 17 PGlite checks first (744 pass); dry run → developer's OK → pushed. Then `loadProductProfit()`, `pctOnCost()` (+ tests), messages, boxes, page, `e2e/dashboard.spec.ts` (Prem Sir, a seller with "See own sales", nothing switched on, phone). The old `login` / `staff` specs looked for "Welcome back!": now `/^Welcome Back, /`.
+  4. Fixed along the way: rows with fewer boxes (staff) left gaps because the T24 parts carry their own column spans → `BoxRow` puts each box in its own cell; the T24 chart's last-value label covered the top point → it goes below the point there.
+  5. Developer: "Welcome back" looks great; asked that **the four cards open their pages** (Sales, Stock, Customers, Profit → Sales; staff Bills → bills), keeping period and place: done and tested. Also asked: **the live site is slow** (later, after features; section 6) and **never leave `pnpm dev` running** (section 6, "How to work"). Committed `a420d52` at the developer's request and pushed.
 - **T19 notes (2026-12-10):**
   1. Read this handoff; **asked the developer one question at a time** (answers in todo.md T19): for customers and shops; Reports → Price list (Reports became a sub-menu); full row grouped by category; **Share = a public link** that always shows today's prices; only Prem Sir controls it; **PDF through the print window** (Nepali draws right; no PDF package); **real `.xlsx`** with `write-excel-file` (2 MB, maintained; `exceljs` is 10× bigger and stale).
   2. Wrote a design (`docs/superpowers/specs/2026-12-10-price-list-design.md`, checked by a reviewer who asked one question: the menu shape) and a 6-task plan (`docs/superpowers/plans/2026-12-10-price-list.md`). The developer chose **one helper per task with a reviewer after each**, on a local branch `t19-price-list` (never pushed), squashed into `96a77b1` at their OK.
@@ -383,10 +391,11 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   2. **Found a counter design:** the approved brand board (`project/BrandBoard.dc.html`) and the client's image `21.02.30.jpeg` have a tablet POS and a printed receipt (the old handoff thought there was none).
   3. Tests first (`validation/transfer.test.ts`, "Sold" and place tests in `validation/stock.test.ts`, permission phases), **61 PGlite checks**, then the migration; dry run → developer's OK → pushed.
   4. App: Stock page place picker + "Stock Transfer" button; transfer pages; Settings → General Sales and Places groups; change log names slips (`TR0001 (Main warehouse → Showroom)`) and the new columns; **"Sent to showroom" removed from stock out** (made without asking: a stock out wouldn't add to the showroom; old lines keep their label).
-  5. Developer clicked through: **"Looks good"** → committed `146d58a`.
+  5. Developer clicked through: **"Looks good"** → committed `96a77b1`.
 - **Pictures (2026-12-09):** developer: "Stock or any place, if there is product and category, show the image as well." Built `loadPictures()` (own photo, else **category photo**, made without asking; easy to drop), photos in dropdowns, movements, purchase bill items, barcode lists, scan's size picker. Full e2e run, screenshots. Committed `9023b93` and **pushed both commits** at the developer's request.
 
 **By task, in short** (details per task in the older handoffs listed at the top):
+- **T20:** the Super Admin dashboard at `/` with profit per product (Prem Sir only) and cards that open their pages.
 - **T1–T8:** foundation, shell, login and lockout, staff with QR first login, the 3-layer permissions, change log and Deleted items, categories/brands with photos and filter cards.
 - **T9:** products, sizes, prices, quantity prices, photos, themed dropdowns.
 - **T10:** the Products page as the Inventory mockup (photo grid, category list, brand filter, filters in the address, List view).
@@ -446,6 +455,10 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 These are also the **rules** for new work.
 
 | What failed | Why, and the rule now |
+| **T20: the developer's `pnpm dev` failed: "Another next dev server is already running"** | A preview server started for checking was left running on port 3000. **Rule:** stop any dev server you start as soon as the check is done (`preview_stop`); run e2e through Playwright, which starts and stops its own. |
+| T20: the staff e2e landed on "Choose your password" | The one-time login link (`/auth/confirm`) always opens the password page first. **Rule:** after `logInAsStaff()`, `page.goto()` the page under test. |
+| T20: a row of dashboard boxes left gaps for staff | `SalesChart` and `PaymentMethods` carry `md:col-span-2` for the Sales Dashboard's grid. **Rule:** reuse them inside `BoxRow` (each box in its own cell). |
+| T20: an e2e expected Prem Sir's profit from his sale only | Prem Sir's dashboard adds up **everyone's** sales. **Rule:** work out expected totals from what that person may see. |
 |---|---|
 | **T19: a dead public link answered 200 on `next start`** (404 on `pnpm dev`) | The proxy rewrote it to a page with status 404, but with Cache Components that page is served from its **prerendered shell**, whose stored status (200) overwrites the proxy's. **Rule:** to answer 404 from a page, make the prerender itself a 404: the page calls `notFound()` and a `not-found.tsx` beside it shows the words (`src/app/p/price-list/not-available/`). **Always run new e2e once against a production build** (`pnpm build && pnpm start -p 3100`, `E2E_BASE_URL=http://localhost:3100`). |
 | T19: "Date.now() while prerendering" on the public page for logged-in visitors | The Supabase client reads the clock. **Rule (again):** `await io()` before `createClient()` in server loaders, including ones that work without a login. |
