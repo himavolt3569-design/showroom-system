@@ -1,9 +1,9 @@
 import { ChevronRight, CircleCheck, CircleOff } from "lucide-react";
 import Link from "next/link";
 import { ItemPictures, ItemSummary, itemName } from "@/components/item-preview";
+import { formatWhen, type Dates } from "@/lib/dates";
 import { formatRs } from "@/lib/format";
-import { fill, type Lang, type Messages } from "@/lib/i18n";
-import { formatWhen } from "@/lib/nepali-date";
+import { fill, type Messages } from "@/lib/i18n";
 import type { SaleRow } from "@/lib/sales";
 
 // The sales list (T23c), copying the Purchase list: date, bill number, place,
@@ -30,8 +30,8 @@ export function SaleStatus({ cancelled, text }: { cancelled: boolean; text: Text
 const paidBy = (s: SaleRow, methods: Messages["pos"]["methods"]) =>
   s.methods.length > 1 ? `${methods.mixed} (${s.methods.map((m) => methods[m]).join(", ")})` : s.methods.map((m) => methods[m]).join("");
 
-export function SaleTable({ sales, showPlace, lang, text, methods }: {
-  sales: SaleRow[]; showPlace: boolean; lang: Lang; text: Text; methods: Messages["pos"]["methods"];
+export function SaleTable({ sales, showPlace, dates, text, methods }: {
+  sales: SaleRow[]; showPlace: boolean; dates: Dates; text: Text; methods: Messages["pos"]["methods"];
 }) {
   const items = (n: number) => (n === 1 ? text.itemOne : fill(text.itemCount, { count: n }));
   return (
@@ -53,7 +53,7 @@ export function SaleTable({ sales, showPlace, lang, text, methods }: {
           <tbody>
             {sales.map((s) => (
               <tr key={s.id} className={`border-b border-divider text-body-sm last:border-b-0 ${s.cancelled ? "text-text-muted" : ""}`}>
-                <td className="px-3.5 py-2 whitespace-nowrap">{formatWhen(s.createdAt, lang)}</td>
+                <td className="px-3.5 py-2 whitespace-nowrap">{formatWhen(s.createdAt, dates)}</td>
                 <td className="px-2.5 py-2">
                   <Link href={`/sales/${s.id}`} className="font-medium hover:text-green hover:underline">{s.code}</Link>
                   {s.customerName && <span className="block max-w-32 truncate text-caption text-text-muted">{s.customerName}</span>}
@@ -87,7 +87,7 @@ export function SaleTable({ sales, showPlace, lang, text, methods }: {
                   </span>
                 )}
                 <span className="block truncate text-caption text-text-muted">
-                  {formatWhen(s.createdAt, lang)} · {paidBy(s, methods)}{s.seller && ` · ${s.seller}`}
+                  {formatWhen(s.createdAt, dates)} · {paidBy(s, methods)}{s.seller && ` · ${s.seller}`}
                 </span>
                 <span className="mt-1 flex flex-wrap items-center gap-2">
                   <span className={`text-body-sm font-semibold ${s.cancelled ? "text-text-muted line-through decoration-1" : ""}`}>{rs(s.total)}</span>

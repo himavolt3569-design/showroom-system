@@ -1,10 +1,10 @@
 import { ArrowLeft, CircleCheck, CircleOff, HandCoins, ShoppingBag, Truck, Wallet } from "lucide-react";
 import Link from "next/link";
 import { NumberCard } from "@/components/number-card";
+import { monthLabel, type Dates } from "@/lib/dates";
 import { formatExpiry, parseDay } from "@/lib/expiry";
 import { formatRs, moneyCard } from "@/lib/format";
-import { fill, type Lang, type Messages } from "@/lib/i18n";
-import { adToBs, formatBs } from "@/lib/nepali-date";
+import { fill, type Messages } from "@/lib/i18n";
 import type { PurchaseSummary } from "@/lib/purchases";
 import { secondaryButton } from "../settings/staff/staff-ui";
 
@@ -15,16 +15,16 @@ type Text = Messages["suppliers"];
 
 export const rs = (paisa: number) => formatRs(paisa / 100);
 
-/** "23 Mangsir 2083 (9 Dec 2026)" from an AD "YYYY-MM-DD". */
-export function dayLabel(ad: string, lang: Lang): string {
+/** "23 Mangsir 2083 (9 Dec 2026)", or AD first for an AD person, from an AD "YYYY-MM-DD". */
+export function dayLabel(ad: string, dates: Dates): string {
   const day = parseDay(ad);
-  return day ? formatExpiry(day, lang) : ad;
+  return day ? formatExpiry(day, dates) : ad;
 }
 
-/** "Mangsir 2083": this Nepali month, for the number cards. */
-export function bsMonthLabel(todayAd: string, lang: Lang): string {
+/** "Mangsir 2083" or "Dec 2026": this month in the person's calendar, for the number cards. */
+export function monthLabelOf(todayAd: string, dates: Dates): string {
   const day = parseDay(todayAd);
-  return day ? formatBs(adToBs(day), lang).replace(/^\S+\s/, "") : "";
+  return day ? monthLabel(day, dates) : "";
 }
 
 /** What is owed to a supplier: "Rs 2,712", "Paid ahead Rs 5" or "Settled". */
@@ -79,12 +79,12 @@ export function PurchaseClosed({ why, isAdmin, text }: { why: "off" | "noAccess"
 
 /**
  * The four number cards on both pages: suppliers, what is owed (a filter on
- * the Suppliers page), bought and paid this Nepali month.
+ * the Suppliers page), bought and paid this month.
  */
-export function PurchaseCards({ summary, owedHref, owedActive = false, lang, text }: {
-  summary: PurchaseSummary; owedHref?: string; owedActive?: boolean; lang: Lang; text: Text;
+export function PurchaseCards({ summary, owedHref, owedActive = false, dates, text }: {
+  summary: PurchaseSummary; owedHref?: string; owedActive?: boolean; dates: Dates; text: Text;
 }) {
-  const month = bsMonthLabel(summary.today, lang);
+  const month = monthLabelOf(summary.today, dates);
   return (
     <div className="grid grid-cols-2 gap-3 md:gap-3.5 xl:grid-cols-4">
       <NumberCard icon={Truck} label={text.suppliersCard} value={String(summary.suppliers.length)} tone="blue" />

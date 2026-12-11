@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
 import { messagesFor } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
+import { getDates } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
 import { loadTransferChoices } from "@/lib/transfers";
 import { BackLink } from "../../../suppliers/supplier-ui";
@@ -21,8 +21,8 @@ export default function NewTransferPage({ searchParams }: PageProps<"/inventory/
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
 async function NewTransfer({ searchParams }: Pick<PageProps<"/inventory/transfers/new">, "searchParams">) {
-  const [lang, params, canMove] = await Promise.all([getLang(), searchParams, can("stock.move")]);
-  const messages = messagesFor(lang);
+  const [dates, params, canMove] = await Promise.all([getDates(), searchParams, can("stock.move")]);
+  const messages = messagesFor(dates.lang);
   const text = messages.transfers;
 
   const top = (
@@ -66,7 +66,7 @@ async function NewTransfer({ searchParams }: Pick<PageProps<"/inventory/transfer
         start={{ fromId: from.id, toId: to.id, variantId: size?.variantId ?? "" }}
         sizes={sizes}
         piles={piles}
-        lang={lang}
+        dates={dates}
         text={text}
         stockText={messages.stock}
       />

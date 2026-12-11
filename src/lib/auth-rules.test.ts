@@ -57,11 +57,13 @@ describe("safeNext", () => {
 describe("userFromProfile", () => {
   const prem: ProfileRow = {
     id: "u1", full_name: "Prem Sir", email: "prem@example.com", role: "super_admin", is_active: true, must_change_password: false,
+    lang: "ne", calendar: "ad",
   };
 
   it("reads the Super Admin from his profile", () => {
     expect(userFromProfile(prem)).toEqual({
       id: "u1", email: "prem@example.com", name: "Prem Sir", role: "super_admin", mustChangePassword: false,
+      lang: "ne", cal: "ad",
     });
   });
 
@@ -78,5 +80,19 @@ describe("userFromProfile", () => {
 
   it("falls back to the email name when the name is blank", () => {
     expect(userFromProfile({ ...prem, full_name: "  " })?.name).toBe("prem");
+  });
+
+  it("passes on the chosen language and calendar", () => {
+    expect(userFromProfile({ ...prem, lang: "en", calendar: "bs" })).toMatchObject({ lang: "en", cal: "bs" });
+    expect(userFromProfile({ ...prem, lang: "ne", calendar: "ad" })).toMatchObject({ lang: "ne", cal: "ad" });
+  });
+
+  it("falls back to English and BS on a bad or missing language or calendar", () => {
+    expect(userFromProfile({ ...prem, lang: "fr", calendar: "julian" })).toMatchObject({ lang: "en", cal: "bs" });
+    expect(userFromProfile({ ...prem, lang: "", calendar: "AD" })).toMatchObject({ lang: "en", cal: "bs" });
+    const old = { ...prem } as Partial<ProfileRow>;
+    delete old.lang;
+    delete old.calendar;
+    expect(userFromProfile(old as ProfileRow)).toMatchObject({ lang: "en", cal: "bs" });
   });
 });

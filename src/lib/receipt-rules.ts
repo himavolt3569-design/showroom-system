@@ -1,6 +1,7 @@
 import { dayText, parseDay } from "./expiry";
 import { formatRs } from "./format";
 import type { Printer, PrinterSwitches } from "./label-rules";
+import { monthStart, type Cal } from "./dates";
 import { adToBs, bsToAd, fiscalYearOf, nepalDate } from "./nepali-date";
 import type { BestPrice } from "./product-rules";
 import type { PayMethod } from "./sale-rules";
@@ -83,10 +84,10 @@ export type Period = (typeof PERIODS)[number];
 
 /**
  * When a period starts, as an ISO moment (midnight in Nepal), from Nepal's
- * today ("2026-12-10"): today; this week (from Sunday); this Nepali month
- * (from its 1st); this fiscal year (from Shrawan 1, T24). Null for "all".
+ * today ("2026-12-10"): today; this week (from Sunday); this month in the
+ * person's calendar (from its 1st, BS or AD); this fiscal year (from Shrawan 1, T24). Null for "all".
  */
-export function periodStart(period: Period, todayAd: string): string | null {
+export function periodStart(period: Period, todayAd: string, cal: Cal): string | null {
   const today = parseDay(todayAd);
   if (!today || period === "all") return null;
   let day = today;
@@ -95,8 +96,7 @@ export function periodStart(period: Period, todayAd: string): string | null {
     const start = new Date(Date.UTC(today.year, today.month - 1, today.day - weekday));
     day = { year: start.getUTCFullYear(), month: start.getUTCMonth() + 1, day: start.getUTCDate() };
   } else if (period === "month") {
-    const bs = adToBs(today);
-    day = bsToAd({ year: bs.year, month: bs.month, day: 1 });
+    day = monthStart(today, cal);
   } else if (period === "year") {
     day = bsToAd({ year: fiscalYearOf(adToBs(today)).startYear, month: 4, day: 1 });
   }

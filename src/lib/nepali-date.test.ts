@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { adToBs as otherAdToBs } from "@sbmdkl/nepali-date-converter";
 import {
   adToBs,
+  BS_FIRST_YEAR,
+  BS_LAST_YEAR,
+  bsMonthLength,
   bsToAd,
-  formatWhen,
   fiscalYearOf,
   formatBs,
   nepalDate,
@@ -124,10 +126,22 @@ describe("formatBs", () => {
   });
 });
 
-describe("formatWhen", () => {
-  it("shows the BS date and the time in Nepal (UTC+5:45)", () => {
-    expect(formatWhen("2026-12-09T06:30:00Z", "en")).toBe("23 Mangsir 2083, 12:15");
-    // 20:00 UTC is already the next day in Nepal.
-    expect(formatWhen("2026-12-09T20:00:00Z", "en")).toBe("24 Mangsir 2083, 01:45");
+describe("bsMonthLength", () => {
+  it("gives month lengths from the table", () => {
+    expect(bsMonthLength(2083, 3)).toBe(32); // Asar
+    expect(bsMonthLength(2083, 4)).toBe(31); // Shrawan
+    expect(bsMonthLength(2083, 8)).toBe(29); // Mangsir
+    expect(bsMonthLength(2000, 2)).toBe(32); // Jestha, first year
+  });
+  it("knows the table's first and last year", () => {
+    expect(BS_FIRST_YEAR).toBe(2000);
+    expect(BS_LAST_YEAR).toBe(2090);
+    expect(bsMonthLength(BS_FIRST_YEAR, 1)).toBe(30);
+    expect(bsMonthLength(BS_LAST_YEAR, 12)).toBeGreaterThan(0);
+  });
+  it("throws a RangeError for a year outside the table or a bad month", () => {
+    for (const [y, m] of [[1999, 1], [2091, 1], [2083, 0], [2083, 13], [2083, 1.5]]) {
+      expect(() => bsMonthLength(y, m)).toThrow(RangeError);
+    }
   });
 });

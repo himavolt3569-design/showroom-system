@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
 import { getCurrentUser } from "@/lib/auth";
 import { messagesFor } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
+import { getDates } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
 import { loadPurchaseSummary, purchasesOn } from "@/lib/purchases";
 import { heroButton } from "../settings/staff/staff-ui";
@@ -25,8 +25,8 @@ export default function SuppliersPage({ searchParams }: PageProps<"/suppliers">)
 }
 
 async function SuppliersContent({ searchParams }: Pick<PageProps<"/suppliers">, "searchParams">) {
-  const [me, lang, params, on, allowed] = await Promise.all([getCurrentUser(), getLang(), searchParams, purchasesOn(), can("purchase.manage")]);
-  const text = messagesFor(lang).suppliers;
+  const [me, dates, params, on, allowed] = await Promise.all([getCurrentUser(), getDates(), searchParams, purchasesOn(), can("purchase.manage")]);
+  const text = messagesFor(dates.lang).suppliers;
   const open = on && allowed;
 
   const header = (
@@ -53,14 +53,14 @@ async function SuppliersContent({ searchParams }: Pick<PageProps<"/suppliers">, 
     );
   }
 
-  const summary = await loadPurchaseSummary();
+  const summary = await loadPurchaseSummary(dates.cal);
   const owedOnly = params.show === "owed";
   const listed = owedOnly ? summary.suppliers.filter((s) => s.balance > 0).sort((a, b) => b.balance - a.balance) : summary.suppliers;
 
   return (
     <>
       {header}
-      <PurchaseCards summary={summary} owedHref={owedOnly ? "/suppliers" : "/suppliers?show=owed"} owedActive={owedOnly} lang={lang} text={text} />
+      <PurchaseCards summary={summary} owedHref={owedOnly ? "/suppliers" : "/suppliers?show=owed"} owedActive={owedOnly} dates={dates} text={text} />
       <SupplierList
         suppliers={listed}
         title={owedOnly ? text.owedTitle : text.listTitle}

@@ -78,7 +78,7 @@ async function rawSale(by: string, qty: number, total: number) {
 
 /** What one person (or everyone) sold today, from the bills themselves. */
 async function soldToday(by: string | null) {
-  let q = db.from("sales").select("total_paisa").is("cancelled_at", null).gte("created_at", periodStart("today", dayText(todayInNepal(new Date())))!);
+  let q = db.from("sales").select("total_paisa").is("cancelled_at", null).gte("created_at", periodStart("today", dayText(todayInNepal(new Date())), "bs")!);
   if (by) q = q.eq("sold_by", by);
   const { data } = await q;
   const rows = (data ?? []) as { total_paisa: number }[];

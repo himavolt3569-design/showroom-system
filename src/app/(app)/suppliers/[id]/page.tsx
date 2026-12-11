@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
 import { getCurrentUser } from "@/lib/auth";
 import { messagesFor } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
+import { getDates } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
 import { loadBills, loadPayments, loadPeopleNames, loadSupplier, purchasesOn } from "@/lib/purchases";
 import { nepalToday } from "@/lib/batches";
@@ -30,8 +30,8 @@ export default function SupplierPage({ params }: PageProps<"/suppliers/[id]">) {
 }
 
 async function SupplierContent({ params }: Pick<PageProps<"/suppliers/[id]">, "params">) {
-  const [{ id }, me, lang, on, allowed] = await Promise.all([params, getCurrentUser(), getLang(), purchasesOn(), can("purchase.manage")]);
-  const messages = messagesFor(lang);
+  const [{ id }, me, dates, on, allowed] = await Promise.all([params, getCurrentUser(), getDates(), purchasesOn(), can("purchase.manage")]);
+  const messages = messagesFor(dates.lang);
   const text = messages.suppliers;
 
   if (!on || !allowed) {
@@ -93,8 +93,9 @@ async function SupplierContent({ params }: Pick<PageProps<"/suppliers/[id]">, "p
         canPay={!supplier.deleted}
         today={today}
         payments={payments.map((p) => ({ ...p, byName: p.createdBy ? (names.get(p.createdBy) ?? null) : null }))}
-        lang={lang}
+        dates={dates}
         text={text}
+        dateText={messages.dates}
       />
 
       <section aria-labelledby="bills" className="mt-4 rounded-card bg-surface p-4 shadow-card md:p-5">
@@ -102,7 +103,7 @@ async function SupplierContent({ params }: Pick<PageProps<"/suppliers/[id]">, "p
         {bills.length === 0 ? (
           <p className="mt-3 text-body-sm text-text-muted">{text.noBills}</p>
         ) : (
-          <BillTable bills={bills} showSupplier={false} lang={lang} text={messages.purchase} />
+          <BillTable bills={bills} showSupplier={false} dates={dates} text={messages.purchase} />
         )}
       </section>
 

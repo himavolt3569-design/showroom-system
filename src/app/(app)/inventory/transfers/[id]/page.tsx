@@ -5,10 +5,10 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
 import { ExpiryBadge } from "@/components/expiry-badge";
 import { nepalToday } from "@/lib/batches";
-import { expiryState, formatAd, parseDay } from "@/lib/expiry";
+import { formatDay, formatWhen } from "@/lib/dates";
+import { expiryState, parseDay } from "@/lib/expiry";
 import { fill, messagesFor } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
-import { formatWhen } from "@/lib/nepali-date";
+import { getDates } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
 import { isUuid } from "@/lib/staff";
 import { loadTransfer, type TransferLine } from "@/lib/transfers";
@@ -31,11 +31,11 @@ export default function TransferPage({ params }: PageProps<"/inventory/transfers
 }
 
 async function TransferContent({ params }: Pick<PageProps<"/inventory/transfers/[id]">, "params">) {
-  const [{ id }, lang, canView, canMove, canOpen] = await Promise.all([
-    params, getLang(), can("stock.view"), can("stock.move"),
+  const [{ id }, dates, canView, canMove, canOpen] = await Promise.all([
+    params, getDates(), can("stock.view"), can("stock.move"),
     Promise.all([can("products.view"), can("products.edit")]).then(([v, e]) => v || e),
   ]);
-  const messages = messagesFor(lang);
+  const messages = messagesFor(dates.lang);
   const text = messages.transfers;
 
   if (!canView && !canMove) {
@@ -64,7 +64,7 @@ async function TransferContent({ params }: Pick<PageProps<"/inventory/transfers/
   const batch = (l: TransferLine) => {
     if (!l.batchNo) return messages.stock.noBatch;
     const day = l.expiresOn ? parseDay(l.expiresOn) : null;
-    return day ? `${l.batchNo} · ${formatAd(day, lang)}` : l.batchNo;
+    return day ? `${l.batchNo} · ${formatDay(day, dates)}` : l.batchNo;
   };
   // Only Expired and Expiring soon get a badge, as on the counter.
   const todayDay = parseDay(today);
@@ -141,7 +141,7 @@ async function TransferContent({ params }: Pick<PageProps<"/inventory/transfers/
         </ul>
 
         {t.note && <p className="mt-3 text-body-sm"><span className="text-text-muted">{text.note}: </span>{t.note}</p>}
-        <p className="mt-3 text-caption text-text-muted">{fill(text.sentBy, { name: t.byName ?? "—", when: formatWhen(t.at, lang) })}</p>
+        <p className="mt-3 text-caption text-text-muted">{fill(text.sentBy, { name: t.byName ?? "—", when: formatWhen(t.at, dates) })}</p>
         <p className="mt-1 text-caption text-text-muted">{text.finalNote}</p>
       </section>
     </>

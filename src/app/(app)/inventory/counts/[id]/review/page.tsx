@@ -7,7 +7,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { canSeeCosts, loadCosts } from "@/lib/costs";
 import { canCount, loadCount, loadCountLines, loadCountMissing } from "@/lib/counts";
 import { fill, messagesFor } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
+import { getDates } from "@/lib/i18n-server";
 import { isUuid } from "@/lib/staff";
 import { secondaryButton } from "../../../../settings/staff/staff-ui";
 import { BackLink } from "../../../../suppliers/supplier-ui";
@@ -28,9 +28,9 @@ export default function ReviewCountPage({ params }: PageProps<"/inventory/counts
 }
 
 async function ReviewContent({ params }: Pick<PageProps<"/inventory/counts/[id]/review">, "params">) {
-  const [{ id }, me, lang, mayCount] = await Promise.all([params, getCurrentUser(), getLang(), canCount()]);
+  const [{ id }, me, dates, mayCount] = await Promise.all([params, getCurrentUser(), getDates(), canCount()]);
   if (!isUuid(id)) notFound();
-  const messages = messagesFor(lang);
+  const messages = messagesFor(dates.lang);
   const text = messages.counts;
   const c = mayCount ? await loadCount(id) : null;
   if (!c) notFound();
@@ -47,7 +47,7 @@ async function ReviewContent({ params }: Pick<PageProps<"/inventory/counts/[id]/
       <p className="text-body-sm text-text-muted">{whereText(c)}</p>
       <p className="mb-4 text-body-sm text-text-muted">{isAdmin ? text.reviewTextAdmin : text.reviewText}</p>
 
-      <ReviewBody lines={lines} missing={missing} place={c.placeName} costs={costs} lang={lang} messages={messages} />
+      <ReviewBody lines={lines} missing={missing} place={c.placeName} costs={costs} dates={dates} messages={messages} />
 
       <section aria-labelledby="count-send" className="mt-4 rounded-card bg-surface p-4 shadow-card md:p-5">
         <h2 id="count-send" className="text-heading">{text.sendTitle}</h2>

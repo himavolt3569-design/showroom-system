@@ -3,9 +3,10 @@
 import { CircleAlert, CircleCheck, Wallet, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition, type ReactNode } from "react";
+import { DateInput } from "@/components/date-input";
 import { Select } from "@/components/select";
-import { formatExpiry, parseDay } from "@/lib/expiry";
-import { fill, type Lang, type Messages } from "@/lib/i18n";
+import type { Dates } from "@/lib/dates";
+import { fill, type Messages } from "@/lib/i18n";
 import { rsToPaisa } from "@/lib/product-rules";
 import type { Payment } from "@/lib/purchases";
 import { PAY_METHODS, type PaymentForm, type PaymentProblem } from "@/lib/validation/purchase";
@@ -23,23 +24,23 @@ type Row = Payment & { byName: string | null };
 const input =
   "h-12 w-full rounded-control border border-input-border bg-surface px-4 text-body text-charcoal aria-invalid:border-danger md:h-11";
 
-export function PaymentPanel({ supplierId, canPay, today, payments, lang, text }: {
-  supplierId: string; canPay: boolean; today: string; payments: Row[]; lang: Lang; text: Text;
+export function PaymentPanel({ supplierId, canPay, today, payments, dates, text, dateText }: {
+  supplierId: string; canPay: boolean; today: string; payments: Row[]; dates: Dates; text: Text; dateText: Messages["dates"];
 }) {
   return (
     <section aria-labelledby="payments" className="mt-4 rounded-card bg-surface p-4 shadow-card md:p-5">
-      {canPay && <PayForm supplierId={supplierId} today={today} lang={lang} text={text} />}
+      {canPay && <PayForm supplierId={supplierId} today={today} dates={dates} text={text} dateText={dateText} />}
       <h2 id="payments" className={`text-heading ${canPay ? "mt-6 border-t border-divider pt-4" : ""}`}>{text.paymentsTitle}</h2>
       {payments.length === 0 ? (
         <p className="mt-3 text-body-sm text-text-muted">{text.noPayments}</p>
       ) : (
-        <PaymentList payments={payments} lang={lang} text={text} />
+        <PaymentList payments={payments} dates={dates} text={text} />
       )}
     </section>
   );
 }
 
-function PayForm({ supplierId, today, lang, text }: { supplierId: string; today: string; lang: Lang; text: Text }) {
+function PayForm({ supplierId, today, dates, text, dateText }: { supplierId: string; today: string; dates: Dates; text: Text; dateText: Messages["dates"] }) {
   const router = useRouter();
   const id = useId();
   const blank: PaymentForm = { supplierId, paidOn: today, amount: "", method: "cash", reference: "", note: "" };
@@ -52,7 +53,7 @@ function PayForm({ supplierId, today, lang, text }: { supplierId: string; today:
     setNote(null);
     setForm((f) => ({ ...f, ...patch }));
   };
-  const paidDay = parseDay(form.paidOn);
+  const bs = dates.cal === "bs";
 
   function submit() {
     startSaving(async () => {
@@ -84,9 +85,10 @@ function PayForm({ supplierId, today, lang, text }: { supplierId: string; today:
         }}
         className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
       >
-        <Field id={`${id}-date`} label={text.paidOn} hint={paidDay ? fill(text.inBs, { date: formatExpiry(paidDay, lang) }) : undefined}>
-          <input id={`${id}-date`} type="date" max={today} value={form.paidOn} onChange={(e) => set({ paidOn: e.target.value })}
-            aria-invalid={has("badDate", "futureDate")} className={input} />
+        {/* BS: three dropdowns need two columns. */}
+        <Field id={`${id}-date`} label={text.paidOn} className={bs ? "sm:col-span-2" : ""}>
+          <DateInput id={`${id}-date`} labelId={`${id}-date-label`} dates={dates} text={dateText} max={today} value={form.paidOn} onChange={(paidOn) => set({ paidOn })}
+            invalid={has("badDate", "futureDate")} className={input} />
         </Field>
         <Field id={`${id}-amount`} label={text.amount}>
           <input id={`${id}-amount`} inputMode="decimal" autoComplete="off" value={form.amount} onChange={(e) => set({ amount: e.target.value })}
@@ -100,7 +102,7 @@ function PayForm({ supplierId, today, lang, text }: { supplierId: string; today:
           <input id={`${id}-ref`} autoComplete="off" maxLength={60} value={form.reference} onChange={(e) => set({ reference: e.target.value })}
             aria-invalid={has("badReference")} className={input} />
         </Field>
-        <Field id={`${id}-note`} label={text.note} className="sm:col-span-2 lg:col-span-3">
+        <Field id={`${id}-note`} label={text.note} className={`sm:col-span-2 ${bs ? "lg:col-span-2" : "lg:col-span-3"}`}>
           <input id={`${id}-note`} autoComplete="off" maxLength={300} value={form.note} onChange={(e) => set({ note: e.target.value })}
             aria-invalid={has("badNote")} className={input} />
         </Field>
@@ -122,7 +124,7 @@ function PayForm({ supplierId, today, lang, text }: { supplierId: string; today:
   );
 }
 
-function PaymentList({ payments, lang, text }: { payments: Row[]; lang: Lang; text: Text }) {
+function PaymentList({ payments, dates, text }: { payments: Row[]; dates: Dates; text: Text }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [chosen, setChosen] = useState<Row | null>(null);
@@ -141,7 +143,7 @@ function PaymentList({ payments, lang, text }: { payments: Row[]; lang: Lang; te
           setError(null);
           dialog.current?.showModal();
         }}
-        aria-label={`${text.cancelPayment}: ${rs(p.amount)}, ${dayLabel(p.paidOn, lang)}`}
+        aria-label={`${text.cancelPayment}: ${rs(p.amount)}, ${dayLabel(p.paidOn, dates)}`}
         className="inline-flex h-11 items-center gap-1 rounded-control px-2 text-body-sm font-medium text-danger hover:bg-danger-bg md:h-9"
       >
         <X size={16} strokeWidth={2} aria-hidden="true" />
@@ -167,7 +169,7 @@ function PaymentList({ payments, lang, text }: { payments: Row[]; lang: Lang; te
           <tbody>
             {payments.map((p) => (
               <tr key={p.id} className="border-b border-divider text-body-sm last:border-b-0">
-                <td className="px-3.5 py-2 whitespace-nowrap">{dayLabel(p.paidOn, lang)}</td>
+                <td className="px-3.5 py-2 whitespace-nowrap">{dayLabel(p.paidOn, dates)}</td>
                 <td className={`px-2.5 py-2 text-right font-semibold whitespace-nowrap ${struck(p)}`}>{rs(p.amount)}</td>
                 <td className="px-2.5 py-2">{method(p)}</td>
                 <td className="px-2.5 py-2 text-caption text-text-muted">
@@ -187,7 +189,7 @@ function PaymentList({ payments, lang, text }: { payments: Row[]; lang: Lang; te
           <li key={p.id} className="flex items-start justify-between gap-3 border-b border-divider py-2.5 last:border-b-0">
             <span className="min-w-0">
               <span className={`block text-body-sm font-semibold ${struck(p)}`}>{rs(p.amount)}</span>
-              <span className="block text-caption text-text-muted">{method(p)} · {dayLabel(p.paidOn, lang)}</span>
+              <span className="block text-caption text-text-muted">{method(p)} · {dayLabel(p.paidOn, dates)}</span>
               {p.note && <span className="block text-caption text-text-muted">{p.note}</span>}
               {p.cancelReason && <span className="block text-caption text-text-muted">{text.cancelled}: {p.cancelReason}</span>}
             </span>
@@ -223,7 +225,7 @@ function PaymentList({ payments, lang, text }: { payments: Row[]; lang: Lang; te
 function Field({ id, label, hint, className = "", children }: { id: string; label: string; hint?: string; className?: string; children: ReactNode }) {
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
-      <label htmlFor={id} className="text-label">{label}</label>
+      <label id={`${id}-label`} htmlFor={id} className="text-label">{label}</label>
       {children}
       {hint && <p className="text-caption text-text-muted">{hint}</p>}
     </div>

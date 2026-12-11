@@ -6,7 +6,7 @@ import { loadBatches, nepalToday } from "@/lib/batches";
 import { canSeeCosts, loadCosts } from "@/lib/costs";
 import { formatRs } from "@/lib/format";
 import { fill, messagesFor, type Messages } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
+import { getDates } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
 import { discountPct, paisaToRs, paisaToText } from "@/lib/product-rules";
 import { loadProduct, type Product } from "@/lib/products";
@@ -29,8 +29,8 @@ export default function ProductPage({ params, searchParams }: PageProps<"/invent
 }
 
 async function ProductContent({ params, searchParams }: Pick<PageProps<"/inventory/products/[id]">, "params" | "searchParams">) {
-  const [{ id }, query, lang] = await Promise.all([params, searchParams, getLang()]);
-  const messages = messagesFor(lang);
+  const [{ id }, query, dates] = await Promise.all([params, searchParams, getDates()]);
+  const messages = messagesFor(dates.lang);
   const text = messages.products;
   const [canView, canEdit, canPrice, showCost, canMoveStock, canPrint] = await Promise.all([
     can("products.view"), can("products.edit"), can("prices.edit"), canSeeCosts(), can("stock.move"), can("barcodes.print"),
@@ -64,7 +64,7 @@ async function ProductContent({ params, searchParams }: Pick<PageProps<"/invento
       today={today}
       canEdit={canEdit || canMoveStock}
       canPrint={canPrint}
-      lang={lang}
+      dates={dates}
       text={messages.expiry}
     />
   );

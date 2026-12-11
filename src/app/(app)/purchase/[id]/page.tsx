@@ -5,10 +5,10 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
 import { getCurrentUser } from "@/lib/auth";
 import { canSeeCosts, loadCosts } from "@/lib/costs";
-import { formatAd, parseDay } from "@/lib/expiry";
+import { formatDay, formatWhen } from "@/lib/dates";
+import { parseDay } from "@/lib/expiry";
 import { fill, messagesFor } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
-import { formatWhen } from "@/lib/nepali-date";
+import { getDates } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
 import { loadBill, loadBillPlaceName, loadPeopleNames, purchasesOn } from "@/lib/purchases";
 import { isUuid } from "@/lib/staff";
@@ -32,10 +32,10 @@ export default function BillPage({ params }: PageProps<"/purchase/[id]">) {
 }
 
 async function BillContent({ params }: Pick<PageProps<"/purchase/[id]">, "params">) {
-  const [{ id }, me, lang, on, allowed, canPrint] = await Promise.all([
-    params, getCurrentUser(), getLang(), purchasesOn(), can("purchase.manage"), can("barcodes.print"),
+  const [{ id }, me, dates, on, allowed, canPrint] = await Promise.all([
+    params, getCurrentUser(), getDates(), purchasesOn(), can("purchase.manage"), can("barcodes.print"),
   ]);
-  const messages = messagesFor(lang);
+  const messages = messagesFor(dates.lang);
   const text = messages.purchase;
 
   if (!on || !allowed) {
@@ -63,7 +63,7 @@ async function BillContent({ params }: Pick<PageProps<"/purchase/[id]">, "params
   const batch = (l: (typeof lines)[number]) => {
     if (!l.batchNo) return "—";
     const day = l.expiresOn ? parseDay(l.expiresOn) : null;
-    return day ? `${l.batchNo} · ${formatAd(day, lang)}` : l.batchNo;
+    return day ? `${l.batchNo} · ${formatDay(day, dates)}` : l.batchNo;
   };
   const yourCost = (l: (typeof lines)[number]) =>
     costs && <CopyCost variantId={l.variantId} billCost={l.unitCost} ownCost={costs.get(l.variantId) ?? null} text={text} />;
@@ -78,7 +78,7 @@ async function BillContent({ params }: Pick<PageProps<"/purchase/[id]">, "params
             {from[0]}
             <Link href={`/suppliers/${bill.supplierId}`} className="font-medium text-green hover:underline">{bill.supplierName}</Link>
             {from[1]}
-            {` · ${text.billNo}: ${bill.billNo} · ${dayLabel(bill.billDate, lang)}`}
+            {` · ${text.billNo}: ${bill.billNo} · ${dayLabel(bill.billDate, dates)}`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -97,7 +97,7 @@ async function BillContent({ params }: Pick<PageProps<"/purchase/[id]">, "params
           <CircleOff size={20} strokeWidth={1.9} aria-hidden="true" className="mt-px shrink-0 text-text-muted" />
           <span>
             <span className="block font-semibold">{text.cancelledBanner}</span>
-            <span className="block text-text-muted">{fill(text.cancelledBy, { name: who(bill.cancelledBy), when: formatWhen(bill.cancelledAt!, lang) })}</span>
+            <span className="block text-text-muted">{fill(text.cancelledBy, { name: who(bill.cancelledBy), when: formatWhen(bill.cancelledAt!, dates) })}</span>
             {bill.cancelReason && <span className="block text-text-muted">{fill(text.reasonWas, { reason: bill.cancelReason })}</span>}
           </span>
         </section>
@@ -170,7 +170,7 @@ async function BillContent({ params }: Pick<PageProps<"/purchase/[id]">, "params
         </dl>
 
         {bill.note && <p className="mt-3 text-body-sm"><span className="text-text-muted">{text.note}: </span>{bill.note}</p>}
-        <p className="mt-3 text-caption text-text-muted">{fill(text.enteredBy, { name: who(bill.createdBy), when: formatWhen(bill.createdAt, lang) })}</p>
+        <p className="mt-3 text-caption text-text-muted">{fill(text.enteredBy, { name: who(bill.createdBy), when: formatWhen(bill.createdAt, dates) })}</p>
         {costs && <p className="mt-1 text-caption text-text-muted">{text.costNote}</p>}
       </section>
 

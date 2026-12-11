@@ -6,7 +6,7 @@ import { NumberCard } from "@/components/number-card";
 import { PlacePicker } from "@/components/place-picker";
 import { moneyCard } from "@/lib/format";
 import { fill, messagesFor } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
+import { getDates } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
 import { loadMovements, loadPlaces, loadStockPiles, loadStockSummary } from "@/lib/stock";
 import { stockAlertOrder } from "@/lib/stock-rules";
@@ -33,8 +33,8 @@ export default function StockPage({ searchParams }: PageProps<"/inventory/stock"
 }
 
 async function StockContent({ searchParams }: Pick<PageProps<"/inventory/stock">, "searchParams">) {
-  const [lang, params] = await Promise.all([getLang(), searchParams]);
-  const text = messagesFor(lang).stock;
+  const [dates, params] = await Promise.all([getDates(), searchParams]);
+  const text = messagesFor(dates.lang).stock;
   const [canView, canMove, canOpen, canPrint, canCount] = await Promise.all([
     can("stock.view"), can("stock.move"), Promise.all([can("products.view"), can("products.edit")]).then(([v, e]) => v || e),
     can("barcodes.print"), can("stock.count"),
@@ -135,7 +135,7 @@ async function StockContent({ searchParams }: Pick<PageProps<"/inventory/stock">
           place={{ id: place.id, sellingOn: place.sellingOn }}
           sizes={sizes} listed={listed} piles={piles} canMove={canMove} canOpen={canOpen} canPrint={canPrint}
           start={canMove ? scanStart(params, sizes) : undefined}
-          listTitle={text.listTitle[show]} lang={lang} text={text}
+          listTitle={text.listTitle[show]} dates={dates} text={text}
         />
       )}
 
@@ -144,7 +144,7 @@ async function StockContent({ searchParams }: Pick<PageProps<"/inventory/stock">
         {moves.length === 0 ? (
           <p className="mt-3 text-body-sm text-text-muted">{text.noMoves}</p>
         ) : (
-          <MovementTable moves={moves} full canOpen={canOpen} lang={lang} text={text} />
+          <MovementTable moves={moves} full canOpen={canOpen} dates={dates} text={text} />
         )}
       </section>
     </>

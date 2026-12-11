@@ -3,11 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
-import { formatAd, parseDay } from "@/lib/expiry";
+import { formatDay, formatWhen } from "@/lib/dates";
+import { parseDay } from "@/lib/expiry";
 import { fill, messagesFor } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
+import { getDates } from "@/lib/i18n-server";
 import { loadPrinterSwitches } from "@/lib/labels";
-import { formatWhen } from "@/lib/nepali-date";
 import { can } from "@/lib/permissions";
 import { isSaleCode, lineText, pctLabel, receiptPrinters } from "@/lib/receipt-rules";
 import { loadSale, receiptOf, type SaleLine } from "@/lib/sales";
@@ -34,8 +34,8 @@ export default function SalePage({ params }: PageProps<"/sales/[id]">) {
 }
 
 async function SaleContent({ params }: Pick<PageProps<"/sales/[id]">, "params">) {
-  const [{ id }, lang, canCancel] = await Promise.all([params, getLang(), can("sales.cancel")]);
-  const messages = messagesFor(lang);
+  const [{ id }, dates, canCancel] = await Promise.all([params, getDates(), can("sales.cancel")]);
+  const messages = messagesFor(dates.lang);
   const text = messages.sales;
   const code = decodeURIComponent(id).toUpperCase();
   const by = isUuid(id) ? { id } : isSaleCode(code) ? { code } : null;
@@ -54,7 +54,7 @@ async function SaleContent({ params }: Pick<PageProps<"/sales/[id]">, "params">)
       : l.batches.map((b, i) => {
         const day = b.expiresOn ? parseDay(b.expiresOn) : null;
         const name = b.batchNo ?? text.noBatch;
-        const shown = day ? fill(text.batchExp, { batch: name, date: formatAd(day, lang) }) : name;
+        const shown = day ? fill(text.batchExp, { batch: name, date: formatDay(day, dates) }) : name;
         return <span key={i} className="block">{l.batches.length > 1 ? `${shown} (${b.qty})` : shown}</span>;
       });
   const priceText = (l: SaleLine) => {
@@ -74,7 +74,7 @@ async function SaleContent({ params }: Pick<PageProps<"/sales/[id]">, "params">)
       <div className="mt-1 mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-title">{fill(text.saleTitle, { code: sale.code })}</h1>
-          <p className="text-body-sm text-text-muted">{fill(text.soldAt, { place: sale.placeName, when: formatWhen(sale.createdAt, lang) })}</p>
+          <p className="text-body-sm text-text-muted">{fill(text.soldAt, { place: sale.placeName, when: formatWhen(sale.createdAt, dates) })}</p>
         </div>
         <SaleStatus cancelled={cancelled} text={text} />
       </div>
@@ -84,7 +84,7 @@ async function SaleContent({ params }: Pick<PageProps<"/sales/[id]">, "params">)
           <CircleOff size={20} strokeWidth={1.9} aria-hidden="true" className="mt-px shrink-0 text-text-muted" />
           <span>
             <span className="block font-semibold">{fill(text.cancelledBanner, { place: sale.placeName })}</span>
-            <span className="block text-text-muted">{fill(text.cancelledBy, { name: sale.cancelledByName ?? "—", when: formatWhen(sale.cancelledAt!, lang) })}</span>
+            <span className="block text-text-muted">{fill(text.cancelledBy, { name: sale.cancelledByName ?? "—", when: formatWhen(sale.cancelledAt!, dates) })}</span>
             {sale.cancelReason && <span className="block text-text-muted">{fill(text.reasonWas, { reason: sale.cancelReason })}</span>}
           </span>
         </section>
@@ -184,7 +184,7 @@ async function SaleContent({ params }: Pick<PageProps<"/sales/[id]">, "params">)
               </div>
             </dl>
             {sale.note && <p className="mt-3 text-body-sm"><span className="text-text-muted">{text.note}: </span>{sale.note}</p>}
-            <p className="mt-3 text-caption text-text-muted">{fill(text.soldBy, { name: sale.sellerName ?? "—", when: formatWhen(sale.createdAt, lang) })}</p>
+            <p className="mt-3 text-caption text-text-muted">{fill(text.soldBy, { name: sale.sellerName ?? "—", when: formatWhen(sale.createdAt, dates) })}</p>
           </section>
 
           {!cancelled && canCancel && <CancelSale id={sale.id} place={sale.placeName} text={text} />}
@@ -193,7 +193,7 @@ async function SaleContent({ params }: Pick<PageProps<"/sales/[id]">, "params">)
         <PrintAgain
           data={receipt}
           printers={receiptPrinters(printers)}
-          lang={lang}
+          lang={dates.lang}
           text={text}
           receiptText={{ ...text.receipt, methods: messages.pos.methods, oneSize: messages.stock.oneSize }}
         />

@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { nepalToday } from "@/lib/batches";
 import { canSeeCosts, loadCosts } from "@/lib/costs";
 import { messagesFor } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
+import { getDates } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
 import { loadBillPlaceName, loadPurchaseChoices, loadSuppliers, purchasesOn } from "@/lib/purchases";
 import { BackLink, PurchaseClosed } from "../../suppliers/supplier-ui";
@@ -22,8 +22,8 @@ export default function NewBillPage({ searchParams }: PageProps<"/purchase/new">
 }
 
 async function NewBill({ searchParams }: Pick<PageProps<"/purchase/new">, "searchParams">) {
-  const [me, lang, params, on, allowed] = await Promise.all([getCurrentUser(), getLang(), searchParams, purchasesOn(), can("purchase.manage")]);
-  const messages = messagesFor(lang);
+  const [me, dates, params, on, allowed] = await Promise.all([getCurrentUser(), getDates(), searchParams, purchasesOn(), can("purchase.manage")]);
+  const messages = messagesFor(dates.lang);
   const text = messages.purchase;
 
   const top = (
@@ -58,8 +58,9 @@ async function NewBill({ searchParams }: Pick<PageProps<"/purchase/new">, "searc
         costs={costs}
         today={today}
         place={place ?? "—"}
-        lang={lang}
+        dates={dates}
         text={text}
+        dateText={messages.dates}
         stockText={messages.stock}
       />
     </>

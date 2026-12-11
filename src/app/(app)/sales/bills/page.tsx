@@ -9,9 +9,9 @@ import { nepalToday } from "@/lib/batches";
 import { dayText, parseDay } from "@/lib/expiry";
 import { moneyCard } from "@/lib/format";
 import { fill, messagesFor } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
-import { adToBs, formatBs } from "@/lib/nepali-date";
+import { getDates } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
+import { formatDay } from "@/lib/dates";
 import { PERIODS, periodStart, type Period } from "@/lib/receipt-rules";
 import { loadPeopleNames } from "@/lib/purchases";
 import { SALES_LIST_MAX, loadSales } from "@/lib/sales";
@@ -43,10 +43,10 @@ export default function BillsPage({ searchParams }: PageProps<"/sales/bills">) {
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 async function SalesContent({ searchParams }: Pick<PageProps<"/sales/bills">, "searchParams">) {
-  const [me, lang, params, canSell, canCancel, viewOwn, viewAll] = await Promise.all([
-    getCurrentUser(), getLang(), searchParams, can("sales.create"), can("sales.cancel"), can("sales.view_own"), can("sales.view_all"),
+  const [me, dates, params, canSell, canCancel, viewOwn, viewAll] = await Promise.all([
+    getCurrentUser(), getDates(), searchParams, can("sales.create"), can("sales.cancel"), can("sales.view_own"), can("sales.view_all"),
   ]);
-  const messages = messagesFor(lang);
+  const messages = messagesFor(dates.lang);
   const text = messages.sales;
   const seesAll = canCancel || viewAll || me.role === "super_admin";
   const hasDashboard = viewOwn || viewAll || me.role === "super_admin";
@@ -89,7 +89,7 @@ async function SalesContent({ searchParams }: Pick<PageProps<"/sales/bills">, "s
   const nextDay = dayAd ? new Date(Date.UTC(dayAd.year, dayAd.month - 1, dayAd.day + 1)).toISOString().slice(0, 10) : null;
   const [sales, personName] = await Promise.all([
     day ? loadSales(`${day}T00:00:00+05:45`, place?.id ?? null, { person, to: `${nextDay}T00:00:00+05:45` })
-      : loadSales(periodStart(period, today), place?.id ?? null, { person }),
+      : loadSales(periodStart(period, today, dates.cal), place?.id ?? null, { person }),
     person ? loadPeopleNames([person]).then((names) => names.get(person) ?? messages.salesDashboard.unknownPerson) : null,
   ]);
 
@@ -144,12 +144,12 @@ async function SalesContent({ searchParams }: Pick<PageProps<"/sales/bills">, "s
       </div>
 
       <section aria-labelledby="sales-list" className="mt-4 rounded-card bg-surface p-4 shadow-card md:p-5">
-        <h2 id="sales-list" className="text-heading">{day && dayAd ? fill(text.dayTitle, { date: formatBs(adToBs(dayAd), lang) }) : text.listTitle}</h2>
+        <h2 id="sales-list" className="text-heading">{day && dayAd ? fill(text.dayTitle, { date: formatDay(dayAd, dates) }) : text.listTitle}</h2>
         {sales.length === 0 ? (
           <p className="mt-3 text-body-sm text-text-muted">{text.noSales}</p>
         ) : (
           <>
-            <SaleTable sales={sales} showPlace={!place && places.length > 1} lang={lang} text={text} methods={messages.pos.methods} />
+            <SaleTable sales={sales} showPlace={!place && places.length > 1} dates={dates} text={text} methods={messages.pos.methods} />
             {sales.length >= SALES_LIST_MAX && <p className="mt-3 text-caption text-text-muted">{fill(text.tooMany, { count: SALES_LIST_MAX })}</p>}
           </>
         )}

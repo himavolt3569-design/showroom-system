@@ -5,9 +5,10 @@ import { PageSkeleton } from "@/components/coming-soon";
 import { permissionGroups } from "@/components/permission-groups";
 import { SwitchList } from "@/components/switch-list";
 import { getCurrentUser } from "@/lib/auth";
+import { formatDay } from "@/lib/dates";
 import { fill, messagesFor } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
-import { adToBs, formatBs, nepalDate } from "@/lib/nepali-date";
+import { getDates } from "@/lib/i18n-server";
+import { nepalDate } from "@/lib/nepali-date";
 import { loadPermissionSetup, loadPersonSwitches } from "@/lib/permissions";
 import { getStaff } from "@/lib/staff";
 import { resetPersonSwitch, setPersonSwitch } from "../../permissions/actions";
@@ -28,8 +29,8 @@ export default function StaffMemberPage({ params }: PageProps<"/settings/staff/[
 }
 
 async function StaffMemberContent({ params }: Pick<PageProps<"/settings/staff/[id]">, "params">) {
-  const [{ id }, me, lang] = await Promise.all([params, getCurrentUser(), getLang()]);
-  const { staff: text, permissions: ptext } = messagesFor(lang);
+  const [{ id }, me, dates] = await Promise.all([params, getCurrentUser(), getDates()]);
+  const { staff: text, permissions: ptext } = messagesFor(dates.lang);
 
   if (me.role !== "super_admin") {
     return (
@@ -47,7 +48,7 @@ async function StaffMemberContent({ params }: Pick<PageProps<"/settings/staff/[i
     ? await loadPersonSwitches({ id: member.id, roleId: member.roleId, isActive: member.isActive, isSuperAdmin: false }, setup)
     : [];
 
-  const offDate = member.switchedOffAt ? formatBs(adToBs(nepalDate(new Date(member.switchedOffAt))), lang) : null;
+  const offDate = member.switchedOffAt ? formatDay(nepalDate(new Date(member.switchedOffAt)), dates) : null;
   const roleName = member.roleName ?? text.noRole;
 
   const groups = permissionGroups(ptext, (key) => {

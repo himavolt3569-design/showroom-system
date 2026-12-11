@@ -5,9 +5,9 @@ import { PageSkeleton } from "@/components/coming-soon";
 import { getCurrentUser } from "@/lib/auth";
 import { canSeeCosts, loadCosts } from "@/lib/costs";
 import { canApproveCounts, canCount, loadCount, loadCountItems, loadCountLines, loadCountMissing } from "@/lib/counts";
+import { formatWhen } from "@/lib/dates";
 import { fill, messagesFor } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
-import { formatWhen } from "@/lib/nepali-date";
+import { getDates } from "@/lib/i18n-server";
 import { isUuid } from "@/lib/staff";
 import { BackLink } from "../../../suppliers/supplier-ui";
 import { CountStatusBadge, whereText } from "../count-ui";
@@ -29,8 +29,8 @@ export default function CountPage({ params }: PageProps<"/inventory/counts/[id]"
 }
 
 async function CountContent({ params }: Pick<PageProps<"/inventory/counts/[id]">, "params">) {
-  const [{ id }, me, lang, mayCount, mayApprove] = await Promise.all([params, getCurrentUser(), getLang(), canCount(), canApproveCounts()]);
-  const messages = messagesFor(lang);
+  const [{ id }, me, dates, mayCount, mayApprove] = await Promise.all([params, getCurrentUser(), getDates(), canCount(), canApproveCounts()]);
+  const messages = messagesFor(dates.lang);
   const text = messages.counts;
   if (!isUuid(id)) notFound();
 
@@ -57,7 +57,7 @@ async function CountContent({ params }: Pick<PageProps<"/inventory/counts/[id]">
         <div>
           <h1 className="text-title">{fill(text.pageTitle, { code: c.code })}</h1>
           <p className="text-body-sm text-text-muted">
-            {whereText(c)} · {fill(text.startedBy, { name: c.startedByName ?? "—", when: formatWhen(c.startedAt, lang) })}
+            {whereText(c)} · {fill(text.startedBy, { name: c.startedByName ?? "—", when: formatWhen(c.startedAt, dates) })}
           </p>
           {c.note && <p className="text-body-sm">{c.note}</p>}
         </div>
@@ -80,7 +80,7 @@ async function CountContent({ params }: Pick<PageProps<"/inventory/counts/[id]">
           }))}
           me={me.name}
           canCancel={c.startedBy === me.id || isAdmin}
-          lang={lang}
+          dates={dates}
           text={text}
           stock={messages.stock}
           scan={messages.scan}
@@ -98,7 +98,7 @@ async function CountContent({ params }: Pick<PageProps<"/inventory/counts/[id]">
   const own = c.startedBy === me.id || c.sentBy === me.id || lines.some((l) => l.countedBy === me.id);
   const waiting = c.status === "waiting";
 
-  const by = (template: string) => (c.decidedAt ? fill(template, { name: c.decidedByName ?? "—", when: formatWhen(c.decidedAt, lang) }) : null);
+  const by = (template: string) => (c.decidedAt ? fill(template, { name: c.decidedByName ?? "—", when: formatWhen(c.decidedAt, dates) }) : null);
   const banner = {
     open: { Icon: ScanBarcode, tone: "bg-card-blue-box text-card-blue-ink", title: text.openBanner, by: null },
     waiting: { Icon: Clock, tone: "bg-warning-bg text-warning", title: text.waitingBanner, by: null },
@@ -116,14 +116,14 @@ async function CountContent({ params }: Pick<PageProps<"/inventory/counts/[id]">
         <banner.Icon size={20} strokeWidth={1.9} aria-hidden="true" className="mt-px shrink-0" />
         <span>
           <span className="block font-semibold">{banner.title}</span>
-          {c.sentAt && <span className="block">{fill(text.sentBy, { name: c.sentByName ?? "—", when: formatWhen(c.sentAt, lang) })}</span>}
+          {c.sentAt && <span className="block">{fill(text.sentBy, { name: c.sentByName ?? "—", when: formatWhen(c.sentAt, dates) })}</span>}
           {banner.by && <span className="block">{banner.by}</span>}
           {c.decisionNote && <span className="block">{fill(text.decisionNote, { note: c.decisionNote })}</span>}
           {waiting && <span className="block">{own && mayApprove && !isAdmin ? text.ownNote : text.waitNote}</span>}
         </span>
       </section>
 
-      <ReviewBody lines={lines} missing={missing} place={c.placeName} costs={costs} lang={lang} messages={messages} />
+      <ReviewBody lines={lines} missing={missing} place={c.placeName} costs={costs} dates={dates} messages={messages} />
 
       {waiting && mayApprove && (!own || isAdmin) && <Decide id={c.id} differ={c.differences} place={c.placeName} text={text} />}
       {waiting && mayCount && c.sentBy === me.id && <TakeBack id={c.id} text={text} />}

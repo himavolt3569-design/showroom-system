@@ -1,8 +1,8 @@
 import { ChevronRight, CircleCheck, CircleOff, Clock, Undo2 } from "lucide-react";
 import Link from "next/link";
-import { formatAd, parseDay } from "@/lib/expiry";
-import type { Lang, Messages } from "@/lib/i18n";
-import { formatWhen } from "@/lib/nepali-date";
+import { formatDay, formatWhen, type Dates } from "@/lib/dates";
+import { parseDay } from "@/lib/expiry";
+import type { Messages } from "@/lib/i18n";
 import type { WriteOffStatus } from "@/lib/write-off-rules";
 import type { WriteOff } from "@/lib/write-offs";
 import { Photo } from "../products/product-table";
@@ -36,15 +36,15 @@ export const itemLine = (w: Pick<WriteOff, "productName" | "size" | "qty" | "uni
   `${w.productName} · ${w.size ?? text.oneSize} × ${qtyText(w.qty, w.unit, stock)}`;
 
 /** "Batch LOR1 · 23 Dec 2026", or "No batch". */
-export function batchLine(w: Pick<WriteOff, "batchNo" | "expiresOn">, text: Text, lang: Lang): string {
+export function batchLine(w: Pick<WriteOff, "batchNo" | "expiresOn">, text: Text, dates: Dates): string {
   if (!w.batchNo) return text.noBatch;
   const day = w.expiresOn ? parseDay(w.expiresOn) : null;
-  return `${text.batch} ${w.batchNo}${day ? ` · ${formatAd(day, lang)}` : ""}`;
+  return `${text.batch} ${w.batchNo}${day ? ` · ${formatDay(day, dates)}` : ""}`;
 }
 
 /** The list of write-offs. `loss` (Prem Sir only) adds a Loss column: paisa, or null with no cost. */
-export function WriteOffTable({ rows, loss, lang, text, stock }: {
-  rows: WriteOff[]; loss: ((w: WriteOff) => number | null) | null; lang: Lang; text: Text; stock: StockText;
+export function WriteOffTable({ rows, loss, dates, text, stock }: {
+  rows: WriteOff[]; loss: ((w: WriteOff) => number | null) | null; dates: Dates; text: Text; stock: StockText;
 }) {
   const lossText = (w: WriteOff) => {
     if (!loss || w.status !== "approved") return "—";
@@ -69,7 +69,7 @@ export function WriteOffTable({ rows, loss, lang, text, stock }: {
             {rows.map((w) => (
               <tr key={w.id} className={`border-b border-divider text-body-sm last:border-b-0 ${w.status === "refused" || w.status === "withdrawn" ? "text-text-muted" : ""}`}>
                 <td className="px-3.5 py-2 whitespace-nowrap">
-                  {formatWhen(w.requestedAt, lang)}
+                  {formatWhen(w.requestedAt, dates)}
                   <span className="block text-caption text-text-muted">{w.requestedByName ?? "—"}</span>
                 </td>
                 <td className="px-2.5 py-2">
@@ -82,7 +82,7 @@ export function WriteOffTable({ rows, loss, lang, text, stock }: {
                     <span className="min-w-0">
                       <span className="block max-w-64 truncate">{w.productName} · {w.size ?? text.oneSize}</span>
                       <span className="block text-caption text-text-muted">
-                        <span className="font-semibold text-charcoal">{qtyText(w.qty, w.unit, stock)}</span> · {batchLine(w, text, lang)}
+                        <span className="font-semibold text-charcoal">{qtyText(w.qty, w.unit, stock)}</span> · {batchLine(w, text, dates)}
                       </span>
                     </span>
                   </span>
@@ -107,7 +107,7 @@ export function WriteOffTable({ rows, loss, lang, text, stock }: {
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-body-sm font-semibold">{w.code} · {text.reasons[w.reason]}</span>
                 <span className="block truncate text-caption">{itemLine(w, text, stock)}</span>
-                <span className="block truncate text-caption text-text-muted">{w.placeName} · {formatWhen(w.requestedAt, lang)}</span>
+                <span className="block truncate text-caption text-text-muted">{w.placeName} · {formatWhen(w.requestedAt, dates)}</span>
                 <span className="mt-1 flex flex-wrap items-center gap-2">
                   <WriteOffStatus status={w.status} text={text} />
                   {loss && w.status === "approved" && <span className="text-body-sm font-semibold">{lossText(w)}</span>}

@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { adToBs, bsToAd } from "./nepali-date";
+import { dayText } from "./expiry";
 import { amount, fiscalYearAt, isSaleCode, lineText, nepalTime, pctLabel, periodStart, receiptPrinters } from "./receipt-rules";
 import { discountFromPct, parsePct } from "./sale-rules";
 
@@ -44,18 +46,41 @@ describe("when a sale was made", () => {
 
 describe("periodStart", () => {
   it("starts at midnight in Nepal", () => {
-    expect(periodStart("today", "2026-12-10")).toBe("2026-12-10T00:00:00+05:45");
+    expect(periodStart("today", "2026-12-10", "bs")).toBe("2026-12-10T00:00:00+05:45");
   });
   it("a week runs from Sunday", () => {
-    expect(periodStart("week", "2026-12-10")).toBe("2026-12-06T00:00:00+05:45"); // a Thursday
-    expect(periodStart("week", "2026-12-06")).toBe("2026-12-06T00:00:00+05:45"); // Sunday itself
-    expect(periodStart("week", "2027-01-02")).toBe("2026-12-27T00:00:00+05:45"); // across the year
+    expect(periodStart("week", "2026-12-10", "bs")).toBe("2026-12-06T00:00:00+05:45"); // a Thursday
+    expect(periodStart("week", "2026-12-06", "bs")).toBe("2026-12-06T00:00:00+05:45"); // Sunday itself
+    expect(periodStart("week", "2027-01-02", "bs")).toBe("2026-12-27T00:00:00+05:45"); // across the year
   });
   it("a month is the Nepali month", () => {
-    expect(periodStart("month", "2026-12-10")).toBe("2026-11-17T00:00:00+05:45"); // Mangsir 1, 2083
+    expect(periodStart("month", "2026-12-10", "bs")).toBe("2026-11-17T00:00:00+05:45"); // Mangsir 1, 2083
   });
   it("all: no start", () => {
-    expect(periodStart("all", "2026-12-10")).toBeNull();
+    expect(periodStart("all", "2026-12-10", "bs")).toBeNull();
+  });
+  it("AD people: the month is the AD month", () => {
+    expect(periodStart("month", "2026-12-11", "ad")).toBe("2026-12-01T00:00:00+05:45");
+    expect(periodStart("month", "2026-12-11", "bs")).toBe(`${dayText(bsToAd({ year: 2083, month: 8, day: 1 }))}T00:00:00+05:45`); // 1 Mangsir 2083
+  });
+  it("the year stays the fiscal year whatever the calendar", () => {
+    for (const day of ["2026-12-16", "2026-12-31", "2027-01-01", "2027-04-14"]) {
+      expect(periodStart("year", day, "ad")).toBe(periodStart("year", day, "bs"));
+    }
+  });
+  it("month starts on the boundary dates, in both calendars", () => {
+    const first = (day: string, cal: "bs" | "ad") => {
+      const [year, month, d] = day.split("-").map(Number);
+      if (cal === "ad") return `${year}-${String(month).padStart(2, "0")}-01T00:00:00+05:45`;
+      const bs = adToBs({ year, month, day: d });
+      return `${dayText(bsToAd({ year: bs.year, month: bs.month, day: 1 }))}T00:00:00+05:45`;
+    };
+    for (const day of ["2026-12-16", "2026-12-31", "2027-01-01", "2027-04-14"]) {
+      expect(periodStart("month", day, "bs")).toBe(first(day, "bs"));
+      expect(periodStart("month", day, "ad")).toBe(first(day, "ad"));
+    }
+    expect(periodStart("month", "2026-12-16", "bs")).toBe("2026-12-16T00:00:00+05:45"); // Poush 1
+    expect(periodStart("month", "2027-04-14", "bs")).toBe("2027-04-14T00:00:00+05:45"); // Baisakh 1, 2084
   });
 });
 

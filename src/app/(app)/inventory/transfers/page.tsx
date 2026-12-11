@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
 import { messagesFor } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
+import { getDates } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
 import { loadTransfers } from "@/lib/transfers";
 import { heroButton } from "../../settings/staff/staff-ui";
@@ -24,8 +24,8 @@ export default function TransfersPage() {
 }
 
 async function TransfersContent() {
-  const [lang, canView, canMove] = await Promise.all([getLang(), can("stock.view"), can("stock.move")]);
-  const text = messagesFor(lang).transfers;
+  const [dates, canView, canMove] = await Promise.all([getDates(), can("stock.view"), can("stock.move")]);
+  const text = messagesFor(dates.lang).transfers;
 
   const header = (
     <div className="mt-2 mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -62,7 +62,7 @@ async function TransfersContent() {
         {transfers.length === 0 ? (
           <p className="mt-3 text-body-sm text-text-muted">{text.noTransfers}</p>
         ) : (
-          <TransferTable transfers={transfers} lang={lang} text={text} />
+          <TransferTable transfers={transfers} dates={dates} text={text} />
         )}
         <p className="mt-3 text-caption text-text-muted">{text.finalNote}</p>
       </section>

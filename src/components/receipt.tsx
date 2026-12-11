@@ -3,9 +3,9 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { pageStyle } from "@/app/(app)/inventory/barcodes/label-sheet";
+import { formatWhen } from "@/lib/dates";
 import type { Lang, Messages } from "@/lib/i18n";
 import type { Printer } from "@/lib/label-rules";
-import { formatWhen } from "@/lib/nepali-date";
 import { amount, fiscalYearAt, lineText, pctLabel, type ReceiptData } from "@/lib/receipt-rules";
 
 // The printed receipt (T23c). Copies the approved brand board's receipt
@@ -68,7 +68,8 @@ export function Receipt({ data, printer, copy = false, lang, text }: {
 
       <div style={rule} />
       <p>{text.billNo}: {data.code}</p>
-      <p>{text.date}: {formatWhen(data.createdAt, lang)}</p>
+      {/* A printed bill is always BS, whoever prints it (T21). */}
+      <p>{text.date}: {formatWhen(data.createdAt, { lang, cal: "bs" })}</p>
       <p>{text.fiscalYear}: {fiscalYearAt(data.createdAt)} · {data.place}</p>
       <div style={rule} />
 

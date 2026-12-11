@@ -7,14 +7,14 @@ import { getCurrentUser } from "@/lib/auth";
 import { nepalToday } from "@/lib/batches";
 import { canSeeCosts, loadCosts } from "@/lib/costs";
 import { moneyCard } from "@/lib/format";
-import { fill, messagesFor, type Lang, type Messages } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
-import { formatWhen } from "@/lib/nepali-date";
-import { bsMonthRange } from "@/lib/purchase-rules";
+import { formatWhen, type Dates } from "@/lib/dates";
+import { fill, messagesFor, type Messages } from "@/lib/i18n";
+import { getDates } from "@/lib/i18n-server";
+import { monthRange } from "@/lib/purchase-rules";
 import { lossOf, lossOne, nepalDayOf } from "@/lib/write-off-rules";
 import { canApproveWriteOffs, canAskWriteOffs, loadWriteOffs, type WriteOff } from "@/lib/write-offs";
 import { heroButton } from "../../settings/staff/staff-ui";
-import { bsMonthLabel, rs } from "../../suppliers/supplier-ui";
+import { monthLabelOf, rs } from "../../suppliers/supplier-ui";
 import { Photo } from "../products/product-table";
 import { qtyText } from "../stock/stock-ui";
 import { itemLine, WriteOffTable } from "./write-off-ui";
@@ -33,10 +33,10 @@ export default function WriteOffsPage({ searchParams }: PageProps<"/inventory/wr
 }
 
 async function WriteOffsContent({ searchParams }: Pick<PageProps<"/inventory/write-offs">, "searchParams">) {
-  const [me, lang, params, canAsk, canApprove] = await Promise.all([
-    getCurrentUser(), getLang(), searchParams, canAskWriteOffs(), canApproveWriteOffs(),
+  const [me, dates, params, canAsk, canApprove] = await Promise.all([
+    getCurrentUser(), getDates(), searchParams, canAskWriteOffs(), canApproveWriteOffs(),
   ]);
-  const messages = messagesFor(lang);
+  const messages = messagesFor(dates.lang);
   const text = messages.writeOffs;
   const isAdmin = me.role === "super_admin";
 
@@ -68,12 +68,12 @@ async function WriteOffsContent({ searchParams }: Pick<PageProps<"/inventory/wri
 
   const [rows, today, showLoss] = await Promise.all([loadWriteOffs(), nepalToday(), canSeeCosts()]);
   const costs = showLoss ? await loadCosts([...new Set(rows.map((r) => r.variantId))]) : null;
-  const month = bsMonthRange(today);
+  const month = monthRange(today, dates.cal);
   const thisMonth = (w: WriteOff) => w.decidedAt !== null && nepalDayOf(w.decidedAt) >= month.from && nepalDayOf(w.decidedAt) <= month.to;
   const waiting = rows.filter((w) => w.status === "pending");
   const approved = rows.filter((w) => w.status === "approved" && thisMonth(w));
   const refused = rows.filter((w) => w.status === "refused" && thisMonth(w));
-  const monthName = bsMonthLabel(today, lang);
+  const monthName = monthLabelOf(today, dates);
   const monthLoss = costs ? lossOf(approved, costs) : null;
 
   const onlyWaiting = params.show === "pending";
@@ -103,18 +103,18 @@ async function WriteOffsContent({ searchParams }: Pick<PageProps<"/inventory/wri
         {shown.length === 0 ? (
           <p className="mt-3 text-body-sm text-text-muted">{onlyWaiting ? text.noneWaiting : text.none}</p>
         ) : (
-          <WriteOffTable rows={shown} loss={costs ? (w) => lossOne(w, costs) : null} lang={lang} text={text} stock={messages.stock} />
+          <WriteOffTable rows={shown} loss={costs ? (w) => lossOne(w, costs) : null} dates={dates} text={text} stock={messages.stock} />
         )}
       </section>
 
-      {costs && <LossList rows={rows.filter((w) => w.status === "approved")} costs={costs} lang={lang} messages={messages} />}
+      {costs && <LossList rows={rows.filter((w) => w.status === "approved")} costs={costs} dates={dates} messages={messages} />}
     </>
   );
 }
 
 /** Prem Sir's loss list: approved write-offs at today's cost, newest approved first. */
-function LossList({ rows, costs, lang, messages }: {
-  rows: WriteOff[]; costs: ReadonlyMap<string, number | null>; lang: Lang; messages: Messages;
+function LossList({ rows, costs, dates, messages }: {
+  rows: WriteOff[]; costs: ReadonlyMap<string, number | null>; dates: Dates; messages: Messages;
 }) {
   const text = messages.writeOffs;
   const sorted = [...rows].sort((a, b) => (b.decidedAt ?? "").localeCompare(a.decidedAt ?? ""));
@@ -143,7 +143,7 @@ function LossList({ rows, costs, lang, messages }: {
               <tbody>
                 {sorted.map((w) => (
                   <tr key={w.id} className="border-b border-divider text-body-sm last:border-b-0">
-                    <td className="px-3.5 py-2 whitespace-nowrap">{w.decidedAt ? formatWhen(w.decidedAt, lang) : "—"}</td>
+                    <td className="px-3.5 py-2 whitespace-nowrap">{w.decidedAt ? formatWhen(w.decidedAt, dates) : "—"}</td>
                     <td className="px-2.5 py-2">
                       <Link href={`/inventory/write-offs/${w.id}`} className="font-medium hover:text-green hover:underline">{w.code}</Link>
                       <span className="block text-caption text-text-muted">{text.reasons[w.reason]}</span>
@@ -169,7 +169,7 @@ function LossList({ rows, costs, lang, messages }: {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-body-sm font-semibold">{w.code} · {text.reasons[w.reason]}</span>
                   <span className="block truncate text-caption">{itemLine(w, text, messages.stock)}</span>
-                  <span className="block truncate text-caption text-text-muted">{w.decidedAt ? formatWhen(w.decidedAt, lang) : "—"}</span>
+                  <span className="block truncate text-caption text-text-muted">{w.decidedAt ? formatWhen(w.decidedAt, dates) : "—"}</span>
                 </span>
                 <span className="text-body-sm font-semibold whitespace-nowrap">{lossOne(w, costs) === null ? "—" : rs(lossOne(w, costs)!)}</span>
               </li>

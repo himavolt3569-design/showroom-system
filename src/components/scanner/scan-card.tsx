@@ -4,9 +4,10 @@ import type { ReactNode } from "react";
 import { primaryButton, secondaryButton } from "@/app/(app)/settings/staff/staff-ui";
 import { Photo } from "@/app/(app)/inventory/products/product-table";
 import { ExpiryBadge } from "@/components/expiry-badge";
+import type { Dates } from "@/lib/dates";
 import { expiryState, formatExpiry, parseDay } from "@/lib/expiry";
 import { formatRs } from "@/lib/format";
-import { fill, type Lang, type Messages } from "@/lib/i18n";
+import { fill, type Messages } from "@/lib/i18n";
 import { labelPrices } from "@/lib/label-rules";
 import type { Unit } from "@/lib/product-rules";
 import type { ScanAllowed, ScanFound, ScanSize } from "@/lib/scan";
@@ -25,8 +26,8 @@ const qtyText = (qty: number, unit: Unit, units: Units) =>
 
 const smallButton = "inline-flex h-11 items-center justify-center gap-2 rounded-control px-4 text-body-sm font-semibold whitespace-nowrap md:h-9";
 
-export function ScanCard({ found, allowed, today, lang, text, expiryText, units }: {
-  found: ScanFound; allowed: ScanAllowed; today: string; lang: Lang; text: ScanText; expiryText: Messages["expiry"]; units: Units;
+export function ScanCard({ found, allowed, today, dates, text, expiryText, units }: {
+  found: ScanFound; allowed: ScanAllowed; today: string; dates: Dates; text: ScanText; expiryText: Messages["expiry"]; units: Units;
 }) {
   const { product } = found;
   const single = found.match !== "product" && found.sizes.length === 1 ? found.sizes[0] : null;
@@ -44,7 +45,7 @@ export function ScanCard({ found, allowed, today, lang, text, expiryText, units 
       </div>
 
       {single ? (
-        <SizeDetails size={single} found={found} allowed={allowed} today={today} lang={lang} text={text} expiryText={expiryText} units={units} />
+        <SizeDetails size={single} found={found} allowed={allowed} today={today} dates={dates} text={text} expiryText={expiryText} units={units} />
       ) : (
         <section aria-label={text.sizesTitle} className="mt-4">
           <h3 className="text-label">{text.sizesTitle}</h3>
@@ -52,7 +53,7 @@ export function ScanCard({ found, allowed, today, lang, text, expiryText, units 
             {found.sizes.map((s) => (
               <li key={s.id} className="py-3">
                 <p className="text-body font-semibold">{s.size ?? text.oneSize} <span className="text-caption font-normal text-text-muted">· {s.code}</span></p>
-                <SizeDetails size={s} found={found} allowed={allowed} today={today} lang={lang} text={text} expiryText={expiryText} units={units} compact />
+                <SizeDetails size={s} found={found} allowed={allowed} today={today} dates={dates} text={text} expiryText={expiryText} units={units} compact />
               </li>
             ))}
           </ul>
@@ -71,8 +72,8 @@ export function ScanCard({ found, allowed, today, lang, text, expiryText, units 
   );
 }
 
-function SizeDetails({ size, found, allowed, today, lang, text, expiryText, units, compact = false }: {
-  size: ScanSize; found: ScanFound; allowed: ScanAllowed; today: string; lang: Lang; text: ScanText; expiryText: Messages["expiry"];
+function SizeDetails({ size, found, allowed, today, dates, text, expiryText, units, compact = false }: {
+  size: ScanSize; found: ScanFound; allowed: ScanAllowed; today: string; dates: Dates; text: ScanText; expiryText: Messages["expiry"];
   units: Units; compact?: boolean;
 }) {
   const batchId = found.batchId && found.variantId === size.id ? found.batchId : null;
@@ -119,7 +120,7 @@ function SizeDetails({ size, found, allowed, today, lang, text, expiryText, unit
             {batch.warrantyMonths !== null && <span className="text-text-muted"> · {fill(text.warranty, { months: batch.warrantyMonths })}</span>}
           </Row>
         )}
-        <ExpiryRow expiresOn={expiresOn} warnDays={found.product.warnDays} today={today} lang={lang} text={text} expiryText={expiryText} />
+        <ExpiryRow expiresOn={expiresOn} warnDays={found.product.warnDays} today={today} dates={dates} text={text} expiryText={expiryText} />
         {size.onHand !== null && (
           <Row label={fill(text.onHand, { qty: qtyText(batch?.qty ?? size.onHand, size.unit, units) })}>
             {(batch?.qty ?? size.onHand) <= 0 && <PackageX size={16} strokeWidth={1.9} aria-hidden="true" className="inline text-danger" />}
@@ -183,8 +184,8 @@ function SizeDetails({ size, found, allowed, today, lang, text, expiryText, unit
   );
 }
 
-function ExpiryRow({ expiresOn, warnDays, today, lang, text, expiryText }: {
-  expiresOn: string | null; warnDays: number; today: string; lang: Lang; text: ScanText; expiryText: Messages["expiry"];
+function ExpiryRow({ expiresOn, warnDays, today, dates, text, expiryText }: {
+  expiresOn: string | null; warnDays: number; today: string; dates: Dates; text: ScanText; expiryText: Messages["expiry"];
 }) {
   const day = expiresOn ? parseDay(expiresOn) : null;
   const t = parseDay(today);
@@ -201,7 +202,7 @@ function ExpiryRow({ expiresOn, warnDays, today, lang, text, expiryText }: {
       <dt className="sr-only">{fill(text.expires, { date: "" }).trim()}</dt>
       <dd className="flex flex-wrap items-center gap-2">
         <ExpiryBadge state={state} daysLeft={daysLeft} text={expiryText} />
-        <span>{fill(text.expires, { date: formatExpiry(day, lang) })}</span>
+        <span>{fill(text.expires, { date: formatExpiry(day, dates) })}</span>
       </dd>
     </div>
   );

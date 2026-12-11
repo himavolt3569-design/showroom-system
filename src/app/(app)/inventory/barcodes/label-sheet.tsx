@@ -1,11 +1,11 @@
 import type { CSSProperties } from "react";
 import { code128Bars } from "@/lib/code128";
+import { formatDay } from "@/lib/dates";
 import { parseDay } from "@/lib/expiry";
 import { formatRs } from "@/lib/format";
 import type { Lang, Messages } from "@/lib/i18n";
 import { A4_SHEET, ROLLS, labelPrices, pagesOf, type Printer } from "@/lib/label-rules";
 import type { LabelItem } from "@/lib/labels";
-import { adToBs, formatBs } from "@/lib/nepali-date";
 
 // The labels themselves (T16), sized in millimetres so they print true: an A4
 // sheet of 65 stickers (5 × 13, 38.1 × 21.2 mm), or one label a row on a 58mm
@@ -35,7 +35,7 @@ const sizeText = (item: LabelItem, text: Text) => item.size ?? text.oneSize;
 
 function expiryText(item: LabelItem, lang: Lang, text: Text): string | null {
   const day = item.expiresOn ? parseDay(item.expiresOn) : null;
-  return day ? text.exp.replace("{date}", formatBs(adToBs(day), lang)) : null;
+  return day ? text.exp.replace("{date}", formatDay(day, { lang, cal: "bs" })) : null;
 }
 
 const rs = (paisa: number) => formatRs(paisa / 100);

@@ -3,21 +3,22 @@ import { NumberCard } from "@/components/number-card";
 import { countTotals, countValue, reviewOrder } from "@/lib/count-rules";
 import type { CountLine, MissingPile } from "@/lib/counts";
 import { moneyCard } from "@/lib/format";
-import { fill, type Lang, type Messages } from "@/lib/i18n";
+import type { Dates } from "@/lib/dates";
+import { fill, type Messages } from "@/lib/i18n";
 import { MissingList, ReviewTable } from "../count-ui";
 
 // What a count found (T18): number cards, then counted vs the books for each
 // line (differences first), then what has stock but wasn't counted. Used by
 // the review (before sending) and by the count's page once it is sent.
 
-export function ReviewBody({ lines, missing, place, costs, lang, messages }: {
+export function ReviewBody({ lines, missing, place, costs, dates, messages }: {
   lines: CountLine[];
   /** null once the count is closed (nothing to compare with any more). */
   missing: MissingPile[] | null;
   place: string;
   /** Prem Sir only. */
   costs: ReadonlyMap<string, number | null> | null;
-  lang: Lang;
+  dates: Dates;
   messages: Messages;
 }) {
   const text = messages.counts;
@@ -45,11 +46,11 @@ export function ReviewBody({ lines, missing, place, costs, lang, messages }: {
         {lines.length === 0 ? (
           <p className="mt-1 text-body-sm text-text-muted">{text.nothingCounted}</p>
         ) : (
-          <ReviewTable lines={[...lines].sort(reviewOrder)} costs={costs} lang={lang} text={text} stock={messages.stock} />
+          <ReviewTable lines={[...lines].sort(reviewOrder)} costs={costs} dates={dates} text={text} stock={messages.stock} />
         )}
       </section>
 
-      {missing && <MissingList piles={missing} place={place} lang={lang} text={text} stock={messages.stock} />}
+      {missing && <MissingList piles={missing} place={place} dates={dates} text={text} stock={messages.stock} />}
     </>
   );
 }

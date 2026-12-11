@@ -1,3 +1,4 @@
+import { addMonths, monthStart, type Cal } from "./dates";
 import { dayText, parseDay } from "./expiry";
 import { adToBs, bsToAd, fiscalYearOf, type CalendarDate } from "./nepali-date";
 import { periodStart, type Period } from "./receipt-rules";
@@ -15,23 +16,21 @@ const addDays = (day: CalendarDate, n: number): CalendarDate => {
   const d = new Date(Date.UTC(day.year, day.month - 1, day.day + n));
   return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
 };
-const prevBsMonth = ({ year, month }: CalendarDate): CalendarDate => (month === 1 ? { year: year - 1, month: 12, day: 1 } : { year, month: month - 1, day: 1 });
-const nextBsMonth = ({ year, month }: CalendarDate): CalendarDate => (month === 12 ? { year: year + 1, month: 1, day: 1 } : { year, month: month + 1, day: 1 });
 
 /**
  * The period before this one, up to the same point (so "this week so far" is
  * compared with "last week until the same day and time"), never running into
  * this period. Null for "all".
  */
-export function previousRange(period: Period, todayAd: string, nowIso: string): { from: string; to: string } | null {
-  const thisFrom = periodStart(period, todayAd);
+export function previousRange(period: Period, todayAd: string, nowIso: string, cal: Cal): { from: string; to: string } | null {
+  const thisFrom = periodStart(period, todayAd, cal);
   const today = parseDay(todayAd);
   if (!thisFrom || !today) return null;
   const start = parseDay(thisFrom.slice(0, 10))!;
   let from: CalendarDate;
   if (period === "today") from = addDays(today, -1);
   else if (period === "week") from = addDays(start, -7);
-  else if (period === "month") from = bsToAd(prevBsMonth(adToBs(start)));
+  else if (period === "month") from = addMonths(start, -1, cal);
   else from = bsToAd({ year: adToBs(start).year - 1, month: 4, day: 1 });
   const fromIso = midnight(from);
   const elapsed = Date.parse(nowIso) - Date.parse(thisFrom);
@@ -52,14 +51,21 @@ export const shareOf = (part: number, whole: number): number => (whole > 0 ? Mat
 export type TrendRow = { at: string; total: number; profit: number | null };
 /** One point on the chart. A null total is still to come (the line stops). */
 export type TrendPoint = { label: string; total: number | null; profit: number | null };
-export type TrendNames = { weekdays: readonly string[]; months: readonly string[] };
+export type TrendNames = {
+  weekdays: readonly string[];
+  /** BS months, Baisakh first. */
+  months: readonly string[];
+  /** AD months, January first. */
+  adMonths: readonly string[];
+};
 
 /**
  * The chart's points for a period: today by hour, this week by day (Sunday
- * first), this month by BS day, this fiscal year by BS month (Shrawan first),
- * all time by BS month from the first sale (by fiscal year past two years).
+ * first), this month by day of the person's month (BS or AD), this fiscal year by BS
+ * month (Shrawan first, whatever the calendar), all time by month in the
+ * person's calendar from the first sale (by fiscal year past two years).
  */
-export function trendPoints(period: Period, rows: readonly TrendRow[], todayAd: string, nowIso: string, names: TrendNames): TrendPoint[] {
+export function trendPoints(period: Period, rows: readonly TrendRow[], todayAd: string, nowIso: string, cal: Cal, names: TrendNames): TrendPoint[] {
   const today = parseDay(todayAd);
   if (!today) return [];
   const withProfit = rows.some((r) => r.profit !== null);
@@ -80,7 +86,7 @@ export function trendPoints(period: Period, rows: readonly TrendRow[], todayAd: 
   const isFuture = (day: CalendarDate) => dayText(day) > todayAd;
 
   if (period === "week") {
-    const start = parseDay(periodStart("week", todayAd)!.slice(0, 10))!;
+    const start = parseDay(periodStart("week", todayAd, cal)!.slice(0, 10))!;
     return names.weekdays.map((label, i) => {
       const day = addDays(start, i);
       return point(label, byDay(day), isFuture(day));
@@ -91,9 +97,8 @@ export function trendPoints(period: Period, rows: readonly TrendRow[], todayAd: 
   const todayBs = adToBs(today);
 
   if (period === "month") {
-    const first = { year: todayBs.year, month: todayBs.month, day: 1 };
-    const startAd = bsToAd(first);
-    const length = Math.round((Date.parse(dayText(bsToAd(nextBsMonth(first)))) - Date.parse(dayText(startAd))) / DAY_MS);
+    const startAd = monthStart(today, cal);
+    const length = Math.round((Date.parse(dayText(addMonths(startAd, 1, cal))) - Date.parse(dayText(startAd))) / DAY_MS);
     return Array.from({ length }, (_, i) => {
       const day = addDays(startAd, i);
       return point(String(i + 1), byDay(day), isFuture(day));
@@ -114,12 +119,25 @@ export function trendPoints(period: Period, rows: readonly TrendRow[], todayAd: 
 
   // All time.
   if (rows.length === 0) return [];
-  const firstKey = Math.min(...rows.map((r) => monthKey(bsOf(r))));
-  if (nowKey - firstKey + 1 <= 24) {
-    return Array.from({ length: nowKey - firstKey + 1 }, (_, i) => {
-      const key = firstKey + i;
-      return point(`${names.months[key % 12]} ${Math.floor(key / 12)}`, inMonth(key), false);
-    });
+  if (cal === "ad") {
+    const adKey = (day: CalendarDate) => day.year * 12 + day.month - 1;
+    const adOf = (r: TrendRow) => parseDay(r.at.slice(0, 10))!;
+    const firstAd = Math.min(...rows.map((r) => adKey(adOf(r))));
+    const nowAd = adKey(today);
+    if (nowAd - firstAd + 1 <= 24) {
+      return Array.from({ length: nowAd - firstAd + 1 }, (_, i) => {
+        const key = firstAd + i;
+        return point(`${names.adMonths[key % 12]} ${Math.floor(key / 12)}`, rows.filter((r) => adKey(adOf(r)) === key), false);
+      });
+    }
+  } else {
+    const firstKey = Math.min(...rows.map((r) => monthKey(bsOf(r))));
+    if (nowKey - firstKey + 1 <= 24) {
+      return Array.from({ length: nowKey - firstKey + 1 }, (_, i) => {
+        const key = firstKey + i;
+        return point(`${names.months[key % 12]} ${Math.floor(key / 12)}`, inMonth(key), false);
+      });
+    }
   }
   const fyOf = (r: TrendRow) => fiscalYearOf(bsOf(r)).startYear;
   const firstFy = Math.min(...rows.map(fyOf));

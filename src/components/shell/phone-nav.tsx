@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { Ellipsis, ScanBarcode, X } from "lucide-react";
+import type { Cal } from "@/lib/dates";
 import type { Lang, Messages } from "@/lib/i18n";
 import { Gate } from "./gate";
 import { ALL_LINKS, TAB_KEYS, activeHref, findLink } from "./nav";
@@ -14,14 +15,14 @@ import { NotificationsBell } from "./notifications";
 import { SideMenu } from "./side-menu";
 import type { ShellUser } from "./user";
 
-type Props = { nav: Messages["nav"]; shell: Messages["shell"]; lang: Lang; user: Promise<ShellUser>; allowed: Promise<string[]>; alerts: Promise<Alert[]> };
+type Props = { nav: Messages["nav"]; shell: Messages["shell"]; lang: Lang; cal: Cal; user: Promise<ShellUser>; allowed: Promise<string[]>; alerts: Promise<Alert[]> };
 
 /**
  * Phone layout (under 768px, DESIGN-SYSTEM.md section 8): an ivory top bar with
  * the logo icon, screen title and bell; white bottom tabs; and the green side
  * menu sliding out from "More".
  */
-export function PhoneNav({ nav, shell, lang, user, allowed, alerts }: Props) {
+export function PhoneNav({ nav, shell, lang, cal, user, allowed, alerts }: Props) {
   const pathname = usePathname();
   const active = activeHref(pathname);
   const current = ALL_LINKS.find((link) => link.href === active);
@@ -45,8 +46,8 @@ export function PhoneNav({ nav, shell, lang, user, allowed, alerts }: Props) {
         >
           <ScanBarcode size={22} strokeWidth={1.9} aria-hidden="true" />
         </Link>
-        <LanguageSwitch lang={lang} title={shell.language} size="compact" id="language-phone" />
-        <NotificationsBell alerts={alerts} text={shell} lang={lang} id="notifications-phone" />
+        <LanguageSwitch lang={lang} cal={cal} text={shell} size="compact" id="language-phone" />
+        <NotificationsBell alerts={alerts} text={shell} dates={{ lang, cal }} id="notifications-phone" />
       </header>
 
       <nav

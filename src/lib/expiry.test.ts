@@ -96,7 +96,17 @@ describe("showing dates", () => {
   });
 
   it("an expiry date shows BS first, then AD", () => {
-    expect(formatExpiry(d(2026, 12, 7), "en")).toBe("21 Mangsir 2083 (7 Dec 2026)");
-    expect(formatExpiry(d(2026, 12, 7), "ne")).toBe("21 मंसिर 2083 (7 डिसेम्बर 2026)");
+    expect(formatExpiry(d(2026, 12, 7), { lang: "en", cal: "bs" })).toBe("21 Mangsir 2083 (7 Dec 2026)");
+    expect(formatExpiry(d(2026, 12, 7), { lang: "ne", cal: "bs" })).toBe("21 मंसिर 2083 (7 डिसेम्बर 2026)");
+  });
+
+  it("a date outside the BS table (1943–2033 AD) shows as AD only", () => {
+    expect(formatExpiry(d(1930, 1, 5), { lang: "en", cal: "bs" })).toBe("5 Jan 1930");
+    expect(formatExpiry(d(2100, 6, 1), { lang: "ne", cal: "ad" })).toBe("1 जुन 2100");
+  });
+
+  it("with AD chosen, the AD date comes first", () => {
+    expect(formatExpiry(d(2026, 12, 7), { lang: "en", cal: "ad" })).toBe("7 Dec 2026 (21 Mangsir 2083)");
+    expect(formatExpiry(d(2026, 12, 7), { lang: "ne", cal: "ad" })).toBe("7 डिसेम्बर 2026 (21 मंसिर 2083)");
   });
 });

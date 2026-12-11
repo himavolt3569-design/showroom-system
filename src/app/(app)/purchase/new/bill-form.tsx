@@ -3,12 +3,14 @@
 import { CircleAlert, Plus, Save, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type ReactNode } from "react";
+import { DateInput } from "@/components/date-input";
 import { Select } from "@/components/select";
 import { TypeOrPick } from "@/components/type-or-pick";
 import type { NamedOption } from "@/lib/catalog-rules";
-import { formatAd, formatExpiry, parseDay } from "@/lib/expiry";
+import { formatDay, type Dates } from "@/lib/dates";
+import { formatExpiry, parseDay } from "@/lib/expiry";
 import { formatRs } from "@/lib/format";
-import { fill, type Lang, type Messages } from "@/lib/i18n";
+import { fill, type Messages } from "@/lib/i18n";
 import { rsToPaisa } from "@/lib/product-rules";
 import { billTotals } from "@/lib/purchase-rules";
 import type { PurchaseBatch, PurchaseSize } from "@/lib/purchases";
@@ -31,7 +33,7 @@ const input =
 const rs = (paisa: number) => formatRs(paisa / 100);
 const blankRow = (key: number): Row => ({ key, variantId: "", batch: "", newBatchNo: "", newExpiresOn: "", newWarranty: "", qty: "", unitCost: "" });
 
-export function BillForm({ suppliers, start, sizes, batches, costs, today, place, lang, text, stockText }: {
+export function BillForm({ suppliers, start, sizes, batches, costs, today, place, dates, text, dateText, stockText }: {
   suppliers: NamedOption[];
   start: NamedOption | null;
   sizes: PurchaseSize[];
@@ -40,8 +42,9 @@ export function BillForm({ suppliers, start, sizes, batches, costs, today, place
   costs: Record<string, number | null>;
   today: string;
   place: string;
-  lang: Lang;
+  dates: Dates;
   text: Text;
+  dateText: Messages["dates"];
   stockText: Messages["stock"];
 }) {
   const router = useRouter();
@@ -71,7 +74,7 @@ export function BillForm({ suppliers, start, sizes, batches, costs, today, place
   });
   const discount = rsToPaisa(head.discount);
   const totals = billTotals(lines, discount && !Number.isNaN(discount) ? discount : 0, head.withVat);
-  const billDay = parseDay(head.billDate);
+  const bs = dates.cal === "bs";
 
   function submit() {
     const form: Form = { supplierId: supplier?.id ?? "", ...head, items: rows };
@@ -129,13 +132,14 @@ export function BillForm({ suppliers, start, sizes, batches, costs, today, place
             }}
           />
         </div>
-        <Field id={`${id}-no`} label={text.billNo} hint={text.billNoHint}>
+        <Field id={`${id}-no`} label={text.billNo} hint={text.billNoHint} className={bs ? "lg:col-span-2" : ""}>
           <input id={`${id}-no`} autoComplete="off" maxLength={40} value={head.billNo}
             onChange={(e) => { clear(); setHead({ ...head, billNo: e.target.value }); }} aria-invalid={has("badBillNo")} className={input} />
         </Field>
-        <Field id={`${id}-date`} label={text.billDate} hint={billDay ? fill(text.inBs, { date: formatExpiry(billDay, lang) }) : undefined}>
-          <input id={`${id}-date`} type="date" max={today} value={head.billDate}
-            onChange={(e) => { clear(); setHead({ ...head, billDate: e.target.value }); }} aria-invalid={has("badDate", "futureDate")} className={input} />
+        {/* BS: three dropdowns need two columns. */}
+        <Field id={`${id}-date`} label={text.billDate} className={bs ? "sm:col-span-2" : ""}>
+          <DateInput id={`${id}-date`} labelId={`${id}-date-label`} dates={dates} text={dateText} max={today} value={head.billDate}
+            onChange={(billDate) => { clear(); setHead({ ...head, billDate }); }} invalid={has("badDate", "futureDate")} className={input} />
         </Field>
       </div>
 
@@ -154,7 +158,7 @@ export function BillForm({ suppliers, start, sizes, batches, costs, today, place
             canRemove={rows.length > 1}
             onChange={(patch) => setRow(row.key, patch)}
             onRemove={() => setRows((list) => list.filter((r) => r.key !== row.key))}
-            lang={lang}
+            dates={dates}
             text={text}
             stockText={stockText}
           />
@@ -221,12 +225,12 @@ export function BillForm({ suppliers, start, sizes, batches, costs, today, place
   );
 }
 
-function ItemRow({ n, row, problems, sizes, batches, cost, line, canRemove, onChange, onRemove, lang, text, stockText }: {
+function ItemRow({ n, row, problems, sizes, batches, cost, line, canRemove, onChange, onRemove, dates, text, stockText }: {
   n: number; row: Row; problems: ItemProblem[]; sizes: PurchaseSize[]; batches: PurchaseBatch[];
   /** Prem Sir's cost for the chosen size: a number, null (not set), or undefined (not his to see). */
   cost: number | null | undefined;
   line: number; canRemove: boolean; onChange: (patch: Partial<BillItemForm>) => void; onRemove: () => void;
-  lang: Lang; text: Text; stockText: Messages["stock"];
+  dates: Dates; text: Text; stockText: Messages["stock"];
 }) {
   const id = useId();
   const size = sizes.find((s) => s.variantId === row.variantId) ?? null;
@@ -236,7 +240,7 @@ function ItemRow({ n, row, problems, sizes, batches, cost, line, canRemove, onCh
   const expiryDay = parseDay(row.newExpiresOn);
   const batchLabel = (b: PurchaseBatch) => {
     const day = b.expiresOn ? parseDay(b.expiresOn) : null;
-    return [`${b.batchNo} (${b.batchCode})`, ...(day ? [formatAd(day, lang)] : [])].join(" · ");
+    return [`${b.batchNo} (${b.batchCode})`, ...(day ? [formatDay(day, dates)] : [])].join(" · ");
   };
   const title = fill(text.itemN, { n });
 
@@ -285,7 +289,7 @@ function ItemRow({ n, row, problems, sizes, batches, cost, line, canRemove, onCh
               <input id={`${id}-no`} autoComplete="off" maxLength={40} value={row.newBatchNo}
                 onChange={(e) => onChange({ newBatchNo: e.target.value })} aria-invalid={bad("badBatchNo")} className={input} />
             </Field>
-            <Field id={`${id}-exp`} label={text.expiresOn} hint={expiryDay ? fill(text.inBs, { date: formatExpiry(expiryDay, lang) }) : text.optionalHint} className="lg:col-span-2">
+            <Field id={`${id}-exp`} label={text.expiresOn} hint={expiryDay && dates.cal === "bs" ? fill(text.inBs, { date: formatExpiry(expiryDay, dates) }) : text.optionalHint} className="lg:col-span-2">
               <input id={`${id}-exp`} type="date" value={row.newExpiresOn}
                 onChange={(e) => onChange({ newExpiresOn: e.target.value })} aria-invalid={bad("badExpiry")} className={input} />
             </Field>
@@ -336,7 +340,7 @@ function Sum({ label, value }: { label: string; value: string }) {
 function Field({ id, label, hint, className = "", children }: { id: string; label: string; hint?: string; className?: string; children: ReactNode }) {
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
-      <label htmlFor={id} className="text-label">{label}</label>
+      <label id={`${id}-label`} htmlFor={id} className="text-label">{label}</label>
       {children}
       {hint && <p className="text-caption text-text-muted">{hint}</p>}
     </div>

@@ -10,7 +10,7 @@ import { nepalToday } from "@/lib/batches";
 import { changePct, donutSlices, methodShares, previousRange, trendPoints } from "@/lib/dashboard-rules";
 import { moneyCard } from "@/lib/format";
 import { fill, messagesFor } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
+import { getDates } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
 import { loadPeopleNames } from "@/lib/purchases";
 import { PERIODS, periodStart, type Period } from "@/lib/receipt-rules";
@@ -39,10 +39,10 @@ export default function SalesDashboardPage({ searchParams }: PageProps<"/sales">
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 async function DashboardContent({ searchParams }: Pick<PageProps<"/sales">, "searchParams">) {
-  const [me, lang, params, viewOwn, viewAll, canSell, canCancel] = await Promise.all([
-    getCurrentUser(), getLang(), searchParams, can("sales.view_own"), can("sales.view_all"), can("sales.create"), can("sales.cancel"),
+  const [me, dates, params, viewOwn, viewAll, canSell, canCancel] = await Promise.all([
+    getCurrentUser(), getDates(), searchParams, can("sales.view_own"), can("sales.view_all"), can("sales.create"), can("sales.cancel"),
   ]);
-  const messages = messagesFor(lang);
+  const messages = messagesFor(dates.lang);
   const text = messages.salesDashboard;
   const isAdmin = me.role === "super_admin";
   const seesAll = isAdmin || viewAll;
@@ -67,8 +67,8 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/sales">, "sea
 
   const today = await nepalToday();
   const now = new Date().toISOString();
-  const from = periodStart(period, today);
-  const before = previousRange(period, today, now);
+  const from = periodStart(period, today, dates.cal);
+  const before = previousRange(period, today, now, dates.cal);
   const where = { person, place: place?.id ?? null };
   const [summary, previous, recent] = await Promise.all([
     loadSalesSummary({ from, ...where, bucket: period === "today" ? "hour" : "day" }),
@@ -105,7 +105,7 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/sales">, "sea
   const previousAverage = previous?.bills ? Math.round(previous.total / previous.bills) : undefined;
 
   const periodName = messages.sales.periods[period];
-  const points = trendPoints(period, summary.trend, today, now, { weekdays: text.weekdays, months: text.monthsShort });
+  const points = trendPoints(period, summary.trend, today, now, dates.cal, { weekdays: text.weekdays, months: text.monthsShort, adMonths: text.monthsShortAd });
   const byPerson = seesAll && person === null;
   const bars = byPerson
     ? everyone.map((p) => ({ key: p.id ?? "none", name: p.name ?? text.unknownPerson, total: p.total, href: p.id ? href({ person: p.id }) : undefined }))
@@ -182,7 +182,7 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/sales">, "sea
           cancelled={summary.cancelled}
           showPlace={!place && places.length > 1}
           link={{ href: billsHref, label: text.viewAll }}
-          lang={lang}
+          dates={dates}
           text={text}
           saleText={messages.sales}
           methods={messages.pos.methods}

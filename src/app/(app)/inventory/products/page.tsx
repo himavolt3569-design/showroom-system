@@ -5,7 +5,7 @@ import { PageSkeleton } from "@/components/coming-soon";
 import { NumberCard } from "@/components/number-card";
 import { loadBrands, loadCategories, loadSubCategories, type Category } from "@/lib/catalog";
 import { fill, messagesFor, type Messages } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
+import { getDates } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
 import { filterProducts, filtersHref, isFiltered, readFilters, type ProductFilters } from "@/lib/product-filters";
 import { moneyCard } from "@/lib/format";
@@ -34,8 +34,8 @@ export default function ProductsPage({ searchParams }: PageProps<"/inventory/pro
 }
 
 async function ProductsContent({ searchParams }: Pick<PageProps<"/inventory/products">, "searchParams">) {
-  const [lang, params] = await Promise.all([getLang(), searchParams]);
-  const messages = messagesFor(lang);
+  const [dates, params] = await Promise.all([getDates(), searchParams]);
+  const messages = messagesFor(dates.lang);
   const text = messages.products;
   const catalog = messages.catalog;
   const [canView, canEdit] = await Promise.all([can("products.view"), can("products.edit")]);
@@ -160,7 +160,7 @@ async function ProductsContent({ searchParams }: Pick<PageProps<"/inventory/prod
             {moves.length === 0 ? (
               <p className="mt-2.5 text-body-sm text-text-muted">{text.noMoves}</p>
             ) : (
-              <MovementTable moves={moves} canOpen lang={lang} text={stockText} />
+              <MovementTable moves={moves} canOpen dates={dates} text={stockText} />
             )}
           </section>
         ) : (

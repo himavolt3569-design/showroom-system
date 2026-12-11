@@ -1,8 +1,8 @@
 import { CircleAlert, CircleCheck, PackageX } from "lucide-react";
 import Link from "next/link";
 import { Photo } from "../products/product-table";
-import { fill, type Lang, type Messages } from "@/lib/i18n";
-import { formatWhen } from "@/lib/nepali-date";
+import { formatWhen, type Dates } from "@/lib/dates";
+import { fill, type Messages } from "@/lib/i18n";
 import type { Unit } from "@/lib/product-rules";
 import type { Movement, StockSummary } from "@/lib/stock";
 import type { StockState } from "@/lib/stock-rules";
@@ -59,8 +59,8 @@ export function kindText(m: Pick<Movement, "kind" | "reason" | "qty" | "billCode
  * The mockup's "Recent Stock Movements" table: when, product, type, signed
  * quantity (green in, red out) and the place. `full` adds batch, note and who.
  */
-export function MovementTable({ moves, full = false, canOpen, lang, text }: {
-  moves: Movement[]; full?: boolean; canOpen: boolean; lang: Lang; text: Text;
+export function MovementTable({ moves, full = false, canOpen, dates, text }: {
+  moves: Movement[]; full?: boolean; canOpen: boolean; dates: Dates; text: Text;
 }) {
   const name = (m: Movement) => `${m.productName}${m.size ? ` ${m.size}` : ""}`;
   const qty = (m: Movement) => (
@@ -92,7 +92,7 @@ export function MovementTable({ moves, full = false, canOpen, lang, text }: {
           <tbody>
             {moves.map((m) => (
               <tr key={m.id} className="border-t border-divider text-[13px] align-top">
-                <td className="px-2.5 py-1.5 whitespace-nowrap">{formatWhen(m.at, lang)}</td>
+                <td className="px-2.5 py-1.5 whitespace-nowrap">{formatWhen(m.at, dates)}</td>
                 <td className={`px-2.5 py-1.5 ${full ? "" : "whitespace-nowrap"}`}>
                   <span className="flex items-center gap-2.5">
                     <Photo url={m.photoUrl} size={full ? "size-9" : "size-8"} contain />
@@ -125,7 +125,7 @@ export function MovementTable({ moves, full = false, canOpen, lang, text }: {
                 </span>
                 {m.note && <span className="block text-caption text-text-muted">{m.note}</span>}
                 <span className="block text-caption text-text-muted">
-                  {formatWhen(m.at, lang)}
+                  {formatWhen(m.at, dates)}
                   {m.byName && ` · ${m.byName}`}
                 </span>
               </span>

@@ -12,7 +12,7 @@ The plan and the reasons behind it are in [plan.md](plan.md). Work top to bottom
 
 **Build order (changed 2026-12-08, client's request, developer's OK):** Prem Sir wants sales, item and purchase entry, categories, the counter (POS) and barcodes next, and a sales dashboard for each staff member. He has his own showroom and no external shops yet, so an internet-only showroom counter moves up from Phase 3. Task numbers stay the same; work in this order:
 
-> T7 → T8 → T9 → T10 → T11 → T12 → T13 → **T15** → T16 → T17 → **T23 (counter)** → **T24 (staff sales dashboard)** → **T25 (alerts, added 2026-12-09)** → **T14** → **T18** → **T19** → **T20** → **T21 (next)** → T22
+> T7 → T8 → T9 → T10 → T11 → T12 → T13 → **T15** → T16 → T17 → **T23 (counter)** → **T24 (staff sales dashboard)** → **T25 (alerts, added 2026-12-09)** → **T14** → **T18** → **T19** → **T20** → **T21** → **T22 (next)**
 
 **Added 2026-12-09 (client, via the developer):** a "big supermarket" counter: scan again and again with any phone camera (Android or iPhone), expiry and price on each line, change to give back, the receipt prints on Sell, stock drops at once, everything logged; alerts for the showroom. Written into T17, T23 and the new **T25**. Agents seeing their shops' sales and stock (with Prem Sir's switch) stays in Phase 2; the external shops' counter stays in Phase 3. T25's place in the order is a best guess.
 
@@ -127,7 +127,7 @@ Open client questions for this are in [docs/client-questions-2026-12-08.md](../d
 
 **Verify:** `src/lib/audit-rules.test.ts`; `e2e/records.spec.ts` (log can't be changed even with the secret key; phone old → new with who; delete → Deleted items → Restore).
 **Depends on:** T6. **Files:** `supabase/migrations/20261208050612_audit.sql`, `src/lib/{audit,audit-rules}.ts`, `src/app/(app)/settings/records/*`, `src/lib/supabase/admin.ts` (actor header), Delete role on the Permissions page. **Size:** M
-**Later:** the date filter uses AD dates; a BS date picker comes with T21.
+**Later:** the date filter uses AD dates; a BS date picker comes with T21. **Done (T21):** BS people get Year/Month/Day dropdowns for From/To; the address still carries AD dates.
 
 ### Checkpoint B
 - [ ] Prem Sir logs in, adds a staff member, limits them, and sees every change in the log. (Waits for his real login.)
@@ -453,7 +453,9 @@ The developer will show these to Prem Sir once there is more to see and bring ba
 **Depends on:** T11, T13. **Size:** M
 
 ### T21. Full Nepali translation and the BS/AD setting
-- [ ] Every screen reads correctly in नेपाली. Each person can choose BS or AD dates.
+- [x] Every screen reads correctly in नेपाली. Each person can choose BS or AD dates.
+
+**Verify:** `src/lib/{i18n,dates,expiry,display-rules}.test.ts`; `e2e/dates.spec.ts`; the click-through list in `docs/nepali-check.md`.
 
 **Depends on:** all screens. **Size:** M
 

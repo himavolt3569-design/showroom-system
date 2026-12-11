@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type ReactNode } from "react";
 import { shrinkPhoto } from "@/components/photo-picker";
 import { Select } from "@/components/select";
-import { formatAd, parseDay } from "@/lib/expiry";
-import { fill, type Lang, type Messages } from "@/lib/i18n";
+import { formatDay, type Dates } from "@/lib/dates";
+import { parseDay } from "@/lib/expiry";
+import { fill, type Messages } from "@/lib/i18n";
 import { WRITE_OFF_REASONS, checkWriteOff, type WriteOffProblem } from "@/lib/write-off-rules";
 import type { WriteOffPile } from "@/lib/write-offs";
 import { primaryButton } from "../../../settings/staff/staff-ui";
@@ -28,12 +29,12 @@ const input =
 
 const pileKey = (p: Pick<WriteOffPile, "variantId" | "batchId">) => `${p.variantId}|${p.batchId ?? "none"}`;
 
-export function WriteOffForm({ places, piles, start, isAdmin, lang, text, stock }: {
+export function WriteOffForm({ places, piles, start, isAdmin, dates, text, stock }: {
   places: { id: string; name: string }[];
   piles: WriteOffPile[];
   start: WriteOffStart;
   isAdmin: boolean;
-  lang: Lang;
+  dates: Dates;
   text: Text;
   stock: StockText;
 }) {
@@ -66,7 +67,7 @@ export function WriteOffForm({ places, piles, start, isAdmin, lang, text, stock 
     const amount = qtyText(p.available, p.unit, stock);
     if (!p.batchId) return fill(text.pileNoBatch, { name, qty: amount });
     const day = p.expiresOn ? parseDay(p.expiresOn) : null;
-    return fill(text.pileBatch, { name, batch: day ? `${p.batchNo} (${formatAd(day, lang)})` : (p.batchNo ?? ""), qty: amount });
+    return fill(text.pileBatch, { name, batch: day ? `${p.batchNo} (${formatDay(day, dates)})` : (p.batchNo ?? ""), qty: amount });
   };
 
   async function onPhoto(event: React.ChangeEvent<HTMLInputElement>) {

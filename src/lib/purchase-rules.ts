@@ -7,7 +7,7 @@
  */
 
 import { dayText, parseDay } from "./expiry";
-import { adToBs, bsToAd } from "./nepali-date";
+import { addMonths, monthStart, type Cal } from "./dates";
 
 /** VAT in Nepal, % (developer, 2026-12-09: VAT is a tick box per bill). */
 export const VAT_PCT = 13;
@@ -32,13 +32,12 @@ export function billTotals(items: readonly { qty: number; unitCost: number }[], 
   return { subtotal, discount, taxable, vat, total: taxable + vat };
 }
 
-/** First and last AD day of this Nepali (BS) month, "YYYY-MM-DD". */
-export function bsMonthRange(todayAd: string): { from: string; to: string } {
+/** First and last AD day of this month in the person's calendar (BS or AD), "YYYY-MM-DD". */
+export function monthRange(todayAd: string, cal: Cal): { from: string; to: string } {
   const today = parseDay(todayAd);
   if (!today) throw new Error(`Not a date: ${todayAd}`);
-  const bs = adToBs(today);
-  const from = bsToAd({ year: bs.year, month: bs.month, day: 1 });
-  const nextStart = bsToAd(bs.month === 12 ? { year: bs.year + 1, month: 1, day: 1 } : { year: bs.year, month: bs.month + 1, day: 1 });
+  const from = monthStart(today, cal);
+  const nextStart = addMonths(from, 1, cal);
   const last = new Date(Date.UTC(nextStart.year, nextStart.month - 1, nextStart.day - 1));
   return { from: dayText(from), to: dayText({ year: last.getUTCFullYear(), month: last.getUTCMonth() + 1, day: last.getUTCDate() }) };
 }

@@ -5,11 +5,11 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import { createPortal, flushSync } from "react-dom";
 import { NumberCard } from "@/components/number-card";
 import { Select } from "@/components/select";
+import { formatDay } from "@/lib/dates";
 import { parseDay } from "@/lib/expiry";
 import { fill, type Lang, type Messages } from "@/lib/i18n";
 import { A4_SHEET, MAX_LABELS, ROLLS, checkCount, expandLabels, type Printer } from "@/lib/label-rules";
 import type { LabelItem } from "@/lib/labels";
-import { adToBs, formatBs } from "@/lib/nepali-date";
 import { primaryButton } from "../../settings/staff/staff-ui";
 import { Photo } from "../products/product-table";
 import { A4Sheets, RollLabels, pageStyle } from "./label-sheet";
@@ -207,7 +207,7 @@ function ItemFacts({ item, loose, lang, text }: { item: LabelItem; loose: boolea
   const parts: ReactNode[] = [];
   if (item.batchNo) parts.push(fill(text.batch, { no: item.batchNo }));
   else if (loose) parts.push(text.noBatchStock);
-  if (day) parts.push(fill(text.exp, { date: formatBs(adToBs(day), lang) }));
+  if (day) parts.push(fill(text.exp, { date: formatDay(day, { lang, cal: "bs" }) }));
   parts.push(item.onHand > 0 ? fill(text.onHand, { qty: item.onHand.toLocaleString("en-IN") }) : text.noStock);
   return <span className="block truncate text-caption text-text-muted">{parts.join(" · ")}</span>;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changesOf, groupEntries, nepalDayRange, type AuditRow } from "./audit-rules";
+import { changesOf, choiceLabel, groupEntries, nepalDayRange, type AuditRow } from "./audit-rules";
 
 const base: AuditRow = {
   id: 1,
@@ -80,5 +80,22 @@ describe("nepalDayRange", () => {
       from: "2026-12-07T18:15:00.000Z",
       to: "2026-12-09T18:15:00.000Z",
     });
+  });
+});
+
+describe("choiceLabel", () => {
+  const names = { langs: { en: "English", ne: "नेपाली" }, cals: { bs: "BS (Bikram Sambat)", ad: "AD (English date)" } };
+
+  it("names the language and the calendar", () => {
+    expect(choiceLabel("lang", "ne", names)).toBe("नेपाली");
+    expect(choiceLabel("calendar", "bs", names)).toBe("BS (Bikram Sambat)");
+    expect(choiceLabel("calendar", "ad", names)).toBe("AD (English date)");
+  });
+
+  it("leaves other fields and unknown codes alone", () => {
+    expect(choiceLabel("name", "ne", names)).toBeNull();
+    expect(choiceLabel("lang", "fr", names)).toBeNull();
+    expect(choiceLabel("lang", "toString", names)).toBeNull();
+    expect(choiceLabel("lang", null, names)).toBeNull();
   });
 });

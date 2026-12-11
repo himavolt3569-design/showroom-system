@@ -8,11 +8,11 @@ import { PlacePicker } from "@/components/place-picker";
 import { ReceiptPrint, type ReceiptText as ReceiptWords } from "@/components/receipt";
 import { CameraView } from "@/components/scanner/scan-panel";
 import type { ScanText, Units } from "@/components/scanner/scan-card";
+import { formatDay, type Dates } from "@/lib/dates";
 import { expiryState, parseDay } from "@/lib/expiry";
 import { formatRs } from "@/lib/format";
-import { fill, type Lang, type Messages } from "@/lib/i18n";
+import { fill, type Messages } from "@/lib/i18n";
 import type { Printer } from "@/lib/label-rules";
-import { adToBs, formatBs } from "@/lib/nepali-date";
 import { rsToPaisa } from "@/lib/product-rules";
 import {
   PAY_METHODS, addScan, billTotals, checkCustomer, checkPayments, discountFromPct, lineTotal, matchCode, parsePct, pickBatches, quickCash, setLineQty, usableQty,
@@ -45,7 +45,7 @@ const field =
 const itemName = (item: CounterItem) => (item.size ? `${item.productName} · ${item.size}` : item.productName);
 const inStock = (item: CounterItem) => item.looseQty + item.batches.reduce((sum, b) => sum + b.qty, 0);
 
-export function Counter({ places, placeId, startItems, startCode, today, vatCharged, canDiscount, canSellExpired, printer, lang, text }: {
+export function Counter({ places, placeId, startItems, startCode, today, vatCharged, canDiscount, canSellExpired, printer, dates, text }: {
   places: { id: string; name: string; href: string }[];
   placeId: string;
   startItems: CounterItem[];
@@ -56,7 +56,7 @@ export function Counter({ places, placeId, startItems, startCode, today, vatChar
   canSellExpired: boolean;
   /** Where receipts print. */
   printer: Printer;
-  lang: Lang;
+  dates: Dates;
   text: Text;
 }) {
   const t = text.pos;
@@ -194,7 +194,7 @@ export function Counter({ places, placeId, startItems, startCode, today, vatChar
       count={count}
       totals={totals}
       today={today}
-      lang={lang}
+      dates={dates}
       text={text}
       canDiscount={canDiscount}
       discountText={discountText}
@@ -381,7 +381,7 @@ export function Counter({ places, placeId, startItems, startCode, today, vatChar
       />
 
       {lastSale?.receipt && (
-        <ReceiptPrint data={lastSale.receipt} printer={printer} printNow={printRound} lang={lang} text={text.receipt} />
+        <ReceiptPrint data={lastSale.receipt} printer={printer} printNow={printRound} lang={dates.lang} text={text.receipt} />
       )}
 
       <ExpiredDialog
@@ -422,12 +422,12 @@ function search(items: readonly CounterItem[], query: string): CounterItem[] {
 
 type Priced = { line: BillLine; item: CounterItem; price: ReturnType<typeof lineTotal> };
 
-function BillPanel({ priced, count, totals, today, lang, text, canDiscount, discountText, discountMode, onDiscountMode, discountProblem, onDiscount, onQty, onTyped, onClear, onPay, canPay, vatCharged }: {
+function BillPanel({ priced, count, totals, today, dates, text, canDiscount, discountText, discountMode, onDiscountMode, discountProblem, onDiscount, onQty, onTyped, onClear, onPay, canPay, vatCharged }: {
   priced: Priced[];
   count: number;
   totals: ReturnType<typeof billTotals>;
   today: string;
-  lang: Lang;
+  dates: Dates;
   text: Text;
   canDiscount: boolean;
   discountText: string;
@@ -458,7 +458,7 @@ function BillPanel({ priced, count, totals, today, lang, text, canDiscount, disc
       ) : (
         <ul className="mt-2">
           {priced.map((p) => (
-            <BillLineRow key={p.line.variantId} priced={p} today={today} lang={lang} text={text} canDiscount={canDiscount} onQty={onQty} onTyped={onTyped} />
+            <BillLineRow key={p.line.variantId} priced={p} today={today} dates={dates} text={text} canDiscount={canDiscount} onQty={onQty} onTyped={onTyped} />
           ))}
         </ul>
       )}
@@ -527,8 +527,8 @@ function BillPanel({ priced, count, totals, today, lang, text, canDiscount, disc
   );
 }
 
-function BillLineRow({ priced, today, lang, text, canDiscount, onQty, onTyped }: {
-  priced: Priced; today: string; lang: Lang; text: Text; canDiscount: boolean;
+function BillLineRow({ priced, today, dates, text, canDiscount, onQty, onTyped }: {
+  priced: Priced; today: string; dates: Dates; text: Text; canDiscount: boolean;
   onQty: (variantId: string, qty: number) => void;
   onTyped: (variantId: string, price: number | null) => void;
 }) {
@@ -563,7 +563,7 @@ function BillLineRow({ priced, today, lang, text, canDiscount, onQty, onTyped }:
         </p>
         {day && state && (
           <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-caption text-text-muted">
-            {fill(t.expiresOn, { date: formatBs(adToBs(day), lang) })}
+            {fill(t.expiresOn, { date: formatDay(day, dates) })}
             {state.state !== "ok" && <ExpiryBadge state={state.state} daysLeft={state.daysLeft} text={text.expiry} />}
           </p>
         )}

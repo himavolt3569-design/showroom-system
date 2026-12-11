@@ -6,7 +6,10 @@ import { fill, messagesFor } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { PasswordForm } from "./password-form";
 
-export const metadata: Metadata = { title: "Choose your password · PasalPal" };
+/** The tab title, in the language picked on this device (the cookie). */
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: messagesFor(await getLang()).password.tabTitle };
+}
 
 /**
  * Choose your own password (T5). New staff land here at first login, by

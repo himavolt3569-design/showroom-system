@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { billTotals, bsMonthRange, lineTotal, vatOn } from "./purchase-rules";
+import { billTotals, monthRange, lineTotal, vatOn } from "./purchase-rules";
 
 describe("vatOn: 13% of an amount in paisa, to the nearest paisa", () => {
   it("Rs 1,000 → Rs 130", () => expect(vatOn(100000)).toBe(13000));
@@ -34,15 +34,39 @@ describe("billTotals", () => {
   });
 });
 
-describe("bsMonthRange: this Nepali month in AD", () => {
+describe("monthRange: this Nepali month in AD", () => {
   it("Mangsir 2083 (29 days) runs 17 Nov to 15 Dec 2026", () => {
-    expect(bsMonthRange("2026-12-09")).toEqual({ from: "2026-11-17", to: "2026-12-15" });
-    expect(bsMonthRange("2026-11-17")).toEqual({ from: "2026-11-17", to: "2026-12-15" });
-    expect(bsMonthRange("2026-12-15")).toEqual({ from: "2026-11-17", to: "2026-12-15" });
+    expect(monthRange("2026-12-09", "bs")).toEqual({ from: "2026-11-17", to: "2026-12-15" });
+    expect(monthRange("2026-11-17", "bs")).toEqual({ from: "2026-11-17", to: "2026-12-15" });
+    expect(monthRange("2026-12-15", "bs")).toEqual({ from: "2026-11-17", to: "2026-12-15" });
   });
 
   it("Chaitra runs into the next BS year", () => {
-    const { from, to } = bsMonthRange("2027-04-01");
+    const { from, to } = monthRange("2027-04-01", "bs");
     expect(from < "2027-04-01" && to >= "2027-04-01").toBe(true);
+  });
+});
+
+describe("monthRange: this AD month", () => {
+  it("runs from the 1st to the last day, in any month", () => {
+    expect(monthRange("2026-12-31", "ad")).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+    expect(monthRange("2027-02-10", "ad")).toEqual({ from: "2027-02-01", to: "2027-02-28" });
+    expect(monthRange("2028-02-10", "ad")).toEqual({ from: "2028-02-01", to: "2028-02-29" });
+  });
+});
+
+describe("monthRange: pinned on the month boundaries, in both calendars", () => {
+  const cases: [string, "bs" | "ad", string, string][] = [
+    ["2026-12-16", "bs", "2026-12-16", "2027-01-14"],
+    ["2026-12-16", "ad", "2026-12-01", "2026-12-31"],
+    ["2026-12-31", "bs", "2026-12-16", "2027-01-14"],
+    ["2026-12-31", "ad", "2026-12-01", "2026-12-31"],
+    ["2027-01-01", "bs", "2026-12-16", "2027-01-14"],
+    ["2027-01-01", "ad", "2027-01-01", "2027-01-31"],
+    ["2027-04-14", "bs", "2027-04-14", "2027-05-14"],
+    ["2027-04-14", "ad", "2027-04-01", "2027-04-30"],
+  ];
+  it.each(cases)("%s (%s)", (day, cal, from, to) => {
+    expect(monthRange(day, cal)).toEqual({ from, to });
   });
 });

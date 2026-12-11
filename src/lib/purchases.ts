@@ -1,11 +1,12 @@
 import "server-only";
+import type { Cal } from "./dates";
 import { cache } from "react";
 import { getCurrentUser } from "./auth";
 import { nepalToday } from "./batches";
 import { can } from "./permissions";
 import { loadItemPreviews, loadPictures, type ItemPreview } from "./pictures";
 import type { Unit } from "./product-rules";
-import { bsMonthRange } from "./purchase-rules";
+import { monthRange } from "./purchase-rules";
 import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
 import type { PayMethod } from "./validation/purchase";
@@ -319,9 +320,9 @@ export type PurchaseSummary = {
   today: string;
 };
 
-export async function loadPurchaseSummary(): Promise<PurchaseSummary> {
+export async function loadPurchaseSummary(cal: Cal): Promise<PurchaseSummary> {
   const today = await nepalToday();
-  const { from, to } = bsMonthRange(today);
+  const { from, to } = monthRange(today, cal);
   const supabase = await createClient();
   const [suppliers, bills, payments] = await Promise.all([
     loadSuppliers(),

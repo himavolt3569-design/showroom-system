@@ -4,8 +4,9 @@ import type { ReactNode } from "react";
 import { Photo } from "@/app/(app)/inventory/products/product-table";
 import { ItemSummary } from "@/components/item-preview";
 import { axisRs, niceTop, type Slice, type TrendPoint } from "@/lib/dashboard-rules";
-import { fill, type Lang, type Messages } from "@/lib/i18n";
-import { formatWhen } from "@/lib/nepali-date";
+import { formatDayShort, type Dates } from "@/lib/dates";
+import { fill, type Messages } from "@/lib/i18n";
+import { nepalDate } from "@/lib/nepali-date";
 import { nepalTime, pctLabel } from "@/lib/receipt-rules";
 import type { PayMethod } from "@/lib/sale-rules";
 import type { SaleRow, TopItem } from "@/lib/sales";
@@ -242,8 +243,8 @@ export function SalesBars({ bars, byPerson, link, text }: {
 
 // ---------------------------------------------------------------- Recent Sales Transactions
 
-export function RecentSales({ sales, cancelled, showPlace, link, lang, text, saleText, methods }: {
-  sales: SaleRow[]; cancelled: number; showPlace: boolean; link: { href: string; label: string }; lang: Lang;
+export function RecentSales({ sales, cancelled, showPlace, link, dates, text, saleText, methods }: {
+  sales: SaleRow[]; cancelled: number; showPlace: boolean; link: { href: string; label: string }; dates: Dates;
   text: Text; saleText: Messages["sales"]; methods: Messages["pos"]["methods"];
 }) {
   const paid = (s: SaleRow) => (s.methods.length > 1 ? methods.mixed : s.methods.map((m) => methods[m]).join(""));
@@ -281,7 +282,7 @@ export function RecentSales({ sales, cancelled, showPlace, link, lang, text, sal
                 <tr key={s.id} className={`border-t border-divider text-[13px] ${s.cancelled ? "text-text-muted line-through" : ""}`}>
                   <td className="px-2.5 py-1.5 whitespace-nowrap">
                     <Link href={`/sales/${s.id}`} className="font-medium hover:text-green hover:underline">{s.code}</Link>
-                    <span className="block text-caption text-text-muted">{nepalTime(s.createdAt)} · {formatWhen(s.createdAt, lang).replace(/ \d{4}, \d\d:\d\d$/, "")}</span>
+                    <span className="block text-caption text-text-muted">{nepalTime(s.createdAt)} · {formatDayShort(nepalDate(new Date(s.createdAt)), dates)}</span>
                   </td>
                   {showPlace && <td className="px-2.5 py-1.5 whitespace-nowrap max-md:hidden">{s.placeName}</td>}
                   <td className="px-2.5 py-1.5"><ItemSummary items={s.items} text={saleText} fallback="—" pictures={1} nameClass="max-w-28" /></td>

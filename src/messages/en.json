@@ -45,6 +45,9 @@
     "notifications": "Notifications",
     "noNotifications": "No new notifications",
     "language": "Language",
+    "dates": "Dates",
+    "calBs": "BS (Bikram Sambat)",
+    "calAd": "AD (English date)",
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "superAdmin": "Super Admin",
@@ -89,6 +92,7 @@
   },
   "login": {
     "title": "Log in to PasalPal",
+    "tabTitle": "Log in · PasalPal",
     "email": "Email",
     "password": "Password",
     "showPassword": "Show password",
@@ -162,6 +166,7 @@
   },
   "password": {
     "title": "Choose your password",
+    "tabTitle": "Choose your password · PasalPal",
     "hello": "Hi {name}!",
     "text": "Pick a password only you know, at least 10 characters. You'll use it with your email from now on.",
     "newPassword": "New password",
@@ -387,6 +392,8 @@
       "photo_path": "Photo",
       "role_id": "Role",
       "is_active": "Login",
+      "lang": "Language",
+      "calendar": "Dates",
       "must_change_password": "Must choose a password",
       "name": "Name",
       "sort": "Order",
@@ -1235,7 +1242,6 @@
     "payTitle": "Record a payment",
     "payText": "Money you paid this supplier. A saved payment can't be changed: cancel it and enter it again.",
     "paidOn": "Date paid",
-    "inBs": "In BS: {date}",
     "amount": "Amount (Rs)",
     "method": "Paid by",
     "pickMethod": "Pick how",
@@ -1826,6 +1832,20 @@
       "Mag",
       "Fal",
       "Cha"
+    ],
+    "monthsShortAd": [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec"
     ]
   },
   "writeOffs": {
@@ -2193,5 +2213,12 @@
     "goneText": "Ask the shop for a new link.",
     "pageTitle": "Price list · PasalPal",
     "noPermission": "You don't have permission to download the price list."
+  },
+  "dates": {
+    "year": "Year",
+    "month": "Month",
+    "day": "Day",
+    "any": "Any",
+    "isAd": "= {date}"
   }
 }

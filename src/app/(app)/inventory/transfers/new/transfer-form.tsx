@@ -4,8 +4,9 @@ import { ArrowLeftRight, CircleAlert, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type ReactNode } from "react";
 import { Select } from "@/components/select";
-import { formatAd, parseDay } from "@/lib/expiry";
-import { fill, type Lang, type Messages } from "@/lib/i18n";
+import { formatDay, type Dates } from "@/lib/dates";
+import { parseDay } from "@/lib/expiry";
+import { fill, type Messages } from "@/lib/i18n";
 import type { StockPile, StockSize } from "@/lib/stock";
 import { isEmptyTransferRow, type TransferItemProblem, type TransferProblem, type TransferRowForm } from "@/lib/validation/transfer";
 import { primaryButton, secondaryButton } from "../../../settings/staff/staff-ui";
@@ -23,13 +24,13 @@ type Row = TransferRowForm & { key: number };
 const input =
   "h-12 w-full rounded-control border border-input-border bg-surface px-4 text-body text-charcoal aria-invalid:border-danger md:h-11";
 
-export function TransferForm({ places, start, sizes, piles, lang, text, stockText }: {
+export function TransferForm({ places, start, sizes, piles, dates, text, stockText }: {
   places: { id: string; name: string }[];
   start: { fromId: string; toId: string; variantId: string };
   sizes: StockSize[];
   /** Piles per place id. */
   piles: Record<string, StockPile[]>;
-  lang: Lang;
+  dates: Dates;
   text: Text;
   stockText: Messages["stock"];
 }) {
@@ -133,7 +134,7 @@ export function TransferForm({ places, start, sizes, piles, lang, text, stockTex
             onChange={(patch) => setRow(row.key, patch)}
             onPickSize={(variantId) => setRow(row.key, { variantId, pile: firstPile(head.fromId, variantId) })}
             onRemove={() => setRows((list) => list.filter((r) => r.key !== row.key))}
-            lang={lang}
+            dates={dates}
             text={text}
             stockText={stockText}
           />
@@ -176,10 +177,10 @@ export function TransferForm({ places, start, sizes, piles, lang, text, stockTex
   );
 }
 
-function ItemRow({ n, row, problems, sizes, piles, canRemove, onChange, onPickSize, onRemove, lang, text, stockText }: {
+function ItemRow({ n, row, problems, sizes, piles, canRemove, onChange, onPickSize, onRemove, dates, text, stockText }: {
   n: number; row: Row; problems: TransferItemProblem[]; sizes: StockSize[]; piles: StockPile[]; canRemove: boolean;
   onChange: (patch: Partial<TransferRowForm>) => void; onPickSize: (variantId: string) => void; onRemove: () => void;
-  lang: Lang; text: Text; stockText: Messages["stock"];
+  dates: Dates; text: Text; stockText: Messages["stock"];
 }) {
   const id = useId();
   const size = sizes.find((s) => s.variantId === row.variantId) ?? null;
@@ -191,7 +192,7 @@ function ItemRow({ n, row, problems, sizes, piles, canRemove, onChange, onPickSi
   const pileLabel = (p: StockPile) => {
     if (p.batchId === null) return fill(stockText.pileNoBatch, { qty: amount(p.qty) });
     const day = p.expiresOn ? parseDay(p.expiresOn) : null;
-    const batch = [`${p.batchNo} (${p.batchCode})`, ...(day ? [formatAd(day, lang)] : [])].join(" · ");
+    const batch = [`${p.batchNo} (${p.batchCode})`, ...(day ? [formatDay(day, dates)] : [])].join(" · ");
     return fill(stockText.pileOption, { batch, qty: amount(p.qty) });
   };
   const title = fill(text.itemN, { n });

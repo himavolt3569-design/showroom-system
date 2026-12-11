@@ -1,7 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { safeNext, PROFILE_COLUMNS, type ProfileRow } from "@/lib/auth-rules";
+import { safeNext, userFromProfile, PROFILE_COLUMNS, type ProfileRow } from "@/lib/auth-rules";
+import { setDisplayCookies } from "@/lib/i18n-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -76,10 +77,15 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
       .eq("id", signedIn.user.id)
       .maybeSingle<ProfileRow>();
     if (profileError) throw new Error(`profile check failed: ${profileError.message}`);
-    if (!profile?.is_active) {
+    const user = userFromProfile(profile);
+    if (!user) {
       await supabase.auth.signOut({ scope: "local" });
       return { status: "off", email };
     }
+
+    // Their language and calendar (T21) go into the cookies now, so the very
+    // first page is drawn in them.
+    await setDisplayCookies({ lang: user.lang, cal: user.cal });
   } catch (problem) {
     console.error("login:", problem instanceof Error ? problem.message : problem);
     return { status: "failed", email };

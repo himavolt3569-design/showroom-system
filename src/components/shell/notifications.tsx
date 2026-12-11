@@ -7,8 +7,8 @@ import { markAlertsRead, refreshAlerts } from "@/lib/alert-actions";
 import { BELL_MAX, alertHref, badgeText, unreadCount, unreadKeys, type Alert } from "@/lib/alert-rules";
 import { parseDay } from "@/lib/expiry";
 import { formatRs } from "@/lib/format";
-import { fill, type Lang, type Messages } from "@/lib/i18n";
-import { adToBs, formatBs, formatWhen } from "@/lib/nepali-date";
+import { formatDay, formatWhen, type Dates } from "@/lib/dates";
+import { fill, type Messages } from "@/lib/i18n";
 import { openUnderButton } from "./popover";
 
 // The bell (T25). The mockups show it with a small tangerine number ("3"); no
@@ -17,7 +17,7 @@ import { openUnderButton } from "./popover";
 // bell opens, when the tab comes back into view, and every 5 minutes.
 
 type Text = Messages["shell"];
-type Props = { alerts: Promise<Alert[]>; text: Text; lang: Lang; id: string };
+type Props = { alerts: Promise<Alert[]>; text: Text; dates: Dates; id: string };
 
 const REFRESH_MS = 5 * 60_000;
 
@@ -47,7 +47,7 @@ function BellButton({ id, label, badge }: { id: string; label: string; badge: st
   );
 }
 
-function LiveBell({ alerts: fromPage, text, lang, id }: Props) {
+function LiveBell({ alerts: fromPage, text, dates, id }: Props) {
   const first = use(fromPage);
   const [alerts, setAlerts] = useState(first);
   // A new page render (after a save elsewhere) brings fresh alerts.
@@ -137,7 +137,7 @@ function LiveBell({ alerts: fromPage, text, lang, id }: Props) {
                 <AlertItem
                   alert={alert}
                   text={text}
-                  lang={lang}
+                  dates={dates}
                   onOpen={() => {
                     if (!alert.read) markRead([alert.key]);
                     panel.current?.hidePopover();
@@ -158,22 +158,22 @@ function LiveBell({ alerts: fromPage, text, lang, id }: Props) {
 }
 
 const count = (n: number | null) => (n ?? 0).toLocaleString("en-IN");
-const bsDay = (day: string | null, lang: Lang) => {
+const dayText = (day: string | null, dates: Dates) => {
   const ad = day ? parseDay(day) : null;
-  return ad ? formatBs(adToBs(ad), lang) : "—";
+  return ad ? formatDay(ad, dates) : "—";
 };
 
 /** What one alert says: its label, colour, icon, and two lines. */
-function describe(alert: Alert, text: Text, lang: Lang): { label: string; tone: string; Icon: LucideIcon; title: string; detail: string; when: string | null } {
+function describe(alert: Alert, text: Text, dates: Dates): { label: string; tone: string; Icon: LucideIcon; title: string; detail: string; when: string | null } {
   const name = alert.size ? `${alert.productName} · ${alert.size}` : (alert.productName ?? "—");
   const place = alert.placeName ?? "—";
   switch (alert.kind) {
     case "low":
       return { label: text.alertLow, tone: "bg-warning-bg text-warning", Icon: TriangleAlert, title: name,
-        detail: fill(text.alertLowText, { left: count(alert.onHand), place, level: count(alert.lowAt) }), when: formatWhen(alert.since, lang) };
+        detail: fill(text.alertLowText, { left: count(alert.onHand), place, level: count(alert.lowAt) }), when: formatWhen(alert.since, dates) };
     case "out":
       return { label: text.alertOut, tone: "bg-danger-bg text-danger", Icon: PackageX, title: name,
-        detail: fill(text.alertOutText, { place }), when: formatWhen(alert.since, lang) };
+        detail: fill(text.alertOutText, { place }), when: formatWhen(alert.since, dates) };
     case "soon":
     case "expired":
       return {
@@ -182,7 +182,7 @@ function describe(alert: Alert, text: Text, lang: Lang): { label: string; tone: 
         Icon: alert.kind === "soon" ? Clock : CircleAlert,
         title: name,
         detail: fill(alert.kind === "soon" ? text.alertSoonText : text.alertExpiredText, {
-          batch: alert.batchNo ?? "—", left: count(alert.onHand), date: bsDay(alert.expiresOn, lang),
+          batch: alert.batchNo ?? "—", left: count(alert.onHand), date: dayText(alert.expiresOn, dates),
         }),
         when: null,
       };
@@ -194,7 +194,7 @@ function describe(alert: Alert, text: Text, lang: Lang): { label: string; tone: 
           reason: alert.detail && alert.detail in text.alertReasons ? text.alertReasons[alert.detail as keyof Text["alertReasons"]] : "—",
           place,
         }),
-        when: formatWhen(alert.since, lang),
+        when: formatWhen(alert.since, dates),
       };
     case "count":
       return {
@@ -204,14 +204,14 @@ function describe(alert: Alert, text: Text, lang: Lang): { label: string; tone: 
           place: alert.detail ? `${place} · ${alert.detail}` : place,
           differ: alert.pieces === 1 ? text.alertCountOne : fill(text.alertCountMany, { count: count(alert.pieces) }),
         }),
-        when: formatWhen(alert.since, lang),
+        when: formatWhen(alert.since, dates),
       };
     case "sales": {
       const bills = alert.bills === 1 ? text.billOne : fill(text.billMany, { count: count(alert.bills) });
       const items = alert.pieces === 1 ? text.itemOne : fill(text.itemMany, { count: count(alert.pieces) });
       return {
         label: text.alertSales, tone: "bg-good-bg text-good", Icon: ReceiptText,
-        title: fill(alert.own ? text.alertMySalesTitle : text.alertSalesTitle, { place, date: bsDay(alert.day, lang) }),
+        title: fill(alert.own ? text.alertMySalesTitle : text.alertSalesTitle, { place, date: dayText(alert.day, dates) }),
         detail: fill(text.alertSalesText, { bills, amount: formatRs((alert.total ?? 0) / 100), items }),
         when: null,
       };
@@ -219,8 +219,8 @@ function describe(alert: Alert, text: Text, lang: Lang): { label: string; tone: 
   }
 }
 
-function AlertItem({ alert, text, lang, onOpen }: { alert: Alert; text: Text; lang: Lang; onOpen: () => void }) {
-  const { label, tone, Icon, title, detail, when } = describe(alert, text, lang);
+function AlertItem({ alert, text, dates, onOpen }: { alert: Alert; text: Text; dates: Dates; onOpen: () => void }) {
+  const { label, tone, Icon, title, detail, when } = describe(alert, text, dates);
   return (
     <Link
       href={alertHref(alert)}

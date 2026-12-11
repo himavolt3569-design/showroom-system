@@ -7,7 +7,10 @@ import { getLang } from "@/lib/i18n-server";
 import pkg from "../../../package.json";
 import { LoginForm, type LoginReason } from "./login-form";
 
-export const metadata: Metadata = { title: "Log in · PasalPal" };
+/** The tab title, in the language picked on this device (the cookie). */
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: messagesFor(await getLang()).login.tabTitle };
+}
 
 /**
  * The login screen from the approved brand board (the AURA phone login, in

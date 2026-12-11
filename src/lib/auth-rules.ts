@@ -1,6 +1,11 @@
 // Login rules shared by the proxy, the login page and the server. No server-only
 // imports here, so the rules can be unit-tested.
 
+// Types only: the proxy imports this file, and i18n.ts (every message) and
+// dates.ts (the BS calendar tables) would only make it bigger.
+import type { Cal } from "./dates";
+import type { Lang } from "./i18n";
+
 export const LOGIN_PATH = "/login";
 /** Choose your own password (first login, or after Super Admin resets it). */
 export const PASSWORD_PATH = "/account/password";
@@ -51,7 +56,16 @@ export function safeNext(value: unknown): string {
 }
 
 export type Role = "super_admin" | "staff";
-export type CurrentUser = { id: string; email: string; name: string; role: Role; mustChangePassword: boolean };
+export type CurrentUser = {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  mustChangePassword: boolean;
+  /** Their language and calendar (T21), saved on the profile. */
+  lang: Lang;
+  cal: Cal;
+};
 
 /** The columns of public.profiles that make up the logged-in person. */
 export type ProfileRow = {
@@ -61,9 +75,11 @@ export type ProfileRow = {
   role: string;
   is_active: boolean;
   must_change_password: boolean;
+  lang: string;
+  calendar: string;
 };
 
-export const PROFILE_COLUMNS = "id, full_name, email, role, is_active, must_change_password";
+export const PROFILE_COLUMNS = "id, full_name, email, role, is_active, must_change_password, lang, calendar";
 
 /**
  * The logged-in person, from their profile (T5). Roles live in public.profiles,
@@ -78,5 +94,8 @@ export function userFromProfile(profile: ProfileRow | null | undefined): Current
     name: profile.full_name.trim() || profile.email.split("@")[0],
     role: profile.role === "super_admin" ? "super_admin" : "staff",
     mustChangePassword: profile.must_change_password,
+    // Anything unexpected falls back to the defaults, English and BS.
+    lang: profile.lang === "ne" ? "ne" : "en",
+    cal: profile.calendar === "ad" ? "ad" : "bs",
   };
 }

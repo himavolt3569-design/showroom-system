@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Suspense, use, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ScanPanel, type ScanPanelText } from "@/components/scanner/scan-panel";
 import { logout } from "@/lib/auth-actions";
+import type { Cal, Dates } from "@/lib/dates";
 import type { Lang, Messages } from "@/lib/i18n";
 import type { Alert } from "@/lib/alert-rules";
 import { LanguageSwitch } from "./language-switch";
@@ -12,18 +13,18 @@ import { NotificationsBell } from "./notifications";
 import { openUnderButton } from "./popover";
 import { Avatar, type ShellUser } from "./user";
 
-type Props = { shell: Messages["shell"]; lang: Lang; user: Promise<ShellUser>; alerts: Promise<Alert[]>; scan: ScanPanelText; scanLabel: string };
+type Props = { shell: Messages["shell"]; lang: Lang; cal: Cal; user: Promise<ShellUser>; alerts: Promise<Alert[]>; scan: ScanPanelText; scanLabel: string };
 
 /** The laptop and tablet top bar from the Dashboard mockup. */
-export function TopBar({ shell, lang, user, alerts, scan, scanLabel }: Props) {
+export function TopBar({ shell, lang, cal, user, alerts, scan, scanLabel }: Props) {
   return (
     <header className="hidden min-h-12.5 items-center gap-5 px-5 pt-3 md:flex lg:pr-4.5">
       <SearchBox placeholder={shell.search} />
-      <ScanButton label={scanLabel} title={shell.scan} text={scan} lang={lang} />
+      <ScanButton label={scanLabel} title={shell.scan} text={scan} dates={{ lang, cal }} />
       <div className="ml-auto flex shrink-0 items-center gap-4 whitespace-nowrap lg:gap-6.5">
         <OnlineStatus online={shell.online} offline={shell.offline} />
-        <NotificationsBell alerts={alerts} text={shell} lang={lang} id="notifications" />
-        <LanguageSwitch lang={lang} title={shell.language} size="full" id="language" />
+        <NotificationsBell alerts={alerts} text={shell} dates={{ lang, cal }} id="notifications" />
+        <LanguageSwitch lang={lang} cal={cal} text={shell} size="full" id="language" />
         <Suspense fallback={<span aria-hidden="true" className="size-11.5 rounded-full bg-divider" />}>
           <UserMenu userPromise={user} shell={shell} />
         </Suspense>
@@ -109,7 +110,7 @@ function SearchBox({ placeholder }: { placeholder: string }) {
  * Scan (T17): opens the scanner over any page. The camera runs only while the
  * sheet is open; a link on the scan card closes it.
  */
-function ScanButton({ label, title, text, lang }: { label: string; title: string; text: ScanPanelText; lang: Lang }) {
+function ScanButton({ label, title, text, dates }: { label: string; title: string; text: ScanPanelText; dates: Dates }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   return (
@@ -154,7 +155,7 @@ function ScanButton({ label, title, text, lang }: { label: string; title: string
             <X size={22} strokeWidth={1.9} aria-hidden="true" />
           </button>
         </div>
-        {open && <ScanPanel text={text} lang={lang} />}
+        {open && <ScanPanel text={text} dates={dates} />}
       </dialog>
     </>
   );

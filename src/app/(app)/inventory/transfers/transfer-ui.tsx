@@ -1,8 +1,8 @@
 import { ArrowRight, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { ItemPictures, ItemSummary, itemName } from "@/components/item-preview";
-import { fill, type Lang, type Messages } from "@/lib/i18n";
-import { formatWhen } from "@/lib/nepali-date";
+import { formatWhen, type Dates } from "@/lib/dates";
+import { fill, type Messages } from "@/lib/i18n";
 import type { Transfer } from "@/lib/transfers";
 
 // The list of transfer slips (T23). No hooks, so server pages can use it.
@@ -24,7 +24,7 @@ export function Route({ from, to, oneLine = false }: { from: string; to: string;
   );
 }
 
-export function TransferTable({ transfers, lang, text }: { transfers: Transfer[]; lang: Lang; text: Text }) {
+export function TransferTable({ transfers, dates, text }: { transfers: Transfer[]; dates: Dates; text: Text }) {
   return (
     <>
       <div className="mt-2.5 overflow-x-auto max-md:hidden">
@@ -42,7 +42,7 @@ export function TransferTable({ transfers, lang, text }: { transfers: Transfer[]
           <tbody>
             {transfers.map((t) => (
               <tr key={t.id} className="border-b border-divider text-body-sm last:border-b-0">
-                <td className="px-3.5 py-2 whitespace-nowrap">{formatWhen(t.at, lang)}</td>
+                <td className="px-3.5 py-2 whitespace-nowrap">{formatWhen(t.at, dates)}</td>
                 <td className="px-2.5 py-2">
                   <Link href={`/inventory/transfers/${t.id}`} className="font-medium hover:text-green hover:underline">{t.code}</Link>
                   {t.note && <span className="block max-w-56 truncate text-caption text-text-muted">{t.note}</span>}
@@ -72,7 +72,7 @@ export function TransferTable({ transfers, lang, text }: { transfers: Transfer[]
                 )}
                 <span className="block text-caption text-text-muted"><Route from={t.fromName} to={t.toName} /></span>
                 <span className="block truncate text-caption text-text-muted">
-                  {formatWhen(t.at, lang)}
+                  {formatWhen(t.at, dates)}
                 </span>
               </span>
               <ChevronRight size={18} strokeWidth={1.9} aria-hidden="true" className="text-text-muted" />

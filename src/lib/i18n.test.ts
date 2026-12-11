@@ -22,6 +22,21 @@ describe("messages", () => {
     expect(emptyLabels(messagesFor("en"))).toEqual([]);
     expect(emptyLabels(messagesFor("ne"))).toEqual([]);
   });
+
+  it("writes every Nepali label in Nepali", () => {
+    // MRP is printed in English on Nepali price tags, so those labels may stay.
+    const allowed = ["barcodes.mrp", "scan.mrp", "priceList.colMrp", "priceList.mrpIs"];
+    const untranslated = (value: unknown, prefix = ""): string[] => {
+      if (typeof value === "string") {
+        const onlyBlanks = !/\p{L}/u.test(value.replace(/\{\w+\}/g, ""));
+        return onlyBlanks || /\p{Script=Devanagari}/u.test(value) ? [] : [prefix];
+      }
+      return Object.entries(value as object).flatMap(([key, child]) =>
+        untranslated(child, prefix ? `${prefix}.${key}` : key),
+      );
+    };
+    expect(untranslated(messagesFor("ne")).filter((path) => !allowed.includes(path))).toEqual([]);
+  });
 });
 
 describe("isLang", () => {

@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
 import { getCurrentUser } from "@/lib/auth";
 import { messagesFor } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
+import { getDates } from "@/lib/i18n-server";
 import { loadPlaces } from "@/lib/stock";
 import { isWriteOffReason } from "@/lib/write-off-rules";
 import { canAskWriteOffs, loadWriteOffPiles } from "@/lib/write-offs";
@@ -25,8 +25,8 @@ export default function NewWriteOffPage({ searchParams }: PageProps<"/inventory/
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
 async function NewWriteOff({ searchParams }: Pick<PageProps<"/inventory/write-offs/new">, "searchParams">) {
-  const [me, lang, params, canAsk] = await Promise.all([getCurrentUser(), getLang(), searchParams, canAskWriteOffs()]);
-  const messages = messagesFor(lang);
+  const [me, dates, params, canAsk] = await Promise.all([getCurrentUser(), getDates(), searchParams, canAskWriteOffs()]);
+  const messages = messagesFor(dates.lang);
   const text = messages.writeOffs;
   const isAdmin = me.role === "super_admin";
 
@@ -74,7 +74,7 @@ async function NewWriteOff({ searchParams }: Pick<PageProps<"/inventory/write-of
           piles={piles}
           start={start}
           isAdmin={isAdmin}
-          lang={lang}
+          dates={dates}
           text={text}
           stock={messages.stock}
         />

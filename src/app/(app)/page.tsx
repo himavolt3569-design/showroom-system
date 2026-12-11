@@ -11,7 +11,7 @@ import { changePct, methodShares, previousRange, trendPoints } from "@/lib/dashb
 import { alertOrder, expiryState, parseDay } from "@/lib/expiry";
 import { moneyCard } from "@/lib/format";
 import { fill, messagesFor } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
+import { getDates } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
 import { canPurchase, loadPurchaseSummary, purchasesOn } from "@/lib/purchases";
 import { PERIODS, pctLabel, periodStart, type Period } from "@/lib/receipt-rules";
@@ -47,11 +47,11 @@ export default function DashboardPage({ searchParams }: PageProps<"/">) {
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
-  const [me, lang, params, seesAllSales, viewOwn, seeExpiry, approveWriteOffs, approveCounts, buys, suppliersOn] = await Promise.all([
-    getCurrentUser(), getLang(), searchParams, can("sales.view_all"), can("sales.view_own"), can("expiry.view"),
+  const [me, dates, params, seesAllSales, viewOwn, seeExpiry, approveWriteOffs, approveCounts, buys, suppliersOn] = await Promise.all([
+    getCurrentUser(), getDates(), searchParams, can("sales.view_all"), can("sales.view_own"), can("expiry.view"),
     canApproveWriteOffs(), canApproveCounts(), canPurchase(), purchasesOn(),
   ]);
-  const messages = messagesFor(lang);
+  const messages = messagesFor(dates.lang);
   const text = messages.dashboard;
   const salesText = messages.salesDashboard;
   const isAdmin = me.role === "super_admin";
@@ -67,8 +67,8 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchPa
 
   const today = await nepalToday();
   const now = new Date().toISOString();
-  const from = periodStart(period, today);
-  const before = previousRange(period, today, now);
+  const from = periodStart(period, today, dates.cal);
+  const before = previousRange(period, today, now, dates.cal);
   const where = { person, place: place?.id ?? null };
 
   const [summary, previous, recent, profit, stock, expiry, writeOffs, counts, purchases] = await Promise.all([
@@ -80,7 +80,7 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchPa
     seeExpiry ? loadExpiryList() : null,
     approveWriteOffs ? loadWriteOffs() : null,
     approveCounts ? loadCounts() : null,
-    suppliersOn && buys ? loadPurchaseSummary() : null,
+    suppliersOn && buys ? loadPurchaseSummary(dates.cal) : null,
   ]);
 
   const href = (over: { period?: Period; place?: string | null }) => {
@@ -114,7 +114,7 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchPa
 
   // ------------------------------------------------ boxes
   const periodName = messages.sales.periods[period];
-  const points = summary ? trendPoints(period, summary.trend, today, now, { weekdays: salesText.weekdays, months: salesText.monthsShort }) : [];
+  const points = summary ? trendPoints(period, summary.trend, today, now, dates.cal, { weekdays: salesText.weekdays, months: salesText.monthsShort, adMonths: salesText.monthsShortAd }) : [];
   const placeRows = summary
     ? sellingPlaces
       .filter((p) => !place || p.id === place.id)
@@ -248,7 +248,7 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchPa
                   cancelled={summary.cancelled}
                   showPlace={!place && sellingPlaces.length > 1}
                   link={viewAll("/sales/bills")}
-                  lang={lang}
+                  dates={dates}
                   text={salesText}
                   saleText={messages.sales}
                   methods={messages.pos.methods}

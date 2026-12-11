@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
 import { ScanPanel } from "@/components/scanner/scan-panel";
 import { messagesFor } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
+import { getDates } from "@/lib/i18n-server";
 
 // The Scan page (T17), for a phone: the same scanner as the top bar's Scan
 // sheet, on its own page. Anyone logged in may scan; what the card shows
@@ -17,15 +17,15 @@ export default function ScanPage() {
 }
 
 async function ScanContent() {
-  const lang = await getLang();
-  const { scan, expiry, stock } = messagesFor(lang);
+  const dates = await getDates();
+  const { scan, expiry, stock } = messagesFor(dates.lang);
   return (
     <div className="mx-auto max-w-2xl">
       <div className="mt-2 mb-4">
         <h1 className="text-title">{scan.title}</h1>
         <p className="text-body-sm text-text-muted">{scan.subtitle}</p>
       </div>
-      <ScanPanel text={{ scan, expiry, units: { unitOne: stock.unitOne, unitMany: stock.unitMany } }} lang={lang} />
+      <ScanPanel text={{ scan, expiry, units: { unitOne: stock.unitOne, unitMany: stock.unitMany } }} dates={dates} />
     </div>
   );
 }

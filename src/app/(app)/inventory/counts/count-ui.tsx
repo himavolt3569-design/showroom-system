@@ -3,9 +3,9 @@ import Link from "next/link";
 import { ItemPictures } from "@/components/item-preview";
 import { diffText, diffValue, type CountStatus } from "@/lib/count-rules";
 import type { CountLine, MissingPile, StockCount } from "@/lib/counts";
-import { formatAd, parseDay } from "@/lib/expiry";
-import { fill, type Lang, type Messages } from "@/lib/i18n";
-import { formatWhen } from "@/lib/nepali-date";
+import { formatDay, formatWhen, type Dates } from "@/lib/dates";
+import { parseDay } from "@/lib/expiry";
+import { fill, type Messages } from "@/lib/i18n";
 import { Photo } from "../products/product-table";
 import { qtyText } from "../stock/stock-ui";
 import { rs } from "../../suppliers/supplier-ui";
@@ -39,10 +39,10 @@ export function CountStatusBadge({ status, text }: { status: CountStatus; text: 
 export const itemName = (l: { productName: string; size: string | null }, text: Text) => `${l.productName} · ${l.size ?? text.oneSize}`;
 
 /** "Batch L1 · expires 23 Dec 2026", "Batch L1" or "No batch". */
-export function batchText(l: { batchNo: string | null; expiresOn: string | null }, text: Text, lang: Lang): string {
+export function batchText(l: { batchNo: string | null; expiresOn: string | null }, text: Text, dates: Dates): string {
   if (!l.batchNo) return text.noBatch;
   const day = l.expiresOn ? parseDay(l.expiresOn) : null;
-  return day ? fill(text.batchExpires, { batch: l.batchNo, date: formatAd(day, lang) }) : fill(text.batch, { batch: l.batchNo });
+  return day ? fill(text.batchExpires, { batch: l.batchNo, date: formatDay(day, dates) }) : fill(text.batch, { batch: l.batchNo });
 }
 
 /** "Showroom · Cleaners", or the place alone for a count of everything. */
@@ -72,8 +72,8 @@ function CountedItems({ c, text }: { c: StockCount; text: Text }) {
 }
 
 /** The list of counts. `value` (Prem Sir only) adds the difference at cost of counts that were sent. */
-export function CountTable({ rows, value, lang, text }: {
-  rows: StockCount[]; value: ((c: StockCount) => number | null) | null; lang: Lang; text: Text;
+export function CountTable({ rows, value, dates, text }: {
+  rows: StockCount[]; value: ((c: StockCount) => number | null) | null; dates: Dates; text: Text;
 }) {
   const valueText = (c: StockCount) => {
     if (!value || c.status === "open" || c.status === "cancelled") return null;
@@ -97,7 +97,7 @@ export function CountTable({ rows, value, lang, text }: {
             {rows.map((c) => (
               <tr key={c.id} className={`border-b border-divider text-body-sm last:border-b-0 ${c.status === "refused" || c.status === "cancelled" ? "text-text-muted" : ""}`}>
                 <td className="px-3.5 py-2 whitespace-nowrap">
-                  {formatWhen(c.startedAt, lang)}
+                  {formatWhen(c.startedAt, dates)}
                   <span className="block text-caption text-text-muted">{c.startedByName ?? "—"}</span>
                 </td>
                 <td className="px-2.5 py-2">
@@ -126,7 +126,7 @@ export function CountTable({ rows, value, lang, text }: {
                 <span className="block truncate text-caption">
                   {c.lines === 0 ? text.nothingCounted : `${itemName(c.preview[0], text)} × ${c.preview[0].qty.toLocaleString("en-IN")}${c.lines > 1 ? ` ${fill(text.moreItems, { count: c.lines - 1 })}` : ""}`}
                 </span>
-                <span className="block truncate text-caption text-text-muted">{c.startedByName ?? "—"} · {formatWhen(c.startedAt, lang)}</span>
+                <span className="block truncate text-caption text-text-muted">{c.startedByName ?? "—"} · {formatWhen(c.startedAt, dates)}</span>
                 <span className="mt-1 flex flex-wrap items-center gap-2">
                   <CountStatusBadge status={c.status} text={text} />
                   {resultText(c, text) && <span className="text-caption">{resultText(c, text)}</span>}
@@ -149,8 +149,8 @@ export function DiffCell({ n }: { n: number }) {
 }
 
 /** Counted vs the books for each line, differences first. `costs` (Prem Sir only) adds the value at cost. */
-export function ReviewTable({ lines, costs, lang, text, stock }: {
-  lines: CountLine[]; costs: ReadonlyMap<string, number | null> | null; lang: Lang; text: Text; stock: StockText;
+export function ReviewTable({ lines, costs, dates, text, stock }: {
+  lines: CountLine[]; costs: ReadonlyMap<string, number | null> | null; dates: Dates; text: Text; stock: StockText;
 }) {
   const valueText = (l: CountLine) => {
     if (!costs || l.difference === 0) return "—";
@@ -184,7 +184,7 @@ export function ReviewTable({ lines, costs, lang, text, stock }: {
                     </span>
                   </span>
                 </td>
-                <td className="px-2.5 py-2">{batchText(l, text, lang)}</td>
+                <td className="px-2.5 py-2">{batchText(l, text, dates)}</td>
                 <td className="px-2.5 py-2 text-right font-semibold whitespace-nowrap">{qtyText(l.counted, l.unit, stock)}</td>
                 <td className="px-2.5 py-2 text-right whitespace-nowrap">{qtyText(l.system, l.unit, stock)}</td>
                 <td className="px-2.5 py-2 text-right">
@@ -194,7 +194,7 @@ export function ReviewTable({ lines, costs, lang, text, stock }: {
                 {costs && <td className="px-2.5 py-2 text-right whitespace-nowrap">{valueText(l)}</td>}
                 <td className="px-2.5 py-2">
                   {l.countedByName ?? "—"}
-                  <span className="block text-caption text-text-muted">{formatWhen(l.countedAt, lang)}</span>
+                  <span className="block text-caption text-text-muted">{formatWhen(l.countedAt, dates)}</span>
                 </td>
               </tr>
             ))}
@@ -208,11 +208,11 @@ export function ReviewTable({ lines, costs, lang, text, stock }: {
             <Photo url={l.photoUrl} size="size-11" contain />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-body-sm font-semibold">{itemName(l, text)}</span>
-              <span className="block truncate text-caption text-text-muted">{batchText(l, text, lang)}</span>
+              <span className="block truncate text-caption text-text-muted">{batchText(l, text, dates)}</span>
               <span className="block truncate text-caption">
                 {text.colCounted} {qtyText(l.counted, l.unit, stock)} · {text.colBooks} {qtyText(l.system, l.unit, stock)}
               </span>
-              <span className="block truncate text-caption text-text-muted">{l.countedByName ?? "—"} · {formatWhen(l.countedAt, lang)}</span>
+              <span className="block truncate text-caption text-text-muted">{l.countedByName ?? "—"} · {formatWhen(l.countedAt, dates)}</span>
             </span>
             <span className="text-right">
               <DiffCell n={l.difference} />
@@ -227,8 +227,8 @@ export function ReviewTable({ lines, costs, lang, text, stock }: {
 }
 
 /** Piles with stock at the place that weren't counted: left as they are. */
-export function MissingList({ piles, place, lang, text, stock }: {
-  piles: MissingPile[]; place: string; lang: Lang; text: Text; stock: StockText;
+export function MissingList({ piles, place, dates, text, stock }: {
+  piles: MissingPile[]; place: string; dates: Dates; text: Text; stock: StockText;
 }) {
   return (
     <section aria-labelledby="count-missing" className="mt-4 rounded-card bg-surface p-4 shadow-card md:p-5">
@@ -244,7 +244,7 @@ export function MissingList({ piles, place, lang, text, stock }: {
                 <Photo url={p.photoUrl} size="size-9" contain />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-body-sm">{itemName(p, text)}</span>
-                  <span className="block truncate text-caption text-text-muted">{batchText(p, text, lang)}</span>
+                  <span className="block truncate text-caption text-text-muted">{batchText(p, text, dates)}</span>
                 </span>
                 <span className="text-body-sm whitespace-nowrap">{qtyText(p.qty, p.unit, stock)}</span>
               </li>

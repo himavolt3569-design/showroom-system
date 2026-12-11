@@ -1,4 +1,4 @@
-// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a, T23b, T23c, T24, T25, T14, T18, T19 and T20 add their own). Docker is not
+// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a, T23b, T23c, T24, T25, T14, T18, T19, T20 and T21 add their own). Docker is not
 // running here, so migrations are tested on PGlite instead of `supabase start`.
 //   cd <scratch folder> && npm i @electric-sql/pglite@0.3
 //   cp <repo>/supabase/checks/pglite-run.mjs . && node pglite-run.mjs <repo>/supabase/migrations
@@ -2040,6 +2040,49 @@ await check("profit_by_product(): Super Admin only", async ({ q, err }) => {
   ok("anon can't call it", (await q(null, `select has_function_privilege('anon', 'public.profit_by_product(timestamptz, timestamptz, uuid, integer)', 'execute') as x`))[0].x === false);
   ok("a bad limit", /bad_limit/.test((await err("admin", `select public.profit_by_product(null, null, null, 0)`)) ?? ""));
   ok("too many", /bad_limit/.test((await err("admin", `select public.profit_by_product(null, null, null, 51)`)) ?? ""));
+});
+
+// ---------------------------------------------------------------- T21 display: lang, calendar, set_my_display()
+
+await check("display: new profile defaults to English and BS dates", async ({ q }) => {
+  const r = (await q(null, `select lang, calendar from public.profiles where id = $1`, [U.store]))[0];
+  ok("lang en, calendar bs", r.lang === "en" && r.calendar === "bs", JSON.stringify(r));
+});
+
+await check("set_my_display(): own language and dates, each alone", async ({ q }) => {
+  await q("store", `select public.set_my_display('ne', null)`);
+  let r = (await q(null, `select lang, calendar from public.profiles where id = $1`, [U.store]))[0];
+  ok("lang ne, calendar unchanged", r.lang === "ne" && r.calendar === "bs", JSON.stringify(r));
+  await q("store", `select public.set_my_display(null, 'ad')`);
+  r = (await q(null, `select lang, calendar from public.profiles where id = $1`, [U.store]))[0];
+  ok("calendar ad, lang unchanged", r.lang === "ne" && r.calendar === "ad", JSON.stringify(r));
+});
+
+await check("set_my_display(): bad values, switched-off, anon", async ({ q, err }) => {
+  ok("bad lang", (await err("store", `select public.set_my_display('hi', null)`)) !== null);
+  ok("bad calendar", (await err("store", `select public.set_my_display(null, 'xx')`)) !== null);
+  await q(null, `update public.profiles set is_active = false where id = $1`, [U.store]);
+  const e = await err("store", `select public.set_my_display('ne', null)`);
+  ok("switched-off: Not logged in", /Not logged in/.test(e ?? ""), e);
+  ok("anon: refused", (await err("anon", `select public.set_my_display('ne', null)`)) !== null);
+  ok("anon has no execute", (await q(null, `select has_function_privilege('anon', 'public.set_my_display(text, text)', 'execute') as x`))[0].x === false);
+});
+
+await check("set_my_display(): never touches another profile; no direct update", async ({ q, err }) => {
+  const before = JSON.stringify((await q(null, `select * from public.profiles where id = $1`, [U.admin]))[0]);
+  await q("store", `select public.set_my_display('ne', 'ad')`);
+  ok("Super Admin's row unchanged", JSON.stringify((await q(null, `select * from public.profiles where id = $1`, [U.admin]))[0]) === before);
+  await err("store", `update public.profiles set is_active = false where id = $1`, [U.store]);
+  await err("store", `update public.profiles set lang = 'en' where id = $1`, [U.store]);
+  ok("is_active: not changed", (await q(null, `select is_active from public.profiles where id = $1`, [U.store]))[0].is_active === true);
+  ok("lang: not changed directly", (await q(null, `select lang from public.profiles where id = $1`, [U.store]))[0].lang === "ne");
+});
+
+await check("set_my_display(): logged with who and old/new calendar", async ({ q }) => {
+  await q("store", `select public.set_my_display(null, 'ad')`);
+  const log = await q(null, `select actor_id, row_key, old_values, new_values from public.audit_log where table_name = 'profiles' and action = 'update' order by id desc limit 1`);
+  ok("by the person, own row, bs to ad", log[0].actor_id === U.store && log[0].row_key.id === U.store
+    && log[0].old_values.calendar === "bs" && log[0].new_values.calendar === "ad", JSON.stringify(log));
 });
 
 console.log(`${passed} passed, ${failed} failed`);

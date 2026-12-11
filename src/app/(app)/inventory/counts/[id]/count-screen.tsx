@@ -10,9 +10,9 @@ import {
   batchChoices, matchCountCode, parseCount, pileKey, savedLine, screenLines, searchCountItems, sizeMatch,
   type CountItem, type CountMatch, type CountOp, type ScreenLine,
 } from "@/lib/count-rules";
-import { formatAd, parseDay } from "@/lib/expiry";
-import { fill, type Lang, type Messages } from "@/lib/i18n";
-import { formatWhen } from "@/lib/nepali-date";
+import { formatDay, formatWhen, type Dates } from "@/lib/dates";
+import { parseDay } from "@/lib/expiry";
+import { fill, type Messages } from "@/lib/i18n";
 import { tidyScan } from "@/lib/scan-rules";
 import { Photo } from "../../products/product-table";
 import { qtyText } from "../../stock/stock-ui";
@@ -36,14 +36,14 @@ const REFRESH_MS = 10_000;
 const smallButton =
   "inline-flex size-10 shrink-0 items-center justify-center rounded-control border border-input-border bg-surface text-charcoal hover:border-green hover:text-green";
 
-export function CountScreen({ countId, items, startLines, me, canCancel, lang, text, stock, scan }: {
+export function CountScreen({ countId, items, startLines, me, canCancel, dates, text, stock, scan }: {
   countId: string;
   /** The person who started it, or Prem Sir. */
   canCancel: boolean;
   items: CountItem[];
   startLines: ScreenLine[];
   me: string;
-  lang: Lang;
+  dates: Dates;
   text: Text;
   stock: StockText;
   scan: ScanText;
@@ -201,7 +201,7 @@ export function CountScreen({ countId, items, startLines, me, canCancel, lang, t
     const b = item?.batches.find((x) => x.id === batchId);
     if (!b) return batchId ? "—" : text.noBatch;
     const day = b.expiresOn ? parseDay(b.expiresOn) : null;
-    return day ? fill(text.batchExpires, { batch: b.batchNo, date: formatAd(day, lang) }) : fill(text.batch, { batch: b.batchNo });
+    return day ? fill(text.batchExpires, { batch: b.batchNo, date: formatDay(day, dates) }) : fill(text.batch, { batch: b.batchNo });
   };
   const showsBatch = (item: CountItem | undefined) => Boolean(item && item.batches.length > 0);
 
@@ -317,7 +317,7 @@ export function CountScreen({ countId, items, startLines, me, canCancel, lang, t
                       <span className="line-clamp-2 text-body-sm font-semibold break-words">{label}</span>
                       {showsBatch(item) && <span className="block text-caption">{batchLabel(item, line.batchId)}</span>}
                       <span className="block truncate text-caption text-text-muted">
-                        {fill(text.by, { name: line.countedByName ?? "—", when: formatWhen(line.countedAt, lang) })}
+                        {fill(text.by, { name: line.countedByName ?? "—", when: formatWhen(line.countedAt, dates) })}
                       </span>
                     </span>
                     <span className="flex shrink-0 items-center gap-2 max-sm:w-full max-sm:justify-end">

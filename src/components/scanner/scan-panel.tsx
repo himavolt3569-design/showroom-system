@@ -6,7 +6,8 @@ import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, 
 import { primaryButton, secondaryButton } from "@/app/(app)/settings/staff/staff-ui";
 import { Photo } from "@/app/(app)/inventory/products/product-table";
 import { addMakerBarcode, findSizes, scanCode, type ScanAnswer, type SizeChoice } from "@/app/(app)/scan/actions";
-import { fill, type Lang, type Messages } from "@/lib/i18n";
+import type { Dates } from "@/lib/dates";
+import { fill, type Messages } from "@/lib/i18n";
 import type { ScanAllowed } from "@/lib/scan";
 import { acceptScan, isOurCode, tidyScan } from "@/lib/scan-rules";
 import { cameraProblem, getDetector, openCamera, scanFeedback, type CameraProblem } from "./camera-reader";
@@ -40,7 +41,7 @@ type Status = { kind: "idle" } | { kind: "looking"; code: string } | { kind: "er
 
 export type ScanPanelText = { scan: ScanText; expiry: Messages["expiry"]; units: Units };
 
-export function ScanPanel({ text, lang, autoFocus = true }: { text: ScanPanelText; lang: Lang; autoFocus?: boolean }) {
+export function ScanPanel({ text, dates, autoFocus = true }: { text: ScanPanelText; dates: Dates; autoFocus?: boolean }) {
   const t = text.scan;
   const id = useId();
   const box = useRef<HTMLInputElement>(null);
@@ -144,7 +145,7 @@ export function ScanPanel({ text, lang, autoFocus = true }: { text: ScanPanelTex
       </div>
 
       {answer && (
-        <Answer key={answer.result.code} answer={answer} lang={lang} text={text} onAdded={() => void lookUp(answer.result.code)} />
+        <Answer key={answer.result.code} answer={answer} dates={dates} text={text} onAdded={() => void lookUp(answer.result.code)} />
       )}
 
       {recent.length > 1 && (
@@ -173,8 +174,8 @@ export function ScanPanel({ text, lang, autoFocus = true }: { text: ScanPanelTex
   );
 }
 
-function Answer({ answer, lang, text, onAdded }: {
-  answer: Extract<ScanAnswer, { ok: true }>; lang: Lang; text: ScanPanelText; onAdded: () => void;
+function Answer({ answer, dates, text, onAdded }: {
+  answer: Extract<ScanAnswer, { ok: true }>; dates: Dates; text: ScanPanelText; onAdded: () => void;
 }) {
   const t = text.scan;
   const { result, allowed, today } = answer;
@@ -199,7 +200,7 @@ function Answer({ answer, lang, text, onAdded }: {
       </section>
     );
   }
-  return <ScanCard found={result} allowed={allowed as ScanAllowed} today={today} lang={lang} text={t} expiryText={text.expiry} units={text.units} />;
+  return <ScanCard found={result} allowed={allowed as ScanAllowed} today={today} dates={dates} text={t} expiryText={text.expiry} units={text.units} />;
 }
 
 /** "Add this barcode to a size": find the product, pick the size. */

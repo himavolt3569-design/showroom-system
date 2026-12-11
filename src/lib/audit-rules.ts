@@ -80,3 +80,17 @@ export function nepalDayRange(fromDay?: string, toDay?: string): { from?: string
     to: to === undefined ? undefined : new Date(to + 24 * 3_600_000).toISOString(),
   };
 }
+
+/**
+ * The person's own choices (T21) shown by name, not by code: "ne" → "नेपाली",
+ * "bs" → the page language's calendar name. Null for any other field or an
+ * unknown code, so the caller falls back to its usual text.
+ */
+export function choiceLabel(
+  field: string,
+  value: unknown,
+  names: { langs: Record<string, string>; cals: Record<string, string> },
+): string | null {
+  const table = field === "lang" ? names.langs : field === "calendar" ? names.cals : null;
+  return table && typeof value === "string" && Object.hasOwn(table, value) ? table[value] : null;
+}

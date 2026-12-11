@@ -2,14 +2,15 @@ import { History, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
+import { DateInput } from "@/components/date-input";
 import { Select } from "@/components/select";
 import { getCurrentUser } from "@/lib/auth";
 import { loadDeleted, loadLog, loadNames, LOG_LIMIT, type LogFilter, type Names } from "@/lib/audit";
-import { changesOf, groupEntries, type AuditRow, type Entry } from "@/lib/audit-rules";
+import { changesOf, choiceLabel, groupEntries, type AuditRow, type Entry } from "@/lib/audit-rules";
+import { formatWhen, type Dates } from "@/lib/dates";
 import { formatRs } from "@/lib/format";
-import { fill, messagesFor, type Lang, type Messages } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
-import { formatWhen } from "@/lib/nepali-date";
+import { fill, LANG_NAMES, messagesFor, type Messages } from "@/lib/i18n";
+import { getDates } from "@/lib/i18n-server";
 import { isPermissionKey } from "@/lib/permission-rules";
 import { can } from "@/lib/permissions";
 import { isUuid } from "@/lib/staff";
@@ -35,8 +36,8 @@ const one = (value: string | string[] | undefined) => (Array.isArray(value) ? va
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 async function RecordsContent({ searchParams }: Pick<PageProps<"/settings/records">, "searchParams">) {
-  const [me, lang, params] = await Promise.all([getCurrentUser(), getLang(), searchParams]);
-  const messages = messagesFor(lang);
+  const [me, dates, params] = await Promise.all([getCurrentUser(), getDates(), searchParams]);
+  const messages = messagesFor(dates.lang);
   const { nav, records: text } = messages;
   const isSuperAdmin = me.role === "super_admin";
   const canSeeLog = isSuperAdmin || (await can("records.view"));
@@ -91,11 +92,11 @@ async function RecordsContent({ searchParams }: Pick<PageProps<"/settings/record
       )}
 
       <section className="rounded-card bg-surface px-4 py-3.5 shadow-card md:px-5">
-        <Filters tab={tab} filter={filter} names={names} text={text} />
+        <Filters tab={tab} filter={filter} names={names} dates={dates} text={text} dateText={messages.dates} />
         {tab === "log" ? (
-          <LogList filter={filter} names={names} lang={lang} messages={messages} />
+          <LogList filter={filter} names={names} dates={dates} messages={messages} />
         ) : (
-          <DeletedList filter={filter} names={names} lang={lang} messages={messages} />
+          <DeletedList filter={filter} names={names} dates={dates} messages={messages} />
         )}
       </section>
     </>
@@ -104,12 +105,16 @@ async function RecordsContent({ searchParams }: Pick<PageProps<"/settings/record
 
 const field = "h-11 w-full rounded-control border border-input-border bg-surface px-3 text-body-sm";
 
-function Filters({ tab, filter, names, text }: { tab: string; filter: LogFilter; names: Names; text: Text }) {
+function Filters({ tab, filter, names, dates, text, dateText }: {
+  tab: string; filter: LogFilter; names: Names; dates: Dates; text: Text; dateText: Messages["dates"];
+}) {
   const people = [...names.people].sort((a, b) => a[1].localeCompare(b[1]));
+  // BS: three dropdowns per date need more room, so the dates get a row of their own.
+  const bs = dates.cal === "bs";
   return (
-    <form method="get" className="grid grid-cols-2 gap-3 border-b border-divider pb-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+    <form method="get" className={`grid grid-cols-2 gap-3 border-b border-divider pb-4 ${bs ? "" : "lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"}`}>
       {tab === "deleted" && <input type="hidden" name="tab" value="deleted" />}
-      <div className="col-span-2 lg:col-span-1">
+      <div className={`col-span-2 ${bs ? "" : "lg:col-span-1"}`}>
         <label htmlFor="records-person" className="text-label">{text.person}</label>
         <Select
           id="records-person"
@@ -124,15 +129,16 @@ function Filters({ tab, filter, names, text }: { tab: string; filter: LogFilter;
           ]}
         />
       </div>
-      <label className="text-label">
-        {text.from}
-        <input type="date" name="from" defaultValue={filter.from} className={`${field} mt-1`} />
-      </label>
-      <label className="text-label">
-        {text.to}
-        <input type="date" name="to" defaultValue={filter.to} className={`${field} mt-1`} />
-      </label>
-      <div className="col-span-2 flex items-end gap-2 lg:col-span-1">
+      {(["from", "to"] as const).map((key) => (
+        <div key={key} className={bs ? "col-span-2 sm:col-span-1" : ""}>
+          <label id={`records-${key}-label`} htmlFor={`records-${key}`} className="text-label">{text[key]}</label>
+          <div className="mt-1">
+            {/* key: start again when the address changes (Clear, back), not keep the old pick. */}
+            <DateInput key={filter[key] ?? ""} id={`records-${key}`} labelId={`records-${key}-label`} name={key} defaultValue={filter[key] ?? ""} allowEmpty dates={dates} text={dateText} className={field} />
+          </div>
+        </div>
+      ))}
+      <div className={`col-span-2 flex items-end gap-2 ${bs ? "" : "lg:col-span-1"}`}>
         <button type="submit" className={`${primaryButton} flex-1 lg:flex-none`}>{text.show}</button>
         <Link href={tab === "deleted" ? "/settings/records?tab=deleted" : "/settings/records"} className="inline-flex h-12 items-center px-3 text-body-sm font-semibold text-green hover:underline md:h-10">
           {text.clear}
@@ -144,9 +150,9 @@ function Filters({ tab, filter, names, text }: { tab: string; filter: LogFilter;
 
 const when = formatWhen;
 
-type ListProps = { filter: LogFilter; names: Names; lang: Lang; messages: Messages };
+type ListProps = { filter: LogFilter; names: Names; dates: Dates; messages: Messages };
 
-async function LogList({ filter, names, lang, messages }: ListProps) {
+async function LogList({ filter, names, dates, messages }: ListProps) {
   const { records: text } = messages;
   const { rows, more } = await loadLog(filter);
   const entries = groupEntries(rows);
@@ -162,7 +168,7 @@ async function LogList({ filter, names, lang, messages }: ListProps) {
       </div>
       <ol>
         {entries.map((entry) => (
-          <LogEntry key={entry.rows[0].id} entry={entry} names={names} lang={lang} messages={messages} />
+          <LogEntry key={entry.rows[0].id} entry={entry} names={names} dates={dates} messages={messages} />
         ))}
       </ol>
       {more && <p className="pt-3 text-caption text-text-muted">{fill(text.more, { count: LOG_LIMIT })}</p>}
@@ -170,8 +176,8 @@ async function LogList({ filter, names, lang, messages }: ListProps) {
   );
 }
 
-function LogEntry({ entry, names, lang, messages }: { entry: Entry; names: Names; lang: Lang; messages: Messages }) {
-  const { records: text, stock } = messages;
+function LogEntry({ entry, names, dates, messages }: { entry: Entry; names: Names; dates: Dates; messages: Messages }) {
+  const { records: text, stock, shell } = messages;
   const row = entry.rows[0];
   const who = row.actorId ? (names.people.get(row.actorId) ?? "—") : text.system;
   const changes = entry.rows.length === 1 ? changesOf(row) : [];
@@ -179,7 +185,7 @@ function LogEntry({ entry, names, lang, messages }: { entry: Entry; names: Names
 
   return (
     <li className="grid gap-1 border-b border-divider px-1 py-3 last:border-b-0 md:grid-cols-[11rem_10rem_minmax(0,1fr)] md:gap-4">
-      <span className="text-caption text-text-muted md:text-body-sm">{when(row.at, lang)}</span>
+      <span className="text-caption text-text-muted md:text-body-sm">{when(row.at, dates)}</span>
       <span className="text-body-sm font-medium">{who}</span>
       <span className="min-w-0 text-body-sm">
         <span className="block">
@@ -193,13 +199,13 @@ function LogEntry({ entry, names, lang, messages }: { entry: Entry; names: Names
                 <span className="text-text-muted">{fieldLabel(c.field, text)}: </span>
                 {/* A new photo has no readable "before"; just say it changed. */}
                 {row.action === "insert" || (c.field === "photo_path" && c.to) ? (
-                  <span>{showValue(c.field, c.to, names, text, stock)}</span>
+                  <span>{showValue(c.field, c.to, names, text, stock, shell)}</span>
                 ) : (
                   <>
-                    <span className="text-text-muted line-through decoration-1">{showValue(c.field, c.from, names, text, stock)}</span>
+                    <span className="text-text-muted line-through decoration-1">{showValue(c.field, c.from, names, text, stock, shell)}</span>
                     <span aria-hidden="true"> → </span>
                     <span className="sr-only"> to </span>
-                    <span className="font-medium">{showValue(c.field, c.to, names, text, stock)}</span>
+                    <span className="font-medium">{showValue(c.field, c.to, names, text, stock, shell)}</span>
                   </>
                 )}
               </li>
@@ -292,12 +298,14 @@ function fieldLabel(field: string, text: Text): string {
   return field in text.fields ? text.fields[field as keyof Text["fields"]] : field;
 }
 
-function showValue(field: string, value: unknown, names: Names, text: Text, stock: Stock): string {
+function showValue(field: string, value: unknown, names: Names, text: Text, stock: Stock, shell: Messages["shell"]): string {
   if (field === "allowed") return value === null ? text.followRole : value ? text.on : text.off;
   if (["is_on", "is_active", "suppliers_on", "sales_vat_on", "selling_on", "vat_on"].includes(field)) return value ? text.on : text.off;
   if (field === "with_vat" || field === "vat_charged") return value ? text.yes : text.no;
   if (field === "must_change_password" || field === "is_main") return value ? text.yes : text.no;
   if (value === null || value === undefined || value === "") return text.empty;
+  const choice = choiceLabel(field, value, { langs: LANG_NAMES, cals: { bs: shell.calBs, ad: shell.calAd } });
+  if (choice) return choice;
   if (field === "role_id") return names.roles.get(String(value)) ?? "—";
   if (["category_id", "sub_category_id", "brand_id", "product_id", "variant_id", "batch_id", "location_id", "supplier_id", "bill_id",
     "from_location_id", "to_location_id", "transfer_id", "sale_id"].includes(field)) return names.catalog.get(String(value)) ?? "—";
@@ -314,7 +322,7 @@ function showValue(field: string, value: unknown, names: Names, text: Text, stoc
   return String(value);
 }
 
-async function DeletedList({ filter, names, lang, messages }: ListProps) {
+async function DeletedList({ filter, names, dates, messages }: ListProps) {
   const { records: text } = messages;
   const items = await loadDeleted(filter);
   if (!items.length) return <p className="py-6 text-body-sm text-text-muted">{text.noDeleted}</p>;
@@ -329,7 +337,7 @@ async function DeletedList({ filter, names, lang, messages }: ListProps) {
             <span className="min-w-0 flex-1">
               <span className="block text-body font-medium">{item.label}</span>
               <span className="block text-caption text-text-muted">
-                {table} · {fill(text.deletedBy, { name: by })} · {when(item.deletedAt, lang)}
+                {table} · {fill(text.deletedBy, { name: by })} · {when(item.deletedAt, dates)}
               </span>
             </span>
             <RestoreButton table={item.table} id={item.id} label={item.label} text={text} />

@@ -7,7 +7,8 @@
  *   - Expiring soon:  today up to the product's warning days ahead (default 30).
  *   - OK:             later than that.
  */
-import { adToBs, formatBs, nepalDate, type CalendarDate } from "./nepali-date";
+import type { Dates } from "./dates";
+import { adToBsOrNull, formatBs, nepalDate, type CalendarDate } from "./nepali-date";
 
 export const DEFAULT_WARN_DAYS = 30;
 export const MAX_WARN_DAYS = 365;
@@ -66,7 +67,14 @@ export function formatAd({ year, month, day }: CalendarDate, lang: "en" | "ne"):
   return `${day} ${AD_MONTHS[lang][month - 1]} ${year}`;
 }
 
-/** "21 Mangsir 2083 (7 Dec 2026)": BS first, the date on the packet (AD) after. */
-export function formatExpiry(ad: CalendarDate, lang: "en" | "ne"): string {
-  return `${formatBs(adToBs(ad), lang)} (${formatAd(ad, lang)})`;
+/**
+ * BS first: "21 Mangsir 2083 (7 Dec 2026)"; AD first: "7 Dec 2026 (21 Mangsir 2083)".
+ * Only the AD date for a date outside the BS table (an old year typed in a box).
+ */
+export function formatExpiry(ad: CalendarDate, { lang, cal }: Dates): string {
+  const adText = formatAd(ad, lang);
+  const bsDate = adToBsOrNull(ad);
+  if (!bsDate) return adText;
+  const bs = formatBs(bsDate, lang);
+  return cal === "bs" ? `${bs} (${adText})` : `${adText} (${bs})`;
 }

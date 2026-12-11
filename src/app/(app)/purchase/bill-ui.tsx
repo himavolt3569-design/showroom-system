@@ -1,7 +1,8 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { ItemPictures, ItemSummary, itemName } from "@/components/item-preview";
-import { fill, type Lang, type Messages } from "@/lib/i18n";
+import type { Dates } from "@/lib/dates";
+import { fill, type Messages } from "@/lib/i18n";
 import type { Bill } from "@/lib/purchases";
 import { BillStatus, dayLabel, rs } from "../suppliers/supplier-ui";
 
@@ -12,7 +13,7 @@ type Text = Messages["purchase"];
 
 const items = (n: number, text: Text) => (n === 1 ? text.itemOne : fill(text.itemCount, { count: n }));
 
-export function BillTable({ bills, showSupplier = true, lang, text }: { bills: Bill[]; showSupplier?: boolean; lang: Lang; text: Text }) {
+export function BillTable({ bills, showSupplier = true, dates, text }: { bills: Bill[]; showSupplier?: boolean; dates: Dates; text: Text }) {
   return (
     <>
       <div className="mt-2.5 overflow-x-auto max-md:hidden">
@@ -30,7 +31,7 @@ export function BillTable({ bills, showSupplier = true, lang, text }: { bills: B
           <tbody>
             {bills.map((b) => (
               <tr key={b.id} className={`border-b border-divider text-body-sm last:border-b-0 ${b.cancelledAt ? "text-text-muted" : ""}`}>
-                <td className="px-3.5 py-2 whitespace-nowrap">{dayLabel(b.billDate, lang)}</td>
+                <td className="px-3.5 py-2 whitespace-nowrap">{dayLabel(b.billDate, dates)}</td>
                 <td className="px-2.5 py-2">
                   <Link href={`/purchase/${b.id}`} className="font-medium hover:text-green hover:underline">{b.code}</Link>
                   <span className="block text-caption text-text-muted">{b.billNo}</span>
@@ -65,7 +66,7 @@ export function BillTable({ bills, showSupplier = true, lang, text }: { bills: B
                     {b.items.length > 1 && ` ${fill(text.moreItems, { count: b.items.length - 1 })}`}
                   </span>
                 )}
-                <span className="block truncate text-caption text-text-muted">{b.billNo} · {dayLabel(b.billDate, lang)}</span>
+                <span className="block truncate text-caption text-text-muted">{b.billNo} · {dayLabel(b.billDate, dates)}</span>
                 <span className="mt-1 flex flex-wrap items-center gap-2">
                   <span className={`text-body-sm font-semibold ${b.cancelledAt ? "text-text-muted line-through decoration-1" : ""}`}>{rs(b.total)}</span>
                   <BillStatus cancelled={Boolean(b.cancelledAt)} text={text} />

@@ -6,8 +6,9 @@ import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { ExpiryBadge } from "@/components/expiry-badge";
 import { Select } from "@/components/select";
+import type { Dates } from "@/lib/dates";
 import { expiryState, formatExpiry, parseDay } from "@/lib/expiry";
-import { fill, type Lang, type Messages } from "@/lib/i18n";
+import { fill, type Messages } from "@/lib/i18n";
 import type { Batch } from "@/lib/batches";
 import type { BatchForm, BatchProblem } from "@/lib/validation/batch";
 import { ConfirmDialog } from "../../categories/catalog-ui";
@@ -25,14 +26,14 @@ export type BatchSize = { id: string; label: string };
 const input =
   "h-12 w-full rounded-control border border-input-border bg-surface px-4 text-body text-charcoal aria-invalid:border-danger md:h-11";
 
-export function BatchesCard({ sizes, batches, warnDays, today, canEdit, canPrint = false, lang, text }: {
+export function BatchesCard({ sizes, batches, warnDays, today, canEdit, canPrint = false, dates, text }: {
   sizes: BatchSize[]; batches: Batch[]; warnDays: number;
   /** Nepal's date, "YYYY-MM-DD", from the server. */
   today: string;
   canEdit: boolean;
   /** "Print barcodes" (T16): each batch gets a "Print labels" link. */
   canPrint?: boolean;
-  lang: Lang; text: Text;
+  dates: Dates; text: Text;
 }) {
   const router = useRouter();
   const id = useId();
@@ -104,7 +105,7 @@ export function BatchesCard({ sizes, batches, warnDays, today, canEdit, canPrint
                   </span>
                   <span className="block text-caption text-text-muted">
                     {sizes.length > 1 && `${sizeLabel.get(b.variantId) ?? "—"} · `}
-                    {day ? fill(text.expiresWhen, { date: formatExpiry(day, lang) }) : text.noExpiry}
+                    {day ? fill(text.expiresWhen, { date: formatExpiry(day, dates) }) : text.noExpiry}
                     {b.warrantyMonths && ` · ${fill(text.warrantyN, { months: b.warrantyMonths })}`}
                   </span>
                 </span>
@@ -182,7 +183,7 @@ export function BatchesCard({ sizes, batches, warnDays, today, canEdit, canPrint
             <Field
               id={field("expiry")}
               label={text.expiresOn}
-              hint={expiryBs ? fill(text.inBs, { date: formatExpiry(expiryBs, lang) }) : text.expiresOnHint}
+              hint={expiryBs && dates.cal === "bs" ? fill(text.inBs, { date: formatExpiry(expiryBs, dates) }) : text.expiresOnHint}
             >
               <input
                 id={field("expiry")}

@@ -150,8 +150,12 @@ test("stock in and out on the Stock page, never below zero, shown on Products", 
   // Products: the card shows all its stock; the alert names the low size.
   await page.goto("/inventory/products");
   await expect(main.getByRole("listitem").filter({ hasText: product }).getByText("Stock: 10")).toBeVisible();
-  const alerts = main.getByRole("region", { name: "Stock Alerts" });
-  await expect(alerts.getByRole("listitem").filter({ hasText: `${product} 100g` })).toContainText("Only 4 pieces left");
+  // The Stock Alerts box on Products shows only 4 lines, out-of-stock first, so other products can
+  // crowd this one out. The uncapped "Low on stock" list is the check.
+  await page.goto("/inventory/stock?show=low");
+  const lowNow = main.getByRole("region", { name: "Low on stock" }).getByRole("row").filter({ hasText: product }).filter({ hasText: "100g" });
+  await expect(lowNow).toContainText("4 pieces");
+  await page.goto("/inventory/products");
   await expect(main.getByRole("region", { name: "Recent Stock Movements" }).getByRole("row").filter({ hasText: product }).first()).toContainText("+6 packets");
 
   // A product with stock can't be deleted.

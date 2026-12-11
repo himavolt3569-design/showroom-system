@@ -5,9 +5,10 @@ import { PageSkeleton } from "@/components/coming-soon";
 import { ExpiryBadge } from "@/components/expiry-badge";
 import { NumberCard } from "@/components/number-card";
 import { loadExpiryList, nepalToday, type ExpiryRow } from "@/lib/batches";
+import type { Dates } from "@/lib/dates";
 import { alertOrder, expiryState, formatExpiry, parseDay, type ExpiryState } from "@/lib/expiry";
-import { fill, messagesFor, type Lang, type Messages } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
+import { fill, messagesFor, type Messages } from "@/lib/i18n";
+import { getDates } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
 import { loadPlaces } from "@/lib/stock";
 import { canAskWriteOffs, loadWriteOffPiles } from "@/lib/write-offs";
@@ -35,8 +36,8 @@ export default function ExpiryPage({ searchParams }: PageProps<"/inventory/expir
 }
 
 async function ExpiryContent({ searchParams }: Pick<PageProps<"/inventory/expiry">, "searchParams">) {
-  const [lang, params] = await Promise.all([getLang(), searchParams]);
-  const messages = messagesFor(lang);
+  const [dates, params] = await Promise.all([getDates(), searchParams]);
+  const messages = messagesFor(dates.lang);
   const text = messages.expiry;
   const [canSee, canOpenProducts, canWriteOff] = await Promise.all([
     can("expiry.view"), Promise.all([can("products.view"), can("products.edit")]).then(([v, e]) => v || e), canAskWriteOffs(),
@@ -99,12 +100,12 @@ async function ExpiryContent({ searchParams }: Pick<PageProps<"/inventory/expiry
       <section aria-labelledby="expiry-list" className="mt-4 rounded-card bg-surface p-4 shadow-card md:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="expiry-list" className="text-heading">{listTitle}</h2>
-          <p className="text-caption text-text-muted">{fill(text.todayIs, { date: formatExpiry(today, lang) })}</p>
+          <p className="text-caption text-text-muted">{fill(text.todayIs, { date: formatExpiry(today, dates) })}</p>
         </div>
         {shown.length === 0 ? (
           <p className="mt-3 text-body-sm text-text-muted">{rows.length === 0 ? text.noneAtAll : text.none}</p>
         ) : (
-          <ExpiryList rows={shown} canOpen={canOpenProducts} writeOff={canWriteOff ? withStock : null} lang={lang} text={text} writeOffText={messages.writeOffs} />
+          <ExpiryList rows={shown} canOpen={canOpenProducts} writeOff={canWriteOff ? withStock : null} dates={dates} text={text} writeOffText={messages.writeOffs} />
         )}
         <p className="mt-3 text-caption text-text-muted">{text.warnNote}</p>
       </section>
@@ -112,8 +113,8 @@ async function ExpiryContent({ searchParams }: Pick<PageProps<"/inventory/expiry
   );
 }
 
-function ExpiryList({ rows, canOpen, writeOff, lang, text, writeOffText }: {
-  rows: Row[]; canOpen: boolean; writeOff: ReadonlySet<string> | null; lang: Lang; text: Text; writeOffText: Messages["writeOffs"];
+function ExpiryList({ rows, canOpen, writeOff, dates, text, writeOffText }: {
+  rows: Row[]; canOpen: boolean; writeOff: ReadonlySet<string> | null; dates: Dates; text: Text; writeOffText: Messages["writeOffs"];
 }) {
   // An expired batch with stock left can be written off (T14).
   const canWriteOff = (r: Row) => Boolean(writeOff && r.state === "expired" && writeOff.has(r.id));
@@ -167,7 +168,7 @@ function ExpiryList({ rows, canOpen, writeOff, lang, text, writeOffText }: {
                   {r.batchNo}
                   <span className="block text-caption text-text-muted">{r.code}</span>
                 </td>
-                <td className="px-2.5 py-2">{formatExpiry(parseDay(r.expiresOn)!, lang)}</td>
+                <td className="px-2.5 py-2">{formatExpiry(parseDay(r.expiresOn)!, dates)}</td>
                 <td className="px-2.5 py-2"><ExpiryBadge state={r.state} daysLeft={r.daysLeft} text={text} /></td>
                 <td className="px-2.5 py-2 whitespace-nowrap">{warranty(r)}</td>
                 {writeOff && <td className="px-2.5 py-2">{canWriteOff(r) && writeOffButton(r)}</td>}
@@ -188,7 +189,7 @@ function ExpiryList({ rows, canOpen, writeOff, lang, text, writeOffText }: {
                 <span className="block truncate text-caption text-text-muted">
                   {sizeText(r)} · {r.batchNo} · {r.code}
                 </span>
-                <span className="block text-caption">{formatExpiry(parseDay(r.expiresOn)!, lang)}</span>
+                <span className="block text-caption">{formatExpiry(parseDay(r.expiresOn)!, dates)}</span>
                 <span className="mt-1 block"><ExpiryBadge state={r.state} daysLeft={r.daysLeft} text={text} /></span>
               </span>
             </>

@@ -6,8 +6,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { Select } from "@/components/select";
 import { nameKey } from "@/lib/catalog-rules";
-import { formatAd, formatExpiry, parseDay } from "@/lib/expiry";
-import { fill, type Lang, type Messages } from "@/lib/i18n";
+import { formatDay, type Dates } from "@/lib/dates";
+import { formatExpiry, parseDay } from "@/lib/expiry";
+import { fill, type Messages } from "@/lib/i18n";
 import type { StockPile, StockSize } from "@/lib/stock";
 import { OUT_REASONS, type StockMoveForm, type StockProblem } from "@/lib/validation/stock";
 import { primaryButton } from "../../settings/staff/staff-ui";
@@ -31,7 +32,7 @@ const input =
 
 const sizeName = (s: StockSize, text: Text) => `${s.productName} · ${s.size ?? text.oneSize}`;
 
-export function StockWorkspace({ place, sizes, listed, piles, canMove, canOpen, canPrint = false, start, listTitle, lang, text }: {
+export function StockWorkspace({ place, sizes, listed, piles, canMove, canOpen, canPrint = false, start, listTitle, dates, text }: {
   place: PlaceInfo;
   /** Every live size (the form can pick any). */
   sizes: StockSize[];
@@ -45,7 +46,7 @@ export function StockWorkspace({ place, sizes, listed, piles, canMove, canOpen, 
   /** From a scan (T17): the form starts on this size, way and pile. */
   start?: StockStart;
   listTitle: string;
-  lang: Lang;
+  dates: Dates;
   text: Text;
 }) {
   const formBox = useRef<HTMLElement>(null);
@@ -67,7 +68,7 @@ export function StockWorkspace({ place, sizes, listed, piles, canMove, canOpen, 
       {canMove && (
         <section ref={formBox} aria-labelledby="stock-move" className="mt-4 scroll-mt-20 rounded-card bg-surface p-4 shadow-card md:p-5">
           {/* Remounts when a row's button is pressed, so the form starts clean for that size. */}
-          <MoveForm key={`${place.id}-${pick.n}`} place={place} start={pick} sizes={sizes} piles={piles} lang={lang} text={text} />
+          <MoveForm key={`${place.id}-${pick.n}`} place={place} start={pick} sizes={sizes} piles={piles} dates={dates} text={text} />
         </section>
       )}
       <StockList sizes={listed} piles={piles} canMove={canMove} canOpen={canOpen} canPrint={canPrint} title={listTitle} onPick={choose} text={text} />
@@ -75,8 +76,8 @@ export function StockWorkspace({ place, sizes, listed, piles, canMove, canOpen, 
   );
 }
 
-function MoveForm({ place, start, sizes, piles, lang, text }: {
-  place: PlaceInfo; start: StockStart; sizes: StockSize[]; piles: StockPile[]; lang: Lang; text: Text;
+function MoveForm({ place, start, sizes, piles, dates, text }: {
+  place: PlaceInfo; start: StockStart; sizes: StockSize[]; piles: StockPile[]; dates: Dates; text: Text;
 }) {
   const router = useRouter();
   const id = useId();
@@ -116,7 +117,7 @@ function MoveForm({ place, start, sizes, piles, lang, text }: {
   const batchLabel = (p: StockPile) => {
     const day = p.expiresOn ? parseDay(p.expiresOn) : null;
     const parts = [`${p.batchNo} (${p.batchCode})`];
-    if (day) parts.push(formatAd(day, lang));
+    if (day) parts.push(formatDay(day, dates));
     if (p.qty > 0 && size) parts.push(qtyText(p.qty, size.unit, text));
     return parts.join(" · ");
   };
@@ -250,7 +251,7 @@ function MoveForm({ place, start, sizes, piles, lang, text }: {
               <input id={field("no")} autoComplete="off" maxLength={40} value={form.newBatchNo}
                 onChange={(e) => set({ newBatchNo: e.target.value })} aria-invalid={has("badBatchNo")} className={input} />
             </Field>
-            <Field id={field("expiry")} label={text.expiresOn} hint={expiryBs ? fill(text.inBs, { date: formatExpiry(expiryBs, lang) }) : text.optionalHint}>
+            <Field id={field("expiry")} label={text.expiresOn} hint={expiryBs && dates.cal === "bs" ? fill(text.inBs, { date: formatExpiry(expiryBs, dates) }) : text.optionalHint}>
               <input id={field("expiry")} type="date" value={form.newExpiresOn}
                 onChange={(e) => set({ newExpiresOn: e.target.value })} aria-invalid={has("badExpiry")} className={input} />
             </Field>

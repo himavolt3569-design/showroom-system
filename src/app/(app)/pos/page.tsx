@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
 import { nepalToday } from "@/lib/batches";
 import { messagesFor } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
+import { getDates } from "@/lib/i18n-server";
 import { loadPrinterSwitches } from "@/lib/labels";
 import { can } from "@/lib/permissions";
 import { receiptPrinters } from "@/lib/receipt-rules";
@@ -31,8 +31,8 @@ export default function PosPage({ searchParams }: PageProps<"/pos">) {
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 async function PosContent({ searchParams }: Pick<PageProps<"/pos">, "searchParams">) {
-  const [lang, params, allowed] = await Promise.all([getLang(), searchParams, can("sales.create")]);
-  const messages = messagesFor(lang);
+  const [dates, params, allowed] = await Promise.all([getDates(), searchParams, can("sales.create")]);
+  const messages = messagesFor(dates.lang);
   const text = messages.pos;
 
   const notice = (body: string) => (
@@ -66,7 +66,7 @@ async function PosContent({ searchParams }: Pick<PageProps<"/pos">, "searchParam
       canDiscount={canDiscount}
       canSellExpired={canSellExpired}
       printer={receiptPrinters(printers)[0]}
-      lang={lang}
+      dates={dates}
       text={{ pos: text, expiry: messages.expiry, scan: messages.scan, units: { unitOne: messages.stock.unitOne, unitMany: messages.stock.unitMany },
         receipt: { ...messages.sales.receipt, methods: text.methods, oneSize: messages.stock.oneSize } }}
     />

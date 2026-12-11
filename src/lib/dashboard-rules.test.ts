@@ -1,38 +1,57 @@
 import { describe, expect, it } from "vitest";
 import { axisRs, changePct, donutSlices, niceTop, methodShares, previousRange, shareOf, trendPoints } from "./dashboard-rules";
+import { adToBs, bsToAd } from "./nepali-date";
 import { periodStart } from "./receipt-rules";
 
 describe("periodStart: this fiscal year", () => {
   it("starts on Shrawan 1 at midnight in Nepal", () => {
-    expect(periodStart("year", "2026-12-10")).toBe("2026-07-17T00:00:00+05:45"); // Shrawan 1, 2083
-    expect(periodStart("year", "2026-07-17")).toBe("2026-07-17T00:00:00+05:45"); // the first day itself
-    expect(periodStart("year", "2026-07-16")).toBe("2025-07-17T00:00:00+05:45"); // Asar 32, 2083: last year
-    expect(periodStart("year", "2027-05-01")).toBe("2026-07-17T00:00:00+05:45"); // Baisakh 2084: same year
+    expect(periodStart("year", "2026-12-10", "bs")).toBe("2026-07-17T00:00:00+05:45"); // Shrawan 1, 2083
+    expect(periodStart("year", "2026-07-17", "bs")).toBe("2026-07-17T00:00:00+05:45"); // the first day itself
+    expect(periodStart("year", "2026-07-16", "bs")).toBe("2025-07-17T00:00:00+05:45"); // Asar 32, 2083: last year
+    expect(periodStart("year", "2027-05-01", "bs")).toBe("2026-07-17T00:00:00+05:45"); // Baisakh 2084: same year
   });
 });
 
 describe("previousRange: the period before, up to the same point", () => {
   const now = "2026-12-10T04:15:00.000Z"; // Thursday 10:00 in Nepal
   it("today → yesterday until the same time", () => {
-    expect(previousRange("today", "2026-12-10", now)).toEqual({ from: "2026-12-09T00:00:00+05:45", to: "2026-12-09T04:15:00.000Z" });
+    expect(previousRange("today", "2026-12-10", now, "bs")).toEqual({ from: "2026-12-09T00:00:00+05:45", to: "2026-12-09T04:15:00.000Z" });
   });
   it("this week → last week (from Sunday) until the same day and time", () => {
-    expect(previousRange("week", "2026-12-10", now)).toEqual({ from: "2026-11-29T00:00:00+05:45", to: "2026-12-03T04:15:00.000Z" });
+    expect(previousRange("week", "2026-12-10", now, "bs")).toEqual({ from: "2026-11-29T00:00:00+05:45", to: "2026-12-03T04:15:00.000Z" });
   });
   it("this BS month → the BS month before", () => {
     // Mangsir 24, 2083 → Kartik 1 (2026-10-18) + 23 days 10 hours.
-    expect(previousRange("month", "2026-12-10", now)).toEqual({ from: "2026-10-18T00:00:00+05:45", to: "2026-11-10T04:15:00.000Z" });
+    expect(previousRange("month", "2026-12-10", now, "bs")).toEqual({ from: "2026-10-18T00:00:00+05:45", to: "2026-11-10T04:15:00.000Z" });
   });
   it("never runs into this period when the month before was shorter", () => {
     // Poush 1, 2083 is 2026-12-16; Mangsir has 29 days. On Poush 30 the elapsed time is longer than Mangsir.
     const late = "2027-01-14T12:00:00.000Z";
-    expect(previousRange("month", "2027-01-14", late)).toEqual({ from: "2026-11-17T00:00:00+05:45", to: "2026-12-15T18:15:00.000Z" });
+    expect(previousRange("month", "2027-01-14", late, "bs")).toEqual({ from: "2026-11-17T00:00:00+05:45", to: "2026-12-15T18:15:00.000Z" });
   });
   it("this fiscal year → the one before", () => {
-    expect(previousRange("year", "2026-12-10", now)).toEqual({ from: "2025-07-17T00:00:00+05:45", to: "2025-12-10T04:15:00.000Z" });
+    expect(previousRange("year", "2026-12-10", now, "bs")).toEqual({ from: "2025-07-17T00:00:00+05:45", to: "2025-12-10T04:15:00.000Z" });
+  });
+  it("this AD month → the AD month before", () => {
+    // 10 Dec 10:00 is 9 days 10 hours into December → 1 Nov + the same.
+    expect(previousRange("month", "2026-12-10", now, "ad")).toEqual({ from: "2026-11-01T00:00:00+05:45", to: "2026-11-10T04:15:00.000Z" });
+  });
+  it("AD month across the year turn never runs past the 1st", () => {
+    const r = previousRange("month", "2027-01-05", "2027-01-05T04:15:00.000Z", "ad")!;
+    expect(r.from).toBe("2026-12-01T00:00:00+05:45");
+    expect(Date.parse(r.to)).toBeLessThanOrEqual(Date.parse("2027-01-01T00:00:00+05:45"));
+  });
+  it("AD month never runs into this month when the month before was shorter", () => {
+    // 31 March is later than all of February.
+    const r = previousRange("month", "2027-03-31", "2027-03-31T12:00:00.000Z", "ad")!;
+    expect(r.from).toBe("2027-02-01T00:00:00+05:45");
+    expect(Date.parse(r.to)).toBe(Date.parse("2027-03-01T00:00:00+05:45"));
+  });
+  it("the year before is the fiscal year in both calendars", () => {
+    expect(previousRange("year", "2026-12-10", now, "ad")).toEqual(previousRange("year", "2026-12-10", now, "bs"));
   });
   it("all → nothing to compare", () => {
-    expect(previousRange("all", "2026-12-10", now)).toBeNull();
+    expect(previousRange("all", "2026-12-10", now, "bs")).toBeNull();
   });
 });
 
@@ -57,15 +76,33 @@ describe("shareOf", () => {
   });
 });
 
+describe("previousRange month: pinned on the month boundaries, in both calendars", () => {
+  // Each day at 10:00 in Nepal. Values worked out with the app's converter.
+  const cases: [string, "bs" | "ad", string, string][] = [
+    ["2026-12-16", "bs", "2026-11-17T00:00:00+05:45", "2026-11-17T04:15:00.000Z"],
+    ["2026-12-16", "ad", "2026-11-01T00:00:00+05:45", "2026-11-16T04:15:00.000Z"],
+    ["2026-12-31", "bs", "2026-11-17T00:00:00+05:45", "2026-12-02T04:15:00.000Z"],
+    ["2026-12-31", "ad", "2026-11-01T00:00:00+05:45", "2026-11-30T18:15:00.000Z"],
+    ["2027-01-01", "bs", "2026-11-17T00:00:00+05:45", "2026-12-03T04:15:00.000Z"],
+    ["2027-01-01", "ad", "2026-12-01T00:00:00+05:45", "2026-12-01T04:15:00.000Z"],
+    ["2027-04-14", "bs", "2027-03-15T00:00:00+05:45", "2027-03-15T04:15:00.000Z"],
+    ["2027-04-14", "ad", "2027-03-01T00:00:00+05:45", "2027-03-14T04:15:00.000Z"],
+  ];
+  it.each(cases)("%s (%s)", (day, cal, from, to) => {
+    expect(previousRange("month", day, `${day}T04:15:00.000Z`, cal)).toEqual({ from, to });
+  });
+});
+
 const names = {
   weekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
   months: ["Bai", "Jes", "Asa", "Shr", "Bha", "Aso", "Kar", "Man", "Pou", "Mag", "Fal", "Cha"],
+  adMonths: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
 };
 
 describe("trendPoints", () => {
   const now = "2026-12-10T04:15:00.000Z"; // Thursday 10:00 in Nepal
   it("today: 24 hours, nothing after this hour", () => {
-    const p = trendPoints("today", [{ at: "2026-12-10T09", total: 500, profit: null }], "2026-12-10", now, names);
+    const p = trendPoints("today", [{ at: "2026-12-10T09", total: 500, profit: null }], "2026-12-10", now, "bs", names);
     expect(p).toHaveLength(24);
     expect(p[0]).toEqual({ label: "0", total: 0, profit: null });
     expect(p[9].total).toBe(500);
@@ -76,39 +113,68 @@ describe("trendPoints", () => {
     const p = trendPoints("week", [
       { at: "2026-12-06", total: 100, profit: 10 },
       { at: "2026-12-09", total: 300, profit: 30 },
-    ], "2026-12-10", now, names);
+    ], "2026-12-10", now, "bs", names);
     expect(p.map((x) => x.label)).toEqual(names.weekdays);
     expect(p.map((x) => x.total)).toEqual([100, 0, 0, 300, 0, null, null]);
     expect(p.map((x) => x.profit)).toEqual([10, 0, 0, 30, 0, null, null]);
   });
   it("this month: each day of the BS month", () => {
-    const p = trendPoints("month", [{ at: "2026-11-17", total: 700, profit: null }], "2026-12-10", now, names);
+    const p = trendPoints("month", [{ at: "2026-11-17", total: 700, profit: null }], "2026-12-10", now, "bs", names);
     expect(p).toHaveLength(29); // Mangsir 2083
     expect(p[0]).toEqual({ label: "1", total: 700, profit: null });
     expect(p[23].total).toBe(0); // the 24th: today
     expect(p[24].total).toBeNull();
+  });
+  it("this AD month: each day of the AD month", () => {
+    const p = trendPoints("month", [{ at: "2027-02-03", total: 70, profit: null }], "2027-02-10", "2027-02-10T04:15:00.000Z", "ad", names);
+    expect(p).toHaveLength(28);
+    expect(p.map((x) => x.label)).toEqual(Array.from({ length: 28 }, (_, i) => String(i + 1)));
+    expect(p[2].total).toBe(70);
+    expect(p[9].total).toBe(0); // the 10th: today
+    expect(p[10].total).toBeNull();
+  });
+  it("this BS month has the BS month's length", () => {
+    // 2027-02-10 is Magh 27, 2083; Magh 2083 has a length of its own.
+    const bs = adToBs({ year: 2027, month: 2, day: 10 });
+    const first = bsToAd({ year: bs.year, month: bs.month, day: 1 });
+    const next = bsToAd({ year: bs.year, month: bs.month + 1, day: 1 });
+    const length = Math.round((Date.UTC(next.year, next.month - 1, next.day) - Date.UTC(first.year, first.month - 1, first.day)) / 86_400_000);
+    const p = trendPoints("month", [], "2027-02-10", "2027-02-10T04:15:00.000Z", "bs", names);
+    expect(p).toHaveLength(length);
+  });
+  it("the fiscal year chart is the same in both calendars, in the matching names", () => {
+    const rows = [{ at: "2026-12-15", total: 100, profit: null }];
+    const bs = trendPoints("year", rows, "2026-12-20", "2026-12-20T04:15:00.000Z", "bs", names);
+    const ad = trendPoints("year", rows, "2026-12-20", "2026-12-20T04:15:00.000Z", "ad", names);
+    expect(ad.map((x) => x.total)).toEqual(bs.map((x) => x.total));
+  });
+  it("all time, AD: months from the first sale, named Nov 2026, Dec 2026, Jan 2027", () => {
+    const rows = [{ at: "2026-11-05", total: 100, profit: null }, { at: "2026-12-31", total: 40, profit: null }, { at: "2027-01-02", total: 5, profit: null }];
+    const p = trendPoints("all", rows, "2027-01-10", "2027-01-10T04:15:00.000Z", "ad", names);
+    expect(p.map((x) => x.label)).toEqual(["Nov 2026", "Dec 2026", "Jan 2027"]);
+    expect(p.map((x) => x.total)).toEqual([100, 40, 5]);
   });
   it("this fiscal year: Shrawan to Asar, days added up by BS month", () => {
     const p = trendPoints("year", [
       { at: "2026-12-15", total: 100, profit: null }, // Mangsir 29
       { at: "2026-12-16", total: 200, profit: null }, // Poush 1
       { at: "2026-12-01", total: 400, profit: null }, // Mangsir 15
-    ], "2026-12-20", "2026-12-20T04:15:00.000Z", names);
+    ], "2026-12-20", "2026-12-20T04:15:00.000Z", "bs", names);
     expect(p.map((x) => x.label)).toEqual(["Shr", "Bha", "Aso", "Kar", "Man", "Pou", "Mag", "Fal", "Cha", "Bai", "Jes", "Asa"]);
     expect(p.map((x) => x.total)).toEqual([0, 0, 0, 0, 500, 200, null, null, null, null, null, null]);
   });
   it("all time: BS months from the first sale to now", () => {
-    const p = trendPoints("all", [{ at: "2026-10-20", total: 100, profit: null }], "2026-12-20", "2026-12-20T04:15:00.000Z", names);
+    const p = trendPoints("all", [{ at: "2026-10-20", total: 100, profit: null }], "2026-12-20", "2026-12-20T04:15:00.000Z", "bs", names);
     expect(p.map((x) => x.label)).toEqual(["Kar 2083", "Man 2083", "Pou 2083"]);
     expect(p.map((x) => x.total)).toEqual([100, 0, 0]);
   });
   it("all time: fiscal years when it's more than two years", () => {
-    const p = trendPoints("all", [{ at: "2023-08-01", total: 100, profit: null }, { at: "2026-12-01", total: 50, profit: null }], "2026-12-20", "2026-12-20T04:15:00.000Z", names);
+    const p = trendPoints("all", [{ at: "2023-08-01", total: 100, profit: null }, { at: "2026-12-01", total: 50, profit: null }], "2026-12-20", "2026-12-20T04:15:00.000Z", "bs", names);
     expect(p.map((x) => x.label)).toEqual(["2080/81", "2081/82", "2082/83", "2083/84"]);
     expect(p.map((x) => x.total)).toEqual([100, 0, 0, 50]);
   });
   it("all time with no sales: nothing", () => {
-    expect(trendPoints("all", [], "2026-12-20", "2026-12-20T04:15:00.000Z", names)).toEqual([]);
+    expect(trendPoints("all", [], "2026-12-20", "2026-12-20T04:15:00.000Z", "bs", names)).toEqual([]);
   });
 });
 

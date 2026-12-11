@@ -35,6 +35,18 @@ for (let year = FIRST_YEAR; dateConfigMap[String(year)]; year++) {
 }
 const LAST_YEAR = FIRST_YEAR + MONTH_LENGTHS.length - 1;
 
+export const BS_FIRST_YEAR = FIRST_YEAR;
+export const BS_LAST_YEAR = LAST_YEAR;
+
+/** Days in a BS month (1–12). Throws a RangeError if the year isn't in the table. */
+export function bsMonthLength(year: number, month: number): number {
+  const months = MONTH_LENGTHS[year - FIRST_YEAR];
+  if (months === undefined || !Number.isInteger(month) || month < 1 || month > 12) {
+    throw new RangeError(`Not a BS month in the ${FIRST_YEAR}–${LAST_YEAR} table: ${year}-${month}`);
+  }
+  return months[month - 1];
+}
+
 /** Days from the epoch to Baisakh 1 of each BS year; the last entry is the day after the table ends. */
 const YEAR_START: number[] = [0];
 for (const months of MONTH_LENGTHS) {
@@ -72,6 +84,15 @@ export function adToBs(ad: CalendarDate): CalendarDate {
   return { year: FIRST_YEAR + index, month: month + 1, day: offset + 1 };
 }
 
+/** adToBs, or null for a date it can't convert (outside the table, or not a real date). */
+export function adToBsOrNull(ad: CalendarDate): CalendarDate | null {
+  try {
+    return adToBs(ad);
+  } catch {
+    return null;
+  }
+}
+
 /** BS date → AD date. Throws a RangeError for a date that doesn't exist or isn't in the table. */
 export function bsToAd(bs: CalendarDate): CalendarDate {
   const months = MONTH_LENGTHS[bs.year - FIRST_YEAR];
@@ -103,12 +124,4 @@ export function fiscalYearOf(bs: CalendarDate): { startYear: number; label: stri
 /** "21 Mangsir 2083", or "21 मंसिर 2083" in Nepali (English digits, see DESIGN-SYSTEM section 6). */
 export function formatBs(bs: CalendarDate, lang: "en" | "ne"): string {
   return `${bs.day} ${MONTH_NAMES[lang][bs.month - 1]} ${bs.year}`;
-}
-
-/** A moment as "21 Mangsir 2083, 10:45" in Nepal time (the change log and stock lines). */
-export function formatWhen(iso: string, lang: "en" | "ne"): string {
-  const instant = new Date(iso);
-  const nepal = new Date(instant.getTime() + (5 * 60 + 45) * 60_000);
-  const time = `${String(nepal.getUTCHours()).padStart(2, "0")}:${String(nepal.getUTCMinutes()).padStart(2, "0")}`;
-  return `${formatBs(adToBs(nepalDate(instant)), lang)}, ${time}`;
 }

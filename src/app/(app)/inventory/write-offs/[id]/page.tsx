@@ -5,10 +5,10 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
 import { getCurrentUser } from "@/lib/auth";
 import { canSeeCosts, loadCosts } from "@/lib/costs";
+import { formatWhen } from "@/lib/dates";
 import { formatExpiry, parseDay } from "@/lib/expiry";
 import { fill, messagesFor } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
-import { formatWhen } from "@/lib/nepali-date";
+import { getDates } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
 import { isUuid } from "@/lib/staff";
 import { lossOne } from "@/lib/write-off-rules";
@@ -32,11 +32,11 @@ export default function WriteOffPage({ params }: PageProps<"/inventory/write-off
 }
 
 async function WriteOffContent({ params }: Pick<PageProps<"/inventory/write-offs/[id]">, "params">) {
-  const [{ id }, me, lang, canAsk, canApprove, canOpen] = await Promise.all([
-    params, getCurrentUser(), getLang(), canAskWriteOffs(), canApproveWriteOffs(),
+  const [{ id }, me, dates, canAsk, canApprove, canOpen] = await Promise.all([
+    params, getCurrentUser(), getDates(), canAskWriteOffs(), canApproveWriteOffs(),
     Promise.all([can("products.view"), can("products.edit")]).then(([v, e]) => v || e),
   ]);
-  const messages = messagesFor(lang);
+  const messages = messagesFor(dates.lang);
   const text = messages.writeOffs;
   if (!isUuid(id)) notFound();
 
@@ -76,7 +76,7 @@ async function WriteOffContent({ params }: Pick<PageProps<"/inventory/write-offs
       <div className="mt-1 mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-title">{fill(text.pageTitle, { code: w.code })}</h1>
-          <p className="text-body-sm text-text-muted">{fill(text.askedBy, { name: w.requestedByName ?? "—", when: formatWhen(w.requestedAt, lang) })}</p>
+          <p className="text-body-sm text-text-muted">{fill(text.askedBy, { name: w.requestedByName ?? "—", when: formatWhen(w.requestedAt, dates) })}</p>
         </div>
         <WriteOffStatus status={w.status} text={text} />
       </div>
@@ -86,7 +86,7 @@ async function WriteOffContent({ params }: Pick<PageProps<"/inventory/write-offs
         <span>
           <span className="block font-semibold">{banner.title}</span>
           {banner.by && w.decidedAt && (
-            <span className="block">{fill(banner.by, { name: w.decidedByName ?? "—", when: formatWhen(w.decidedAt, lang) })}</span>
+            <span className="block">{fill(banner.by, { name: w.decidedByName ?? "—", when: formatWhen(w.decidedAt, dates) })}</span>
           )}
           {w.decisionNote && <span className="block">{fill(text.decisionNote, { note: w.decisionNote })}</span>}
           {pending && <span className="block">{mine && canApprove && me.role !== "super_admin" ? text.ownNote : text.waitNote}</span>}
@@ -111,7 +111,7 @@ async function WriteOffContent({ params }: Pick<PageProps<"/inventory/write-offs
             <Item label={text.colQty} value={qty} strong />
             <Item label={text.place} value={w.placeName} />
             <Item label={text.batch} value={w.batchNo ? `${w.batchNo}${w.batchCode ? ` (${w.batchCode})` : ""}` : text.noBatch} />
-            {expires && <Item label={text.expires} value={formatExpiry(expires, lang)} />}
+            {expires && <Item label={text.expires} value={formatExpiry(expires, dates)} />}
             <Item label={text.reason} value={text.reasons[w.reason]} />
             {w.note && <Item label={text.note} value={w.note} />}
           </dl>
