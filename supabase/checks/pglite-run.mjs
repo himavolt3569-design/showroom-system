@@ -1,4 +1,4 @@
-// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a, T23b, T23c, T24, T25, T14, T18 and T19 add their own). Docker is not
+// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a, T23b, T23c, T24, T25, T14, T18, T19 and T20 add their own). Docker is not
 // running here, so migrations are tested on PGlite instead of `supabase start`.
 //   cd <scratch folder> && npm i @electric-sql/pglite@0.3
 //   cp <repo>/supabase/checks/pglite-run.mjs . && node pglite-run.mjs <repo>/supabase/migrations
@@ -1992,6 +1992,54 @@ await check("the company header for the public link; changes are logged for Prem
   const row = (await q(null, `select updated_by, updated_at from public.price_list_link`))[0];
   ok("updated by Prem Sir", row.updated_by === U.admin && row.updated_at !== null);
   ok("the Salesman (records.view off) can't read it in the log", (await q("sales", `select 1 from public.audit_log where table_name = 'price_list_link'`)).length === 0);
+});
+
+// ---------------------------------------------------------------- T20 the dashboard: profit_by_product()
+
+const productProfit = async (q, who, from, to = null, place = null, limit = 5) =>
+  (await q(who, `select public.profit_by_product($1, $2, $3, $4) as r`, [from, to, place, limit]))[0].r;
+
+await check("profit_by_product(): per product after discount and VAT, at today's cost; no-cost lines left out", async ({ q }) => {
+  const { wh, sr } = await places(q);
+  const soap = (await q(null, `insert into public.products (name, category_id) values ('Lux', $1) returning id`, [cat]))[0].id;
+  const S3 = (await q(null, `insert into public.product_variants (product_id, size, unit) values ($1, '100g', 'piece') returning id`, [soap]))[0].id;
+  await q("admin", `insert into public.product_costs (variant_id, cost_paisa) values ($1, 3000), ($2, 9000)`, [S1, S3]);
+  const at = "2026-12-15T10:00:00+05:45";
+  // Harpic 500ml: 2 for Rs 100, Rs 10 off → Rs 90 in, cost Rs 60 → Rs 30.
+  await rawSale(q, { at, place: sr.id, lines: [{ variant: S1, qty: 2, line: 10000 }], discount: 1000 });
+  // Harpic 500ml: 2 for Rs 113 with Rs 13 VAT → Rs 100 in, cost Rs 60 → Rs 40. Harpic 1L has no cost: left out.
+  await rawSale(q, { at, place: sr.id, lines: [{ variant: S1, qty: 2, line: 11300 }, { variant: S2, qty: 1, line: 15000 }], vat: 1300 });
+  // Lux: 1 for Rs 80, cost Rs 90 → a Rs 10 loss, at the warehouse.
+  await rawSale(q, { at, place: wh.id, lines: [{ variant: S3, qty: 1, line: 8000 }] });
+  // Cancelled: left out.
+  await rawSale(q, { at, place: sr.id, lines: [{ variant: S1, qty: 9, line: 90000 }], cancelled: true });
+  const r = await productProfit(q, "admin", "2026-12-15T00:00:00+05:45");
+  // The 2nd bill brings in Rs 250 for Rs 263 of lines: Harpic 500ml's share is 11300 × 25000 / 26300.
+  const share = Math.round(11300 * 25000 / 26300);
+  ok("cost of the costed lines", Number(r.cost) === 6000 + 6000 + 9000, JSON.stringify(r));
+  ok("sales of the costed lines", Number(r.sales) === 9000 + share + 8000, r.sales);
+  ok("profit overall", Number(r.profit) === 3000 + (share - 6000) - 1000, r.profit);
+  ok("one line without a cost", Number(r.no_cost) === 1, r.no_cost);
+  ok("Harpic first, Lux last with a loss", r.top.length === 2 && r.top[0].product_id === prod && r.top[0].product_name === "Harpic"
+    && Number(r.top[0].qty) === 4 && Number(r.top[0].cost) === 12000 && r.top[1].product_id === soap && Number(r.top[1].profit) === -1000, JSON.stringify(r.top));
+  const showroom = await productProfit(q, "admin", "2026-12-15T00:00:00+05:45", null, sr.id);
+  ok("one place: the warehouse's Lux left out", showroom.top.length === 1 && showroom.top[0].product_id === prod, JSON.stringify(showroom.top));
+  ok("limit 1", (await productProfit(q, "admin", null, null, null, 1)).top.length === 1);
+  const none = await productProfit(q, "admin", "2027-01-01T00:00:00+05:45");
+  ok("nothing yet: zeros", Number(none.sales) === 0 && Number(none.cost) === 0 && Number(none.profit) === 0 && Number(none.no_cost) === 0 && none.top.length === 0, JSON.stringify(none));
+});
+
+await check("profit_by_product(): Super Admin only", async ({ q, err }) => {
+  for (const who of ["manager", "store", "accountant", "sales"]) {
+    const e = await err(who, `select public.profit_by_product(null, null, null, 5)`);
+    ok(`${who}: refused`, /not_allowed/.test(e ?? ""), e);
+  }
+  await grant(q, "manager", "sales.view_all");
+  ok("not even with See everyone's sales", /not_allowed/.test((await err("manager", `select public.profit_by_product(null)`)) ?? ""));
+  ok("not logged in: refused", /not_allowed/.test((await err(null, `select public.profit_by_product(null)`)) ?? ""));
+  ok("anon can't call it", (await q(null, `select has_function_privilege('anon', 'public.profit_by_product(timestamptz, timestamptz, uuid, integer)', 'execute') as x`))[0].x === false);
+  ok("a bad limit", /bad_limit/.test((await err("admin", `select public.profit_by_product(null, null, null, 0)`)) ?? ""));
+  ok("too many", /bad_limit/.test((await err("admin", `select public.profit_by_product(null, null, null, 51)`)) ?? ""));
 });
 
 console.log(`${passed} passed, ${failed} failed`);

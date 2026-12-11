@@ -12,7 +12,7 @@ The plan and the reasons behind it are in [plan.md](plan.md). Work top to bottom
 
 **Build order (changed 2026-12-08, client's request, developer's OK):** Prem Sir wants sales, item and purchase entry, categories, the counter (POS) and barcodes next, and a sales dashboard for each staff member. He has his own showroom and no external shops yet, so an internet-only showroom counter moves up from Phase 3. Task numbers stay the same; work in this order:
 
-> T7 → T8 → T9 → T10 → T11 → T12 → T13 → **T15** → T16 → T17 → **T23 (counter)** → **T24 (staff sales dashboard)** → **T25 (alerts, added 2026-12-09)** → **T14** → **T18** → **T19** → **T20 (next)** → T21 → T22
+> T7 → T8 → T9 → T10 → T11 → T12 → T13 → **T15** → T16 → T17 → **T23 (counter)** → **T24 (staff sales dashboard)** → **T25 (alerts, added 2026-12-09)** → **T14** → **T18** → **T19** → **T20** → **T21 (next)** → T22
 
 **Added 2026-12-09 (client, via the developer):** a "big supermarket" counter: scan again and again with any phone camera (Android or iPhone), expiry and price on each line, change to give back, the receipt prints on Sell, stock drops at once, everything logged; alerts for the showroom. Written into T17, T23 and the new **T25**. Agents seeing their shops' sales and stock (with Prem Sir's switch) stays in Phase 2; the external shops' counter stays in Phase 3. T25's place in the order is a best guess.
 
@@ -445,8 +445,10 @@ The developer will show these to Prem Sir once there is more to see and bring ba
 **Depends on:** T10. **Size:** M
 
 ### T20. Super Admin dashboard: stock value, low stock, expiring soon, profit
-- [ ] Matches the Dashboard mockup layout. Sales boxes show real showroom sales (from T23); branch and customer boxes say "Coming in Phase 2".
-- [ ] Profit shows Rs and % on cost, per product and overall, to Super Admin only.
+- [x] Matches the Dashboard mockup layout. Sales boxes show real showroom sales (from T23); branch and customer boxes say "Coming in Phase 2".
+- [x] Profit shows Rs and % on cost, per product and overall, to Super Admin only.
+
+**T20 built 2026-12-11:** developer's answers: Prem Sir sees all of it, staff only the boxes their permissions allow (never cost, profit or stock value); today by default with the period picker; stock value at cost and at selling price; a "Top Products by Profit" box; 5 rows per list; one "Needs Your OK" box. Migration `20261211090000_dashboard.sql` (**pushed** with OK; 17 new PGlite checks, 744 in all): `profit_by_product(from, to, place, limit)`, Super Admin only, worked out as `sales_summary()` (after discount and VAT, today's cost, no-cost lines left out and counted). App: `src/lib/dashboard.ts` (`loadProductProfit`), `pctOnCost()` in `src/lib/profit.ts` (+ tests), `src/app/(app)/dashboard-ui.tsx` (`BoxRow`, `ProfitTable`, `PlacesTable`, `TopTiles`, `StockAlerts`, `ExpiringList`, `WaitingBox`), `/` (`src/app/(app)/page.tsx`) copying `project/Main.dc.html` row by row: cards Total Sales / Total Stock Value / Total Customers ("Coming in Phase 2") / Total Profit (staff: Items in Stock and Bills), each opening its page with the period and place (developer's ask, 2026-12-11); the mockup's three banners hold Top Products by Profit (staff: Payment Methods), Expiring Soon and Needs Your OK. Rows with fewer boxes share the width evenly (`BoxRow`). Left out: the mockup's **Export Report** button (no export exists yet). The T24 chart's last-value label now sits below the point when the point is at the top. `e2e/dashboard.spec.ts` (3 laptop tests); `login` and `staff` specs now look for "Welcome Back, …"; 446 unit tests.
 
 **Depends on:** T11, T13. **Size:** M
 

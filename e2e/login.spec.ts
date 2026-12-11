@@ -30,7 +30,7 @@ test("log in → home → log out", async ({ page, isMobile }) => {
 
   await logIn(page);
   await expect(page).toHaveURL("/");
-  await expect(page.getByRole("heading", { name: "Welcome back!" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /^Welcome Back, / })).toBeVisible();
 
   if (isMobile) {
     await page.getByRole("button", { name: "More" }).click();

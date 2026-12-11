@@ -77,7 +77,8 @@ export function SalesChart({ points, title, label, text }: { points: TrendPoint[
   const pill = rs(last.total ?? 0);
   const pillW = pill.length * 7.6 + 18;
   const pillX = Math.min(Math.max(x(lastIndex) - pillW / 2, x0), x1 - pillW);
-  const pillY = Math.max(y(last.total ?? 0) - 38, 0);
+  // Above the last point, or below it when it is at the top (never over the dot).
+  const pillY = y(last.total ?? 0) - 38 >= 0 ? y(last.total ?? 0) - 38 : y(last.total ?? 0) + 12;
   return (
     <Panel icon={ChartColumn} title={title} aside={legend} className="md:col-span-2 2xl:col-span-1">
       <svg viewBox="0 0 560 240" role="img" aria-label={label} className="mt-2 block h-auto max-h-72 w-full">

@@ -86,7 +86,7 @@ test("add or reset staff → first login asks for a new password → switch off 
   await staff.getByLabel("Type it again").fill(ownPassword);
   await staff.getByRole("button", { name: "Save password" }).click();
   await expect(staff).toHaveURL("/");
-  await expect(staff.getByRole("heading", { name: "Welcome back!" })).toBeVisible();
+  await expect(staff.getByRole("heading", { level: 1, name: /^Welcome Back, / })).toBeVisible();
 
   // Staff can't open the Staff page.
   await staff.goto("/settings/staff");

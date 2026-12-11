@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { overallProfit, profitOnCost } from "./profit";
+import { overallProfit, pctOnCost, profitOnCost } from "./profit";
 
 // Spec section "Profit": profit % is "profit on cost" = (selling − cost) ÷ cost × 100.
 // Money is whole paisa (Rs 50 = 5000).
@@ -87,5 +87,19 @@ describe("overallProfit", () => {
   it("nothing with a cost and a price → null", () => {
     expect(overallProfit([])).toBeNull();
     expect(overallProfit([{ cost: null, price: 7000, qty: 1 }])).toBeNull();
+  });
+});
+
+describe("pctOnCost", () => {
+  it("is profit ÷ cost × 100, one decimal", () => {
+    expect(pctOnCost(2000, 5000)).toBe(40);
+    expect(pctOnCost(1000, 3000)).toBe(33.3);
+  });
+  it("shows a loss as minus", () => {
+    expect(pctOnCost(-1000, 9000)).toBe(-11.1);
+  });
+  it("has no % without a cost", () => {
+    expect(pctOnCost(500, 0)).toBeNull();
+    expect(pctOnCost(500, -1)).toBeNull();
   });
 });

@@ -25,6 +25,12 @@ const pctOf = (profit: number, cost: number) => {
   return (Math.sign(tenths) * Math.round(Math.abs(tenths))) / 10 || 0;
 };
 
+/** Profit as % on cost, one decimal. Null when there is no cost to divide by. */
+export function pctOnCost(profit: number, cost: number): number | null {
+  if (!real(cost) || !Number.isFinite(profit)) return null;
+  return pctOf(profit, cost);
+}
+
 /** Profit on one piece. Null when the cost or the selling price is missing or zero. */
 export function profitOnCost(cost: number | null | undefined, price: number | null | undefined): Profit | null {
   if (!real(cost) || !real(price)) return null;
