@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
 import { canSeeCosts } from "@/lib/costs";
 import { messagesFor } from "@/lib/i18n";
-import { getLang } from "@/lib/i18n-server";
+import { getDates } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
 import { emptySize } from "@/lib/validation/product";
 import { ProductForm } from "../product-form";
@@ -19,10 +19,10 @@ export default function NewProductPage() {
 }
 
 async function NewProductContent() {
-  const lang = await getLang();
-  const messages = messagesFor(lang);
+  const dates = await getDates();
+  const messages = messagesFor(dates.lang);
   const text = messages.products;
-  const [canEdit, canPrice, showCost] = await Promise.all([can("products.edit"), can("prices.edit"), canSeeCosts()]);
+  const [canEdit, canPrice, showCost, canStock] = await Promise.all([can("products.edit"), can("prices.edit"), canSeeCosts(), can("stock.move")]);
 
   return (
     <div className="mx-auto w-full max-w-4xl">
@@ -40,6 +40,8 @@ async function NewProductContent() {
           {...(await loadChoices())}
           canPrice={canPrice}
           showCost={showCost}
+          canStock={canStock}
+          dates={dates}
           text={text}
           catalogText={messages.catalog}
         />

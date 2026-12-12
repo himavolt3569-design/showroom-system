@@ -70,6 +70,7 @@ async function ProductContent({ params, searchParams }: Pick<PageProps<"/invento
   );
   const added = typeof query.added === "string" && query.added === product.code;
   const photoFailed = added && query.photo === "failed";
+  const stockFailed = added && query.stock === "failed";
 
   return (
     <div className="mx-auto w-full max-w-4xl">
@@ -88,12 +89,12 @@ async function ProductContent({ params, searchParams }: Pick<PageProps<"/invento
           {fill(text.added, { code: product.code })}
         </p>
       )}
-      {photoFailed && (
-        <p role="alert" className="mb-4 flex items-center gap-2 rounded-control bg-warning-bg px-4 py-3 text-body-sm text-warning">
-          <CircleAlert size={18} strokeWidth={2} aria-hidden="true" />
-          {text.photoFailed}
+      {[photoFailed && text.photoFailed, stockFailed && text.stockFailed].filter(Boolean).map((failed) => (
+        <p key={String(failed)} role="alert" className="mb-4 flex items-center gap-2 rounded-control bg-warning-bg px-4 py-3 text-body-sm text-warning">
+          <CircleAlert size={18} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+          {failed}
         </p>
-      )}
+      ))}
 
       {canEdit ? (
         <>
@@ -133,6 +134,8 @@ async function ProductContent({ params, searchParams }: Pick<PageProps<"/invento
             {...(await loadChoices())}
             canPrice={canPrice}
             showCost={showCost}
+            canStock={canMoveStock}
+            dates={dates}
             text={text}
             catalogText={messages.catalog}
           />

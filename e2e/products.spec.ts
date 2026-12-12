@@ -49,6 +49,8 @@ async function setStaffSwitch(key: string, allowed: boolean | null) {
 
 
 const sizeCard = (page: Page, index: number) => page.locator("form ol > li").nth(index);
+/** Opens the folded optional boxes: the product's own, or a size card's. */
+const more = (where: Page | ReturnType<typeof sizeCard>) => where.locator("summary").filter({ hasText: "More:" }).first().click();
 
 test.beforeAll(() => clearTestRows(db));
 test.afterAll(async () => {
@@ -68,6 +70,8 @@ test("Super Admin adds a product with 2 sizes and quantity prices", async ({ pag
   await categoryBox.fill(category);
   await categoryBox.press("Enter");
   await expect(categoryBox).toHaveValue(category);
+  await expect(page.getByLabel("Agent commission (% of MRP) (optional)")).toBeHidden();
+  await more(page);
   const brandBox = page.getByRole("combobox", { name: "Brand (optional)" });
   await brandBox.fill(brand);
   await brandBox.press("Enter");
@@ -75,7 +79,7 @@ test("Super Admin adds a product with 2 sizes and quantity prices", async ({ pag
   await page.getByLabel("Agent commission (% of MRP) (optional)").fill("20");
 
   const first = sizeCard(page, 0);
-  await first.getByLabel("Size", { exact: true }).fill("500ml");
+  await first.getByLabel("Size (optional)", { exact: true }).fill("500ml");
   // The themed dropdown: opens in the top layer, picks with a click.
   await first.getByRole("combobox", { name: "Sold by" }).click();
   // In the top layer, so the bottom tabs and the ＋ button can't cover it.
@@ -92,6 +96,7 @@ test("Super Admin adds a product with 2 sizes and quantity prices", async ({ pag
   await expect(first.getByText("The selling price can't be above the MRP.")).toBeVisible();
   await first.getByLabel("Selling price (Rs)").fill("150");
 
+  await more(first);
   await first.getByRole("button", { name: "Add a quantity price" }).click();
   await first.getByLabel("Pieces").nth(0).fill("2");
   await first.getByLabel("Price for all (Rs)").nth(0).fill("280");
@@ -110,7 +115,7 @@ test("Super Admin adds a product with 2 sizes and quantity prices", async ({ pag
   await subBox.fill(""); // not the product's sub-category, only a size to pick
   await second.getByRole("button", { name: `Pick from ${category} sub-categories (1)` }).click();
   await second.getByRole("button", { name: "1L", exact: true }).click();
-  await expect(second.getByLabel("Size", { exact: true })).toHaveValue("1L");
+  await expect(second.getByLabel("Size (optional)", { exact: true })).toHaveValue("1L");
   // Picking a size also sets how it is sold: "1L" → Litre.
   await expect(second.getByRole("combobox", { name: "Sold by" })).toHaveText("Litre");
   await second.getByLabel("MRP (Rs)").fill("300");
@@ -126,7 +131,7 @@ test("Super Admin adds a product with 2 sizes and quantity prices", async ({ pag
     context.fillRect(0, 0, 1200, 1200);
     return canvas.toDataURL("image/png").split(",")[1];
   });
-  await page.getByLabel("Upload from device", { exact: true }).setInputFiles({ name: "bottle.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  await page.getByLabel("Add a photo", { exact: true }).setInputFiles({ name: "bottle.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
   await expect(page.getByText("The photo is saved together with the product.")).toBeVisible();
   await expect(page.getByRole("img", { name: product })).toHaveAttribute("src", /^blob:/);
 
@@ -169,7 +174,8 @@ test("removing a size on the edit page deletes it; deleting the product moves it
 
   // Remove the photo: saved at once on a saved product.
   await page.getByRole("button", { name: "Remove photo" }).click();
-  await expect(page.getByText("No photo yet. Find a free photo online")).toBeVisible();
+  await expect(page.getByLabel("Add a photo", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Find photos online" })).toHaveCount(0);
 
   await sizeCard(page, 1).getByRole("button", { name: /Remove this size/ }).click();
   await page.getByRole("button", { name: "Save product" }).click();
@@ -180,7 +186,7 @@ test("removing a size on the edit page deletes it; deleting the product moves it
 
   // A size added on the edit page, saved twice, is there once (the form learns its id).
   await page.getByRole("button", { name: "Add another size" }).click();
-  await sizeCard(page, 1).getByLabel("Size", { exact: true }).fill("2L");
+  await sizeCard(page, 1).getByLabel("Size (optional)", { exact: true }).fill("2L");
   await page.getByRole("button", { name: "Save product" }).click();
   await expect(sizeCard(page, 1).getByText(/Our code P\d{4}-\d/)).toBeVisible();
   await page.getByRole("button", { name: "Save product" }).click();
@@ -224,10 +230,93 @@ test("staff: see-only gets a read-only page; edit without prices gets locked pri
   await page.reload();
   await expect(page.getByText("Prices need \"Change prices\".", { exact: false })).toBeVisible();
   await expect(sizeCard(page, 0).getByLabel("MRP (Rs)")).toBeDisabled();
-  await sizeCard(page, 0).getByLabel("Size", { exact: true }).fill("125g");
+  await sizeCard(page, 0).getByLabel("Size (optional)", { exact: true }).fill("125g");
   await page.getByRole("button", { name: "Save product" }).click();
   await expect(page.getByRole("main").getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
   const { data: size } = await db.from("product_variants").select("size, mrp_paisa").eq("product_id", soap!.id).is("deleted_at", null).single();
   expect(size).toEqual({ size: "125g", mrp_paisa: 5000 });
   await page.context().close();
+});
+
+test("stock typed on the product form can be sold at once; saving again doesn't add it twice", async ({ page }) => {
+  const name = "E2E Stocked Biscuit";
+  const shots = process.env.SHOTS_DIR;
+  const onHand = async () => {
+    const { data } = await db.from("products").select("product_variants(size, stock_movements(qty), product_batches(batch_no, expires_on))").eq("name", name).is("deleted_at", null).single();
+    const sizes = data!.product_variants as unknown as { size: string; stock_movements: { qty: number }[]; product_batches: { batch_no: string; expires_on: string }[] }[];
+    return Object.fromEntries(sizes.map((s) => [s.size, { qty: s.stock_movements.reduce((n, m) => n + m.qty, 0), batches: s.product_batches }]));
+  };
+  await logInAsAdmin(page);
+  await page.goto("/inventory/products/new");
+  await page.getByLabel("Product name").fill(name);
+  const categoryBox = page.getByRole("combobox", { name: "Category", exact: true });
+  await categoryBox.fill(category);
+  await categoryBox.press("Enter");
+  await expect(categoryBox).toHaveValue(category);
+  const first = sizeCard(page, 0);
+  await first.getByLabel("Size (optional)", { exact: true }).fill("Small");
+  await first.getByLabel("MRP (Rs)").fill("25");
+  await first.getByLabel("Selling price (Rs)").fill("20");
+
+  // An expiry date needs a batch number; nothing is saved until it is right.
+  await first.getByLabel("Stock now (Piece)").fill("45");
+  await more(first);
+  await first.getByLabel("Expiry date").fill("2031-06-30");
+  await first.locator("summary").click(); // folded again: the mistake opens it by itself
+  await expect(first.getByLabel("Expiry date")).toBeHidden();
+  await page.getByRole("button", { name: "Save product" }).click();
+  await expect(first.getByLabel("Batch number")).toBeVisible();
+  await expect(first.getByText("Type the batch number (up to 40 letters).")).toBeVisible();
+  await first.getByLabel("Batch number").fill("E2E BISC 1");
+  if (shots) {
+    await first.getByLabel("Stock now (Piece)").evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await page.screenshot({ path: `${shots}/add-stock-laptop.png` });
+    await page.setViewportSize({ width: 360, height: 800 });
+    await first.getByLabel("Stock now (Piece)").evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await page.screenshot({ path: `${shots}/add-stock-phone.png` });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    await page.setViewportSize({ width: 1280, height: 720 });
+  }
+  await page.getByRole("button", { name: "Save product" }).click();
+  await expect(page).toHaveURL(/\/inventory\/products\/[0-9a-f-]{36}\?added=P\d{4}$/);
+  const productUrl = page.url().split("?")[0];
+  expect(await onHand()).toEqual({ Small: { qty: 45, batches: [{ batch_no: "E2E BISC 1", expires_on: "2031-06-30" }] } });
+
+  // Straight to the counter.
+  await page.goto("/pos");
+  const tile = page.getByRole("main").getByRole("button", { name: new RegExp(`^${name}`) });
+  await expect(tile).toContainText("45 left");
+  await tile.click();
+  await expect(page.getByRole("complementary", { name: "Current Bill (1)" })).toContainText(name);
+
+  // Editing: a saved size has no stock box, a new one does. Save twice: added once.
+  await page.goto(productUrl);
+  await expect(sizeCard(page, 0).getByLabel("Stock now (Piece)")).toHaveCount(0);
+  await page.getByRole("button", { name: "Add another size" }).click();
+  const second = sizeCard(page, 1);
+  await second.getByLabel("Size (optional)", { exact: true }).fill("Big");
+  await second.getByLabel("Stock now (Piece)").fill("12");
+  await page.getByRole("button", { name: "Save product" }).click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  await expect(second.getByLabel("Stock now (Piece)")).toHaveCount(0);
+  await more(second);
+  await second.getByLabel("Low stock at").fill("5");
+  await page.getByRole("button", { name: "Save product" }).click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  expect(await onHand()).toMatchObject({ Small: { qty: 45 }, Big: { qty: 12, batches: [] } });
+});
+
+test("without \"Move stock\" the product form has no stock box", async ({ browser }) => {
+  await setStaffSwitch("products.edit", true);
+  await setStaffSwitch("stock.move", false);
+  try {
+    const page = await logInAsStaff(browser);
+    await page.goto("/inventory/products/new");
+    await expect(sizeCard(page, 0).getByLabel("Size (optional)", { exact: true })).toBeVisible();
+    await expect(sizeCard(page, 0).getByLabel("Stock now (Piece)")).toHaveCount(0);
+    await page.context().close();
+  } finally {
+    await setStaffSwitch("products.edit", null);
+    await setStaffSwitch("stock.move", null);
+  }
 });

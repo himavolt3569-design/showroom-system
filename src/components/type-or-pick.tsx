@@ -122,8 +122,8 @@ export function TypeOrPick<T extends NamedOption>({
 
   return (
     <div className="relative">
-      <label htmlFor={id} className="text-label">{label}</label>
-      <div className="relative mt-1">
+      <label htmlFor={id} className="block text-label">{label}</label>
+      <div className="relative mt-1.5">
         <Search size={18} strokeWidth={1.9} aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-text-muted" />
         <input
           ref={input}

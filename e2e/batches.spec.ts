@@ -129,6 +129,7 @@ test("batches on the product page, and Expired / Expiring soon on Expiry Alerts"
 
   // With 10 warning days, the 20-day batch is no longer "soon".
   await page.goto(`/inventory/products/${productId}`);
+  await page.locator("summary").filter({ hasText: "More: brand" }).click();
   await page.getByLabel("Warn before expiry (days)").fill("10");
   await page.getByRole("button", { name: "Save product" }).click();
   await expect(page.getByRole("main").getByRole("status").filter({ hasText: "Saved." })).toBeVisible();

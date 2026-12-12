@@ -3,8 +3,9 @@
 // The form sends text as typed; this turns it into what save_product() takes.
 
 import { tidyName } from "../catalog-rules";
-import { checkWarnDays } from "./batch";
-import { checkLowStock } from "./stock";
+import { checkBatch, checkWarnDays } from "./batch";
+import { checkLowStock, type StockPayload } from "./stock";
+import { MAX_MOVE_QTY } from "../stock-rules";
 import { isUnit, MAX_SET_QTY, MAX_SETS, PACK_UNITS, rsToPaisa, type QtyPrice, type Unit } from "../product-rules";
 
 export const PRODUCT_NAME_MAX = 100;
@@ -26,6 +27,10 @@ export type SizeForm = {
   cost?: string;
   /** Low on stock at or below this many (T13). Empty = 10. */
   lowStock?: string;
+  /** What is in stock now: only for a size that isn't saved yet. Empty = none. */
+  stockQty?: string;
+  stockBatch?: string;
+  stockExpiry?: string;
 };
 
 /** A new, empty size row. */
@@ -48,7 +53,7 @@ export type ProductProblem = "badName" | "noCategory" | "badDescription" | "badC
 export type SizeProblem =
   | "badSize" | "sameSize" | "badUnit" | "badPackSize" | "badMrp" | "badPrice" | "priceNeedsMrp" | "priceAboveMrp"
   | "badBarcode" | "sameBarcode" | "badQtyPrice" | "setNeedsPrice" | "setAboveMrp" | "setDearer" | "sameSetQty"
-  | "badCost" | "badLowStock";
+  | "badCost" | "badLowStock" | "badStockQty" | "badBatchNo" | "badExpiry";
 
 /** What save_product() takes (supabase/migrations/*_products.sql). */
 export type ProductPayload = {
@@ -76,8 +81,12 @@ export type ProductPayload = {
   }[];
 };
 
+/** Stock to add for one new size, as move_stock() takes it (without the size's id). */
+export type FirstStock = Pick<StockPayload, "qty" | "new_batch">;
+
 export type ProductCheck =
-  | { ok: true; payload: ProductPayload }
+  /** `stock`: per size in form order, null = none. Only when asked for. */
+  | { ok: true; payload: ProductPayload; stock?: (FirstStock | null)[] }
   | { ok: false; problems: ProductProblem[]; sizeProblems: SizeProblem[][] };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -92,9 +101,10 @@ const uuidOrNull = (value: string) => (UUID.test(value.trim()) ? value.trim() : 
  * MRP, selling price, set prices and commission are not checked, and are sent
  * empty; the database keeps the ones already saved. With `costs` true (Super
  * Admin only, decided on the server) each size's cost is checked and sent;
- * otherwise no cost is sent at all, whatever the form holds.
+ * otherwise no cost is sent at all, whatever the form holds. With `stock` true
+ * (the person may move stock), each new size's first stock is checked too.
  */
-export function checkProduct(form: ProductForm, { prices, costs = false }: { prices: boolean; costs?: boolean }): ProductCheck {
+export function checkProduct(form: ProductForm, { prices, costs = false, stock = false }: { prices: boolean; costs?: boolean; stock?: boolean }): ProductCheck {
   const problems: ProductProblem[] = [];
   const name = tidyName(form.name ?? "");
   if (!name || name.length > PRODUCT_NAME_MAX) problems.push("badName");
@@ -121,6 +131,7 @@ export function checkProduct(form: ProductForm, { prices, costs = false }: { pri
   const barcodes = sizes.map((s) => (s.barcode ?? "").trim());
 
   const variants: ProductPayload["variants"] = [];
+  const firstStock: (FirstStock | null)[] = [];
   const sizeProblems = sizes.map((s, index) => {
     const found: SizeProblem[] = [];
     const size = tidyName(s.size ?? "");
@@ -182,6 +193,10 @@ export function checkProduct(form: ProductForm, { prices, costs = false }: { pri
     const lowStock = checkLowStock(s.lowStock ?? "");
     if (lowStock === null) found.push("badLowStock");
 
+    const first = stock && !s.id ? checkFirstStock(s) : { stock: null, problems: [] };
+    found.push(...first.problems);
+    firstStock.push(first.stock);
+
     variants.push({
       ...(s.id && UUID.test(s.id) ? { id: s.id } : {}),
       size: size || null,
@@ -211,5 +226,25 @@ export function checkProduct(form: ProductForm, { prices, costs = false }: { pri
       expiry_warn_days: warnDays!,
       variants,
     },
+    ...(stock ? { stock: firstStock } : {}),
   };
+}
+
+/** A new size's stock as typed. A batch number is needed only with an expiry date, as on the Stock page. */
+function checkFirstStock(s: SizeForm): { stock: FirstStock | null; problems: SizeProblem[] } {
+  const qtyText = (s.stockQty ?? "").trim();
+  const hasBatch = Boolean((s.stockBatch ?? "").trim() || (s.stockExpiry ?? "").trim());
+  if (/^0*$/.test(qtyText) && !hasBatch) return { stock: null, problems: [] };
+
+  const problems: SizeProblem[] = [];
+  const qty = WHOLE.test(qtyText) ? Number(qtyText) : NaN;
+  if (!(qty >= 1 && qty <= MAX_MOVE_QTY)) problems.push("badStockQty");
+  if (!hasBatch) return { stock: problems.length ? null : { qty }, problems };
+
+  // The size has no id yet, so any valid one stands in for it.
+  const batch = checkBatch({ variantId: "00000000-0000-4000-8000-000000000000", batchNo: s.stockBatch ?? "", expiresOn: s.stockExpiry ?? "", warrantyMonths: "" });
+  if (!batch.ok) problems.push(...batch.problems.filter((p) => p === "badBatchNo" || p === "badExpiry"));
+  if (problems.length || !batch.ok) return { stock: null, problems };
+  const { batch_no, expires_on, warranty_months } = batch.payload;
+  return { stock: { qty, new_batch: { batch_no, expires_on, warranty_months } }, problems };
 }

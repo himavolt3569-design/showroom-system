@@ -8,10 +8,9 @@ import type { PhotoCredit } from "@/lib/photo-search";
 import type { PhotoProblem, SearchResult } from "@/app/(app)/inventory/photo-actions";
 import { secondaryButton } from "@/app/(app)/settings/staff/staff-ui";
 
-// The photo card for categories (T8) and products: find a free photo online
-// (CC0 / public domain only), upload one from the device, or remove it. What
-// happens with the choice is up to the caller: save it now (an existing
-// category or product), or keep it until the new product is saved.
+// The photo card for categories (T8): find a free photo online (CC0 / public
+// domain only), upload one from the device, or remove it. The caller saves the
+// choice. Products have their own, simpler box (products/product-photo.tsx).
 
 type Text = Messages["catalog"];
 
@@ -59,15 +58,11 @@ type Props = {
   canEdit: boolean;
   /** Shown when there is no photo yet. */
   emptyText: string;
-  /** "wide" for category tiles (3:2), "square" for products. */
-  shape?: "wide" | "square";
-  /** Extra line under the photo, e.g. "Saved with the product". */
-  hint?: string;
   handlers: PhotoHandlers;
   text: Text;
 };
 
-export function PhotoPicker({ name, query, photoUrl, credit, canEdit, emptyText, shape = "wide", hint, handlers, text }: Props) {
+export function PhotoPicker({ name, query, photoUrl, credit, canEdit, emptyText, handlers, text }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [picking, setPicking] = useState(false);
   const [words, setWords] = useState(query);
@@ -78,7 +73,6 @@ export function PhotoPicker({ name, query, photoUrl, credit, canEdit, emptyText,
   const [chosen, setChosen] = useState<string | null>(null);
 
   const problem = (reason: PhotoProblem | null) => setNote(reason ? (text[PROBLEM[reason]] as string) : null);
-  const box = shape === "square" ? "aspect-square" : "aspect-[3/2]";
 
   function search(forWords = words) {
     setNote(null);
@@ -128,8 +122,8 @@ export function PhotoPicker({ name, query, photoUrl, credit, canEdit, emptyText,
         {text.photoTitle}
       </h2>
 
-      <div className={`grid gap-4 ${shape === "square" ? "sm:grid-cols-[11rem_minmax(0,1fr)]" : "sm:grid-cols-[16rem_minmax(0,1fr)]"}`}>
-        <div className={`relative ${box} overflow-hidden rounded-control bg-green-tint max-sm:max-w-56`}>
+      <div className="grid gap-4 sm:grid-cols-[16rem_minmax(0,1fr)]">
+        <div className="relative aspect-[3/2] overflow-hidden rounded-control bg-green-tint max-sm:max-w-56">
           {photoUrl ? (
             // Our own small public file, or a local preview (blob:); a plain img is right here.
             // eslint-disable-next-line @next/next/no-img-element
@@ -159,7 +153,6 @@ export function PhotoPicker({ name, query, photoUrl, credit, canEdit, emptyText,
           ) : (
             !photoUrl && <p className="text-body-sm text-text-muted">{emptyText}</p>
           )}
-          {hint && <p className="mt-1 text-caption text-text-muted">{hint}</p>}
           {canEdit && (
             <div className="mt-3 flex flex-wrap gap-2">
               <button
@@ -247,7 +240,7 @@ export function PhotoPicker({ name, query, photoUrl, credit, canEdit, emptyText,
             <div aria-busy="true">
               <p role="status" className="mt-3 text-body-sm text-text-muted">{text.searching}</p>
               <ul className="mt-3 grid animate-pulse grid-cols-2 gap-3 sm:grid-cols-3">
-                {Array.from({ length: 6 }, (_, i) => <li key={i} className={`${box} rounded-control bg-divider`} />)}
+                {Array.from({ length: 6 }, (_, i) => <li key={i} className="aspect-[3/2] rounded-control bg-divider" />)}
               </ul>
             </div>
           )}
@@ -262,7 +255,7 @@ export function PhotoPicker({ name, query, photoUrl, credit, canEdit, emptyText,
                     disabled={saving}
                     aria-label={fill(text.usePhoto, { title: photo.title || words })}
                     title={photo.title}
-                    className={`group relative block ${box} w-full overflow-hidden rounded-control bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green disabled:cursor-wait`}
+                    className="group relative block aspect-[3/2] w-full overflow-hidden rounded-control bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green disabled:cursor-wait"
                   >
                     {/* Shown straight from Openverse while choosing; the chosen one is copied to our storage. */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}

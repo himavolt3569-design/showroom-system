@@ -4,12 +4,12 @@ import { Check, ChevronDown, CircleAlert, CircleCheck, ListChecks, Lock, Plus, T
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type ReactNode } from "react";
-import { PhotoPicker, type PhotoHandlers } from "@/components/photo-picker";
 import { Select } from "@/components/select";
 import { TypeOrPick } from "@/components/type-or-pick";
 import { nameKey, type NamedOption } from "@/lib/catalog-rules";
+import type { Dates } from "@/lib/dates";
+import { formatExpiry, parseDay } from "@/lib/expiry";
 import { formatRs } from "@/lib/format";
-import type { OnlinePhoto } from "@/lib/photo-rules";
 import type { PhotoCredit } from "@/lib/photo-search";
 import { fill, type Messages } from "@/lib/i18n";
 import { profitOnCost } from "@/lib/profit";
@@ -17,8 +17,9 @@ import { bestPrice, compareSizes, discountPct, PACK_UNITS, paisaToRs, rsToPaisa,
 import { emptySize, type ProductForm as Form, type ProductProblem, type SizeForm, type SizeProblem } from "@/lib/validation/product";
 import { pickOrAddBrand, pickOrAddCategory, pickOrAddSubCategory, type PickResult } from "../categories/actions";
 import { primaryButton, secondaryButton } from "../../settings/staff/staff-ui";
-import { chooseOnlinePhoto, removePhoto, searchOnlinePhotos, uploadPhoto, type PhotoResult } from "../photo-actions";
+import { removePhoto, uploadPhoto, type PhotoResult } from "../photo-actions";
 import { saveProduct, type SaveProblem } from "./actions";
+import { ProductPhoto } from "./product-photo";
 
 // The add and edit product form (T9). Laid out like the Add Staff form: white
 // cards, labels above fields, one green Save. Sizes are cards inside the
@@ -43,7 +44,7 @@ export type ProductFormStart = {
 };
 
 /** A photo chosen on the Add form, saved right after the product. */
-type PendingPhoto = { kind: "file"; file: File; url: string } | { kind: "online"; photo: OnlinePhoto };
+type PendingPhoto = { file: File; url: string };
 
 type Props = {
   start: ProductFormStart;
@@ -53,6 +54,9 @@ type Props = {
   canPrice: boolean;
   /** Super Admin only (T11): the cost field and profit on cost. */
   showCost?: boolean;
+  /** "Move stock": a new size can get its first stock here. */
+  canStock: boolean;
+  dates: Dates;
   text: Text;
   catalogText: CatalogText;
 };
@@ -64,7 +68,7 @@ let nextKey = 0;
 const key = () => `new-${++nextKey}`;
 
 
-export function ProductForm({ start, categories, subCategories, brands, canPrice, showCost = false, text, catalogText }: Props) {
+export function ProductForm({ start, categories, subCategories, brands, canPrice, showCost = false, canStock, dates, text, catalogText }: Props) {
   const router = useRouter();
   const id = useId();
   const [form, setForm] = useState<Form>(start.form);
@@ -119,7 +123,7 @@ export function ProductForm({ start, categories, subCategories, brands, canPrice
         setSizeProblems([]);
         if (isNew) {
           const photoSaved = newPhoto ? (await savePendingPhoto(result.id, newPhoto)).ok : true;
-          router.push(`/inventory/products/${result.id}?added=${encodeURIComponent(result.code)}${photoSaved ? "" : "&photo=failed"}`);
+          router.push(`/inventory/products/${result.id}?added=${encodeURIComponent(result.code)}${photoSaved ? "" : "&photo=failed"}${result.stockFailed ? "&stock=failed" : ""}`);
         } else {
           // Sizes added just now get their ids, so the next save changes them instead of adding them again.
           if (result.sizes.length === form.sizes.length) {
@@ -127,6 +131,7 @@ export function ProductForm({ start, categories, subCategories, brands, canPrice
             setSizeCodes(Object.fromEntries(result.sizes.map((s) => [s.id, s.code])));
           }
           setSaved(true);
+          if (result.stockFailed) setReason(text.stockFailed);
           router.refresh();
         }
         return;
@@ -139,36 +144,18 @@ export function ProductForm({ start, categories, subCategories, brands, canPrice
 
   const productId = start.form.id;
   const refresh = () => router.refresh();
-  const photoHandlers: PhotoHandlers = productId
-    ? {
-        // A saved product: every choice is saved at once.
-        search: searchOnlinePhotos,
-        choose: async (photo) => problemOf(await chooseOnlinePhoto("products", productId, photo.id), refresh),
-        upload: async (file) => problemOf(await uploadPhoto("products", productId, photoForm(file)), refresh),
-        remove: async () => problemOf(await removePhoto("products", productId), refresh),
-      }
-    : {
-        // A new product: kept here and saved with it.
-        search: searchOnlinePhotos,
-        choose: async (photo) => {
-          setNewPhoto({ kind: "online", photo });
-          return null;
-        },
-        upload: async (file) => {
-          setNewPhoto({ kind: "file", file, url: URL.createObjectURL(file) });
-          return null;
-        },
-        remove: async () => {
-          setNewPhoto(null);
-          return null;
-        },
-      };
-  const shownPhoto = newPhoto ? (newPhoto.kind === "file" ? newPhoto.url : newPhoto.photo.thumb) : start.photoUrl;
-  const shownCredit: PhotoCredit | null = newPhoto
-    ? newPhoto.kind === "online"
-      ? { title: newPhoto.photo.title, creator: newPhoto.photo.creator, license: newPhoto.photo.license, source: newPhoto.photo.source, url: newPhoto.photo.url }
-      : null
-    : start.photoCredit;
+  // A saved product's photo is saved at once; a new one's is kept here and saved with it.
+  const onUpload = async (file: File) => {
+    if (productId) return problemOf(await uploadPhoto("products", productId, photoForm(file)), refresh);
+    setNewPhoto({ file, url: URL.createObjectURL(file) });
+    return null;
+  };
+  const onRemove = async () => {
+    if (productId) return problemOf(await removePhoto("products", productId), refresh);
+    setNewPhoto(null);
+    return null;
+  };
+  const credit = start.photoCredit;
 
   const subOptions = subs.filter((s) => s.categoryId === category?.id);
   // The chosen category's sub-categories, smallest first, to pick as sizes
@@ -185,23 +172,21 @@ export function ProductForm({ start, categories, subCategories, brands, canPrice
       }}
       className="flex flex-col gap-4"
     >
-      <PhotoPicker
+      <ProductPhoto
         name={form.name || text.title}
-        query={form.name}
-        photoUrl={shownPhoto}
-        credit={shownCredit}
-        canEdit
-        shape="square"
-        emptyText={text.photoEmpty}
-        hint={isNew && newPhoto ? text.photoLater : undefined}
-        handlers={photoHandlers}
-        text={catalogText}
+        photoUrl={newPhoto?.url ?? start.photoUrl}
+        credit={credit && start.photoUrl ? fill(catalogText.credit, { title: credit.title || form.name, creator: credit.creator || "—", license: credit.license.toUpperCase(), source: credit.source }) : null}
+        hint={newPhoto ? text.photoLater : text.photoHint}
+        onUpload={onUpload}
+        onRemove={onRemove}
+        text={text}
+        catalogText={catalogText}
       />
 
       <section className="rounded-card bg-surface p-5 shadow-card md:p-6">
         <h2 className="text-heading">{text.detailsTitle}</h2>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
-          <Field id={field("name")} label={text.name} className="md:col-span-2">
+          <Field id={field("name")} label={text.name}>
             <input
               id={field("name")}
               autoComplete="off"
@@ -236,104 +221,100 @@ export function ProductForm({ start, categories, subCategories, brands, canPrice
               }}
             />
           </div>
-
-          <div>
-            <TypeOrPick
-              key={category?.id ?? "none"}
-              label={`${text.subCategory} (${text.optional})`}
-              options={subOptions}
-              text={catalogText.pick}
-              value={subCategory}
-              disabled={!category}
-              placeholder={category ? undefined : text.pickCategoryFirst}
-              onPick={(option) => {
-                setSubCategory(option);
-                setSaved(false);
-              }}
-              onClear={() => setSubCategory(null)}
-              onAdd={async (name) => {
-                if (!category) return null;
-                const option = await addCatalog(() => pickOrAddSubCategory(category.id, name));
-                if (option) {
-                  setSubs((list) => (list.some((s) => s.id === option.id) ? list : [...list, { ...option, categoryId: category.id }]));
-                  setSubCategory(option);
-                }
-                return option;
-              }}
-            />
-          </div>
-
-          <div>
-            <TypeOrPick
-              label={`${text.brand} (${text.optional})`}
-              options={brandList}
-              text={catalogText.pick}
-              value={brand}
-              onPick={(option) => {
-                setBrand(option);
-                setSaved(false);
-              }}
-              onClear={() => setBrand(null)}
-              onAdd={async (name) => {
-                const option = await addCatalog(() => pickOrAddBrand(name));
-                if (option) {
-                  setBrandList((list) => (list.some((b) => b.id === option.id) ? list : [...list, option]));
-                  setBrand(option);
-                }
-                return option;
-              }}
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <span className="text-label">{text.code}</span>
-            <p className="flex h-12 items-center rounded-control bg-surface-muted px-4 text-body font-semibold md:h-11">
-              {start.code ?? <span className="text-body-sm font-normal text-text-muted">{text.codeAuto}</span>}
-            </p>
-          </div>
-
-          <Field id={field("description")} label={`${text.description} (${text.optional})`} className="md:col-span-2">
-            <textarea
-              id={field("description")}
-              rows={2}
-              maxLength={1000}
-              value={form.description}
-              onChange={(e) => set({ description: e.target.value })}
-              aria-invalid={has("badDescription") || undefined}
-              className={`${input} h-auto py-2.5 md:h-auto`}
-            />
-          </Field>
-
-          <Field id={field("commission")} label={`${text.commission} (${text.optional})`} hint={text.commissionHint}>
-            <input
-              id={field("commission")}
-              inputMode="decimal"
-              autoComplete="off"
-              value={form.commissionPct}
-              disabled={!canPrice}
-              onChange={(e) => set({ commissionPct: e.target.value })}
-              aria-invalid={has("badCommission") || undefined}
-              className={input}
-            />
-          </Field>
-
-          <Field id={field("warnDays")} label={text.warnDays} hint={text.warnDaysHint}>
-            <input
-              id={field("warnDays")}
-              inputMode="numeric"
-              autoComplete="off"
-              value={form.expiryWarnDays}
-              onChange={(e) => set({ expiryWarnDays: e.target.value })}
-              aria-invalid={has("badWarnDays") || undefined}
-              className={input}
-            />
-          </Field>
         </div>
+
+        <More label={text.moreProduct} open={problems.some((p) => p === "badDescription" || p === "badCommission" || p === "badWarnDays")}>
+          <div className="grid gap-4 md:grid-cols-2">
+            <div>
+              <TypeOrPick
+                key={category?.id ?? "none"}
+                label={`${text.subCategory} (${text.optional})`}
+                options={subOptions}
+                text={catalogText.pick}
+                value={subCategory}
+                disabled={!category}
+                placeholder={category ? undefined : text.pickCategoryFirst}
+                onPick={(option) => {
+                  setSubCategory(option);
+                  setSaved(false);
+                }}
+                onClear={() => setSubCategory(null)}
+                onAdd={async (name) => {
+                  if (!category) return null;
+                  const option = await addCatalog(() => pickOrAddSubCategory(category.id, name));
+                  if (option) {
+                    setSubs((list) => (list.some((s) => s.id === option.id) ? list : [...list, { ...option, categoryId: category.id }]));
+                    setSubCategory(option);
+                  }
+                  return option;
+                }}
+              />
+            </div>
+
+            <div>
+              <TypeOrPick
+                label={`${text.brand} (${text.optional})`}
+                options={brandList}
+                text={catalogText.pick}
+                value={brand}
+                onPick={(option) => {
+                  setBrand(option);
+                  setSaved(false);
+                }}
+                onClear={() => setBrand(null)}
+                onAdd={async (name) => {
+                  const option = await addCatalog(() => pickOrAddBrand(name));
+                  if (option) {
+                    setBrandList((list) => (list.some((b) => b.id === option.id) ? list : [...list, option]));
+                    setBrand(option);
+                  }
+                  return option;
+                }}
+              />
+            </div>
+
+            <Field id={field("description")} label={`${text.description} (${text.optional})`} className="md:col-span-2">
+              <textarea
+                id={field("description")}
+                rows={2}
+                maxLength={1000}
+                value={form.description}
+                onChange={(e) => set({ description: e.target.value })}
+                aria-invalid={has("badDescription") || undefined}
+                className={`${input} h-auto py-2.5 md:h-auto`}
+              />
+            </Field>
+
+            <Field id={field("commission")} label={`${text.commission} (${text.optional})`} hint={text.commissionHint}>
+              <input
+                id={field("commission")}
+                inputMode="decimal"
+                autoComplete="off"
+                value={form.commissionPct}
+                disabled={!canPrice}
+                onChange={(e) => set({ commissionPct: e.target.value })}
+                aria-invalid={has("badCommission") || undefined}
+                className={input}
+              />
+            </Field>
+
+            <Field id={field("warnDays")} label={text.warnDays} hint={text.warnDaysHint}>
+              <input
+                id={field("warnDays")}
+                inputMode="numeric"
+                autoComplete="off"
+                value={form.expiryWarnDays}
+                onChange={(e) => set({ expiryWarnDays: e.target.value })}
+                aria-invalid={has("badWarnDays") || undefined}
+                className={input}
+              />
+            </Field>
+          </div>
+        </More>
       </section>
 
       <section className="rounded-card bg-surface p-5 shadow-card md:p-6">
         <h2 className="text-heading">{text.sizesTitle}</h2>
-        <p className="mt-1 text-body-sm text-text-muted">{text.sizesText}</p>
         {!canPrice && (
           <p className="mt-3 flex gap-2 rounded-control bg-info-bg px-4 py-3 text-body-sm text-info">
             <Lock size={18} strokeWidth={1.9} aria-hidden="true" className="mt-px shrink-0" />
@@ -351,6 +332,8 @@ export function ProductForm({ start, categories, subCategories, brands, canPrice
               problems={sizeProblems[index] ?? []}
               canPrice={canPrice}
               showCost={showCost}
+              canStock={canStock && !size.id}
+              dates={dates}
               canRemove={form.sizes.length > 1}
               categoryName={category?.name ?? null}
               subSizes={subSizes}
@@ -418,7 +401,7 @@ function problemOf(result: PhotoResult, refresh: () => void) {
 
 /** Saves the photo chosen on the Add form, now that the product exists. */
 function savePendingPhoto(id: string, photo: PendingPhoto): Promise<PhotoResult> {
-  return photo.kind === "file" ? uploadPhoto("products", id, photoForm(photo.file)) : chooseOnlinePhoto("products", id, photo.photo.id);
+  return uploadPhoto("products", id, photoForm(photo.file));
 }
 
 function Field({ id, label, hint, className = "", children }: { id: string; label: string; hint?: string; className?: string; children: ReactNode }) {
@@ -431,8 +414,23 @@ function Field({ id, label, hint, className = "", children }: { id: string; labe
   );
 }
 
-function SizeCard({ index, size, code, problems, canPrice, showCost, canRemove, categoryName, subSizes, takenSizes, text, onChange, onRemove }: {
+/** The optional boxes, folded away (client, 2026-12-12: "too many boxes"). Opens by itself when one of them has a mistake. */
+function More({ label, open, children }: { label: string; open: boolean; children: ReactNode }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <details open={shown || open} onToggle={(e) => setShown(e.currentTarget.open)} className="group mt-4">
+      <summary className="-ml-2 inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-control px-2 text-body-sm font-semibold text-green hover:bg-green-tint [&::-webkit-details-marker]:hidden">
+        <ChevronDown size={17} strokeWidth={2} aria-hidden="true" className="shrink-0 transition-transform duration-150 group-open:rotate-180" />
+        {label}
+      </summary>
+      <div className="mt-2">{children}</div>
+    </details>
+  );
+}
+
+function SizeCard({ index, size, code, problems, canPrice, showCost, canStock, dates, canRemove, categoryName, subSizes, takenSizes, text, onChange, onRemove }: {
   index: number; size: SizeForm; code?: string; problems: SizeProblem[]; canPrice: boolean; showCost: boolean; canRemove: boolean;
+  canStock: boolean; dates: Dates;
   /** The product's category, and its sub-categories to pick a size from. */
   categoryName: string | null; subSizes: string[]; takenSizes: string[];
   text: Text; onChange: (patch: Partial<SizeForm>) => void; onRemove: () => void;
@@ -451,10 +449,12 @@ function SizeCard({ index, size, code, problems, canPrice, showCost, canRemove, 
     .filter((q) => Number.isInteger(q.qty) && q.qty > 1 && q.price > 0);
   const example = price && price > 0 && sets.length ? exampleLine(sets, price, text) : null;
   const title = size.size.trim() || fill(text.sizeN, { n: index + 1 });
+  const expiry = parseDay(size.stockExpiry ?? "");
 
   return (
-    <li className="rounded-card border border-divider p-4 md:p-5">
-      <div className="mb-3 flex items-center gap-3">
+    <li className={canRemove ? "rounded-card border border-divider p-4 md:p-5" : ""}>
+      {/* One size only: no box inside the box, and no "Size 1". */}
+      <div className={`mb-3 flex items-center gap-3 ${canRemove || code ? "" : "hidden"}`}>
         <h3 className="min-w-0 flex-1 truncate text-body font-semibold">
           {title}
           {code && <span className="ml-2 text-caption font-medium text-text-muted">{fill(text.ourCode, { code })}</span>}
@@ -473,7 +473,7 @@ function SizeCard({ index, size, code, problems, canPrice, showCost, canRemove, 
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Field id={field("size")} label={text.size} className="lg:col-span-2">
+        <Field id={field("size")} label={`${text.size} (${text.optional})`} className="lg:col-span-2">
           <input
             id={field("size")}
             autoComplete="off"
@@ -486,8 +486,7 @@ function SizeCard({ index, size, code, problems, canPrice, showCost, canRemove, 
           />
           <p className="text-caption text-text-muted">{text.sizeHint}</p>
           {/* Type the size, or pick one of the category's sub-categories (500 ml, 1 liter…). */}
-          {categoryName && (
-            subSizes.length > 0 ? (
+          {categoryName && subSizes.length > 0 && (
               <div>
                 <button
                   type="button"
@@ -534,12 +533,9 @@ function SizeCard({ index, size, code, problems, canPrice, showCost, canRemove, 
                   </ul>
                 )}
               </div>
-            ) : (
-              <p className="text-caption text-text-muted">{fill(text.noSubSizes, { category: categoryName })}</p>
-            )
           )}
         </Field>
-        <Field id={field("unit")} label={text.unit}>
+        <Field id={field("unit")} label={text.unit} className={PACK_UNITS.includes(unit) ? "" : "lg:col-span-2"}>
           <Select
             id={field("unit")}
             value={size.unit}
@@ -562,21 +558,9 @@ function SizeCard({ index, size, code, problems, canPrice, showCost, canRemove, 
             />
           </Field>
         )}
-        <Field id={field("low")} label={text.lowStockAt} hint={text.lowStockHint}>
-          <input
-            id={field("low")}
-            inputMode="numeric"
-            autoComplete="off"
-            value={size.lowStock ?? ""}
-            placeholder="10"
-            onChange={(e) => onChange({ lowStock: e.target.value })}
-            aria-invalid={has("badLowStock")}
-            className={input}
-          />
-        </Field>
       </div>
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {showCost && (
           <Field id={field("cost")} label={text.cost}>
             <input
@@ -628,74 +612,115 @@ function SizeCard({ index, size, code, problems, canPrice, showCost, canRemove, 
             </p>
           )}
         </Field>
-        <Field id={field("barcode")} label={`${text.barcode} (${text.optional})`} hint={text.barcodeHint} className={showCost ? "" : "lg:col-span-2"}>
-          <input
-            id={field("barcode")}
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={40}
-            value={size.barcode}
-            onChange={(e) => onChange({ barcode: e.target.value })}
-            aria-invalid={has("badBarcode", "sameBarcode")}
-            className={input}
-          />
-        </Field>
+        {/* First stock (developer, 2026-12-12): no trip to the Stock page for a new product. */}
+        {canStock && (
+          <Field id={field("stock")} label={fill(text.stockQty, { unit: text.units[unit] })}>
+            <input id={field("stock")} inputMode="numeric" autoComplete="off" value={size.stockQty ?? ""}
+              onChange={(e) => onChange({ stockQty: e.target.value })} aria-invalid={has("badStockQty")} className={input} />
+          </Field>
+        )}
       </div>
 
-      {/* Price by quantity (client, 2026-12-08): "2 for Rs 280, 3 for Rs 400". */}
-      <fieldset className="mt-4 rounded-control bg-surface-muted p-3 md:p-4" disabled={!canPrice}>
-        <legend className="sr-only">{text.qtyTitle}</legend>
-        <p aria-hidden="true" className="text-label">{text.qtyTitle}</p>
-        <p className="text-caption text-text-muted">{text.qtyText}</p>
-        {size.qtyPrices.length > 0 && (
-          <ul className="mt-3 flex flex-col gap-2">
-            {size.qtyPrices.map((row, i) => {
-              const qty = Number(row.qty);
-              const total = rsToPaisa(row.price);
-              const each = Number.isInteger(qty) && qty > 1 && total && total > 0 ? Math.round(total / qty) : null;
-              const update = (patch: Partial<typeof row>) =>
-                onChange({ qtyPrices: size.qtyPrices.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
-              return (
-                <li key={i}>
-                  <div className="flex items-end gap-2">
-                    <label className="flex w-20 shrink-0 flex-col gap-1 text-caption text-text-muted sm:w-24">
-                      {text.qtyPieces}
-                      <input inputMode="numeric" autoComplete="off" value={row.qty} onChange={(e) => update({ qty: e.target.value })}
-                        aria-invalid={has("badQtyPrice", "sameSetQty")} className={input} />
-                    </label>
-                    <label className="flex min-w-0 flex-1 flex-col gap-1 text-caption text-text-muted sm:max-w-40">
-                      {text.qtyPrice}
-                      <input inputMode="decimal" autoComplete="off" value={row.price} onChange={(e) => update({ price: e.target.value })}
-                        aria-invalid={has("badQtyPrice", "setDearer", "setAboveMrp", "setNeedsPrice")} className={input} />
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => onChange({ qtyPrices: size.qtyPrices.filter((_, j) => j !== i) })}
-                      aria-label={text.removeQty}
-                      title={text.removeQty}
-                      className="mb-0.5 flex size-11 shrink-0 items-center justify-center rounded-control text-text-muted hover:bg-surface"
-                    >
-                      <X size={18} strokeWidth={1.9} aria-hidden="true" />
-                    </button>
-                  </div>
-                  {each && <p className="mt-1 text-caption text-text-muted">{fill(text.each, { price: formatRs(paisaToRs(each)).replace(/^Rs /, "") })}</p>}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {example && <p className="mt-2 text-caption text-good">{example}</p>}
-        {canPrice && size.qtyPrices.length < 10 && (
-          <button
-            type="button"
-            onClick={() => onChange({ qtyPrices: [...size.qtyPrices, { qty: String(nextQty(size.qtyPrices)), price: "" }] })}
-            className="mt-2 inline-flex h-10 items-center gap-1.5 rounded-control px-2 text-body-sm font-semibold text-green hover:bg-green-tint"
-          >
-            <Plus size={17} strokeWidth={2} aria-hidden="true" />
-            {text.addQty}
-          </button>
-        )}
-      </fieldset>
+      <More
+        label={canStock ? text.moreNewSize : text.moreSize}
+        open={Boolean(has("badLowStock", "badBarcode", "sameBarcode", "badBatchNo", "badExpiry", "badQtyPrice", "sameSetQty", "setDearer", "setAboveMrp", "setNeedsPrice"))}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          {canStock && (
+            <>
+              <Field id={field("stock-batch")} label={text.stockBatch} hint={text.stockBatchHint}>
+                <input id={field("stock-batch")} autoComplete="off" maxLength={40} value={size.stockBatch ?? ""}
+                  onChange={(e) => onChange({ stockBatch: e.target.value })} aria-invalid={has("badBatchNo")} className={input} />
+              </Field>
+              <Field id={field("stock-expiry")} label={text.stockExpiry}
+                hint={expiry && dates.cal === "bs" ? fill(text.stockInBs, { date: formatExpiry(expiry, dates) }) : undefined}>
+                <input id={field("stock-expiry")} type="date" value={size.stockExpiry ?? ""}
+                  onChange={(e) => onChange({ stockExpiry: e.target.value })} aria-invalid={has("badExpiry")} className={input} />
+              </Field>
+            </>
+          )}
+          <Field id={field("barcode")} label={`${text.barcode} (${text.optional})`} hint={text.barcodeHint}>
+            <input
+              id={field("barcode")}
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={40}
+              value={size.barcode}
+              onChange={(e) => onChange({ barcode: e.target.value })}
+              aria-invalid={has("badBarcode", "sameBarcode")}
+              className={input}
+            />
+          </Field>
+          <Field id={field("low")} label={text.lowStockAt} hint={text.lowStockHint}>
+            <input
+              id={field("low")}
+              inputMode="numeric"
+              autoComplete="off"
+              value={size.lowStock ?? ""}
+              placeholder="10"
+              onChange={(e) => onChange({ lowStock: e.target.value })}
+              aria-invalid={has("badLowStock")}
+              className={input}
+            />
+          </Field>
+        </div>
+
+        {/* Price by quantity (client, 2026-12-08): "2 for Rs 280, 3 for Rs 400". */}
+        <fieldset className="mt-4 rounded-control bg-surface-muted p-3 md:p-4" disabled={!canPrice}>
+          <legend className="sr-only">{text.qtyTitle}</legend>
+          <p aria-hidden="true" className="text-label">{text.qtyTitle}</p>
+          <p className="text-caption text-text-muted">{text.qtyText}</p>
+          {size.qtyPrices.length > 0 && (
+            <ul className="mt-3 flex flex-col gap-2">
+              {size.qtyPrices.map((row, i) => {
+                const qty = Number(row.qty);
+                const total = rsToPaisa(row.price);
+                const each = Number.isInteger(qty) && qty > 1 && total && total > 0 ? Math.round(total / qty) : null;
+                const update = (patch: Partial<typeof row>) =>
+                  onChange({ qtyPrices: size.qtyPrices.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
+                return (
+                  <li key={i}>
+                    <div className="flex items-end gap-2">
+                      <label className="flex w-20 shrink-0 flex-col gap-1 text-caption text-text-muted sm:w-24">
+                        {text.qtyPieces}
+                        <input inputMode="numeric" autoComplete="off" value={row.qty} onChange={(e) => update({ qty: e.target.value })}
+                          aria-invalid={has("badQtyPrice", "sameSetQty")} className={input} />
+                      </label>
+                      <label className="flex min-w-0 flex-1 flex-col gap-1 text-caption text-text-muted sm:max-w-40">
+                        {text.qtyPrice}
+                        <input inputMode="decimal" autoComplete="off" value={row.price} onChange={(e) => update({ price: e.target.value })}
+                          aria-invalid={has("badQtyPrice", "setDearer", "setAboveMrp", "setNeedsPrice")} className={input} />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => onChange({ qtyPrices: size.qtyPrices.filter((_, j) => j !== i) })}
+                        aria-label={text.removeQty}
+                        title={text.removeQty}
+                        className="mb-0.5 flex size-11 shrink-0 items-center justify-center rounded-control text-text-muted hover:bg-surface"
+                      >
+                        <X size={18} strokeWidth={1.9} aria-hidden="true" />
+                      </button>
+                    </div>
+                    {each && <p className="mt-1 text-caption text-text-muted">{fill(text.each, { price: formatRs(paisaToRs(each)).replace(/^Rs /, "") })}</p>}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {example && <p className="mt-2 text-caption text-good">{example}</p>}
+          {canPrice && size.qtyPrices.length < 10 && (
+            <button
+              type="button"
+              onClick={() => onChange({ qtyPrices: [...size.qtyPrices, { qty: String(nextQty(size.qtyPrices)), price: "" }] })}
+              className="mt-2 inline-flex h-10 items-center gap-1.5 rounded-control px-2 text-body-sm font-semibold text-green hover:bg-green-tint"
+            >
+              <Plus size={17} strokeWidth={2} aria-hidden="true" />
+              {text.addQty}
+            </button>
+          )}
+        </fieldset>
+      </More>
+
 
       {problems.length > 0 && (
         <ul role="alert" className="mt-3 flex flex-col gap-1 text-body-sm text-danger">

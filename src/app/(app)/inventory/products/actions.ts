@@ -17,7 +17,8 @@ export type SaveProblem =
   | "badQtyPrices" | "sizeHasStock" | "gone" | "failed";
 
 export type SaveResult =
-  | { ok: true; id: string; code: string; sizes: { id: string; code: string }[] }
+  /** `stockFailed`: the product is saved, but stock typed for a new size isn't (all or some of it). */
+  | { ok: true; id: string; code: string; sizes: { id: string; code: string }[]; stockFailed: boolean }
   | { ok: false; reason?: SaveProblem; problems: ProductProblem[]; sizeProblems: SizeProblem[][] };
 
 export type DeleteResult = { ok: true } | { ok: false; reason: "notAllowed" | "hasStock" | "failed" };
@@ -37,20 +38,23 @@ function saveProblem(error: { code?: string; message: string }): SaveProblem {
   return "failed";
 }
 
-/** Adds a product (no `id`) or saves one, with all its sizes. Sizes left off the form are deleted. */
+/**
+ * Adds a product (no `id`) or saves one, with all its sizes. Sizes left off the
+ * form are deleted. Stock typed for a new size goes in right after, as on the
+ * Stock page ("Move stock").
+ */
 export async function saveProduct(form: ProductForm): Promise<SaveResult> {
-  const [canEdit, prices, costs] = await Promise.all([can("products.edit"), can("prices.edit"), canSeeCosts()]);
+  const [canEdit, prices, costs, stock] = await Promise.all([can("products.edit"), can("prices.edit"), canSeeCosts(), can("stock.move")]);
   const none = { problems: [], sizeProblems: [] };
   if (!canEdit) return { ok: false, reason: "notAllowed", ...none };
 
-  const check = checkProduct(form, { prices, costs });
+  const check = checkProduct(form, { prices, costs, stock });
   if (!check.ok) return { ok: false, problems: check.problems, sizeProblems: check.sizeProblems };
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("save_product", { p: check.payload });
   if (error) return { ok: false, reason: saveProblem(error), ...none };
 
-  revalidatePath("/inventory", "layout");
   const saved = data as { id: string; code: string };
   // The live sizes in form order (save_product stores the form order in sort),
   // so the form learns the ids and codes of sizes it just added.
@@ -61,7 +65,23 @@ export async function saveProduct(form: ProductForm): Promise<SaveResult> {
     .is("deleted_at", null)
     .order("sort");
   if (sizesError) console.error("saveProduct: sizes", sizesError.message);
-  return { ok: true, id: saved.id, code: saved.code, sizes: (sizes ?? []) as { id: string; code: string }[] };
+  const live = (sizes ?? []) as { id: string; code: string }[];
+
+  let stockFailed = false;
+  for (const [i, first] of (check.stock ?? []).entries()) {
+    if (!first) continue;
+    // The ids only match the form's rows when every size came back.
+    const { error: stockError } = live.length === form.sizes.length
+      ? await supabase.rpc("move_stock", { p: { kind: "in", variant_id: live[i].id, ...first } })
+      : { error: { message: "the sizes didn't come back" } };
+    if (stockError) {
+      console.error("saveProduct: stock", stockError.message);
+      stockFailed = true;
+    }
+  }
+
+  revalidatePath("/inventory", "layout");
+  return { ok: true, id: saved.id, code: saved.code, sizes: live, stockFailed };
 }
 
 /** Moves a product (and so its sizes) to Deleted items. */

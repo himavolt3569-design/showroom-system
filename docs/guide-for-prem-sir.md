@@ -47,8 +47,11 @@ Do these in order. You can change any of them later.
    Accountant, Salesman, Agent) can do. You can also switch something off for
    everyone, or change one person only.
 4. **Inventory → Categories:** add your categories and brands, with a photo.
-5. **Inventory → Products → Add Product:** name, category, sizes, MRP and
-   selling price, photo, then **Save product**.
+5. **Inventory → Products → Add Product:** tap **Add a photo**, then type the
+   name, category, size, MRP, selling price and **Stock now** (how many you
+   have), and **Save product**. It can be sold straight away. Only the name and
+   category are needed. Tap **More** for the rest, such as the expiry date,
+   brand, barcode or a price for buying 2 or 3.
 
 ---
 
@@ -58,7 +61,7 @@ Do these in order. You can change any of them later.
 - From a supplier: **Purchase → New Purchase Bill**, add the items (with the
   batch number and expiry printed on the packet), **Save Bill**. The items go
   into stock.
-- Without a bill: **Inventory → Stock**, pick the item, **Add to stock**.
+- More of a product you already have, without a bill: **Inventory → Stock**, pick the item, **Add to stock**.
 - **Print labels** (on the bill or the stock line) and stick them on the items,
   so they can be scanned.
 

@@ -264,7 +264,8 @@ test("switched off again, it all hides", async ({ page }) => {
   const main = page.getByRole("main");
   await page.goto("/settings");
   const toggle = main.getByRole("switch", { name: "Suppliers and purchase bills" });
-  await toggle.click();
+  // The switch moves at once and saves after: wait for the save before leaving the page.
+  await Promise.all([page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/settings")), toggle.click()]);
   await expect(toggle).toHaveAttribute("aria-checked", "false");
   await page.goto("/purchase");
   await expect(main.getByText("Suppliers and purchase bills are switched off.").filter({ visible: true })).toBeVisible();

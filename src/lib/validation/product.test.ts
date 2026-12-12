@@ -94,6 +94,30 @@ describe("checkProduct", () => {
   });
 });
 
+describe("checkProduct: first stock of a new size", () => {
+  const stock = (over: Partial<SizeForm>, may = true) => checkProduct(form({ sizes: [size(over)] }), { prices: true, stock: may });
+
+  it("takes a quantity alone, or with a batch", () => {
+    expect(stock({ stockQty: " 45 " })).toMatchObject({ ok: true, stock: [{ qty: 45 }] });
+    expect(stock({ stockQty: "45", stockBatch: " LOT  1 ", stockExpiry: "2027-06-30" })).toMatchObject({
+      ok: true, stock: [{ qty: 45, new_batch: { batch_no: "LOT 1", expires_on: "2027-06-30", warranty_months: null } }],
+    });
+  });
+
+  it("adds none when it is empty or 0, the size is already saved, or the person can't move stock", () => {
+    for (const over of [{}, { stockQty: "" }, { stockQty: "0" }, { stockQty: "45", id: CAT }]) expect(stock(over)).toMatchObject({ ok: true, stock: [null] });
+    expect(stock({ stockQty: "45" }, false)).not.toHaveProperty("stock");
+  });
+
+  it("refuses a bad quantity, a batch without a quantity, and an expiry without a batch number", () => {
+    const bad = (problem: string) => ({ ok: false, sizeProblems: [[problem]] });
+    for (const stockQty of ["4.5", "-1", "abc", "1000001"]) expect(stock({ stockQty })).toMatchObject(bad("badStockQty"));
+    expect(stock({ stockBatch: "LOT 1" })).toMatchObject(bad("badStockQty"));
+    expect(stock({ stockQty: "45", stockExpiry: "2027-06-30" })).toMatchObject(bad("badBatchNo"));
+    expect(stock({ stockQty: "45", stockBatch: "L", stockExpiry: "2027-02-31" })).toMatchObject(bad("badExpiry"));
+  });
+});
+
 describe("checkProduct: cost (T11, Super Admin only)", () => {
   const costs = (over: Partial<SizeForm>[]) => form({ sizes: over.map((o, i) => size({ size: `S${i}`, barcode: "", qtyPrices: [], ...o })) });
   const variants = (result: ReturnType<typeof checkProduct>) => (result.ok ? result.payload.variants : []);
