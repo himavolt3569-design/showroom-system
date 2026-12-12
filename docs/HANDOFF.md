@@ -1,14 +1,15 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-11, after **T21** (full Nepali and each person's BS/AD choice) was built, reviewed and tested. A fresh handoff for a new session that starts **T22** (deploy, real phone, hand over). T21 is one commit on `main` (`bae2134`), **pushed to GitHub** on 2026-12-11. T21's design and plan: [docs/superpowers/specs/2026-12-11-nepali-and-dates-design.md](superpowers/specs/2026-12-11-nepali-and-dates-design.md), [docs/superpowers/plans/2026-12-11-nepali-and-dates.md](superpowers/plans/2026-12-11-nepali-and-dates.md). The T21 brief that was here is in git at `704f780`.
+- **Written:** 2026-12-12, in the middle of **T22** (deploy, real phone, hand over). The features (T1–T21, T23–T25) are done; a code audit and the first speed work are done too. The long T21 handoff that was here is in git at `6613aeb`.
 - **State right now:**
-  - **T1–T21, all of T23 (a, b, c), T24 and T25 are done.** T21 was built on a local branch `t21-nepali-dates` (helper per task + a reviewer after each + a whole-branch review), squashed into one commit on `main` (`bae2134`) at the developer's OK and **pushed to GitHub** (as `himavolt3569-design`) on 2026-12-11, so Vercel builds it. The local branch `t21-nepali-dates` is still there (its work is all on `main`; delete only with the developer's OK). `docs/screenshots/t21/` holds 12 uncommitted laptop/phone proof shots (the developer decides keep or delete).
-  - **25 migrations, all pushed** (the last is `20261211093000_display.sql`: `profiles.lang`, `profiles.calendar`, `set_my_display()`; pushed at the developer's OK on 2026-12-11).
-  - **No loose ends:** lint, `tsc` and `pnpm build` clean after T21; **522 unit tests**, **756 PGlite checks**; `dates.spec.ts` (new), `stock.spec.ts` (its low-stock check now reads the uncapped `?show=low` list, because real out-of-stock products filled the 4-line Stock Alerts box) and `records.spec.ts` pass; `dashboard`, `sales-dashboard`, `alerts`, `login`, `purchases` passed during T21. The **live price link is OFF**.
-  - **Next: T22** (deploy, real phone, hand over; section 6). **Before T22:** the developer (or someone who reads Nepali) clicks through [docs/nepali-check.md](nepali-check.md) in नेपाली and reports wording to fix.
-  - **Still the developer's to do:** after Vercel builds `main`, open a made-up `/p/price-list/…` address on the live site and check it says "not available" (and answers 404); try scanning, the counter, **receipt printing** and **counting stock** on a real Android phone, an iPhone, a USB scanner and a roll printer (checklist in section 6); try the write-off photo button on a real phone; send Prem Sir client questions 3, 14–16, and tell him how to switch on the price list's public link.
+  - **Everything is committed, pushed and live** on https://showroomsystem.vercel.app (last code commit `0a188a6`). Only `docs/screenshots/` is uncommitted (proof shots; the developer decides keep or delete). The local branch `t21-nepali-dates` is still there (all its work is on `main`; delete only with the developer's OK).
+  - **T22 done so far:** server in Mumbai, Prem Sir's guide (English), `pnpm login:off`, six audit fixes, the Cloudflare check on the login page, and a faster Dashboard and Records page. Section 2 has the table.
+  - **Checks:** lint and `tsc` clean, **526 unit tests**. 25 migrations, all pushed (none added in T22). PGlite was last run after T21 (756 checks).
+  - **The e2e tests can't log in to the live database any more**, because logins need the Cloudflare check. They need a separate Supabase test project (section 6, item 3).
+  - **Prem Sir's login does not exist yet.** The only Super Admin is the test login `e2e-admin@pasalpal.test`.
+  - **Next:** section 6.
 - **For:** the next session, human or AI, starting with no memory of this one. Read this first, then:
-  1. [tasks/todo.md](../tasks/todo.md): the work to do. **Follow the build order at its top.** T22's section is short: **section 6 here says how to start it**. The "T19 built", "T18 built" and "T14 built" notes say how the price list, counts and write-offs work.
+  1. [tasks/todo.md](../tasks/todo.md): the work to do, with the build order at its top. The "T19 built", "T18 built" and "T14 built" notes say how the price list, counts and write-offs work. For T22, **section 6 here is the up-to-date list**.
   2. [tasks/plan.md](../tasks/plan.md): why it's built that way.
   3. [docs/SPEC-draft.md](SPEC-draft.md): the business rules (the dashboard: stock value, low stock, expiring soon, profit for Prem Sir only).
   4. [docs/client-questions-2026-12-08.md](client-questions-2026-12-08.md): 16 open questions to Prem Sir (use each "if unsure" answer until he replies). **Question 3 (does the showroom keep its own stock?) is still open**; **16 asks for the receipt's company details** (the price list can use them too).
@@ -34,7 +35,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 - **Hard requirements:** mobile-first, Nepali + English, BS + AD dates, lakh/crore amounts, offline for agents and shops (later phases), **nothing is ever really deleted, every change is recorded**, no public sign-up.
 - **Look:** copy the **layout of the client's AURA designs exactly** (`docs/designs/`). Change only the **colours** (PasalPal tokens), the **font** (Poppins) and the **logo**. The approved result is the [PasalPal screen mockups](https://claude.ai/artifact/Koubg8e8NmMQWxavVC8teR).
 - **3 phases:** (1) office and warehouse core, (2) agents and shops, (3) offline shop counter (POS).
-- **Build order** (client's request, 2026-12-08, developer's OK; confirmed again 2026-12-09): T7 → … → T13, T15, T16, T17 (done) → **T23** (showroom counter, internet only, in three parts: **T23a, T23b and T23c done**) → **T24 (staff "My sales" dashboard, done)** → **T25 (alerts in the bell, done)** → **T14 (write-offs, done)** → **T18 (stock counts, done)** → **T19 (price list, done)** → **T20 (dashboard, done)** → **T21 (Nepali + BS/AD dates, done)** → **T22 (next)**.
+- **Build order** (client's request, 2026-12-08, developer's OK; confirmed again 2026-12-09): T7 → … → T13, T15, T16, T17 (done) → **T23** (showroom counter, internet only, in three parts: **T23a, T23b and T23c done**) → **T24 (staff "My sales" dashboard, done)** → **T25 (alerts in the bell, done)** → **T14 (write-offs, done)** → **T18 (stock counts, done)** → **T19 (price list, done)** → **T20 (dashboard, done)** → **T21 (Nepali + BS/AD dates, done)** → **T22 (in progress)**.
 - **Added 2026-12-09 (client wants "a big supermarket" counter):** written into todo.md T17 (any phone camera incl. iPhone, continuous scanning), T23 (expiry on each line, expired refused, change to give back, receipt prints on Sell, all logged) and new T25 (low stock, expiry and daily sales alerts). Client questions 14–15 ask what "the showroom sees the shop's sales" means and about Chrome's kiosk printing.
 - **Added 2026-12-09 (developer):** wherever a product or category is listed, **show its picture** (done, `9023b93`; see section 2 "Pictures"). Keep doing this on every new screen.
 - **Added 2026-12-09 (developer, on the Stock Transfer and Purchase lists): "No clear item name as well as image… which product's stock is transferred, there's no idea."** Every list of slips, bills or **sales** shows in each row the items' pictures and "name · size × qty" ("+2 more"), never just "2 items" (done in `423c499`; the T23c sales list does it too).
@@ -78,6 +79,20 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | **T21** | `bae2134` | **Nepali + BS/AD per person:** the language menu (Nepal flag) has **Language** (English / नेपाली) and **Dates** (BS / AD), saved on the profile (`set_my_display()`, own row only, logged as "Dates: BS → AD"). Pages read the cookies `lang`/`cal` (fast; no database wait); the shell's `DisplaySync` repairs a stale cookie from the profile with one refresh (another phone, QR login). Every screen date, **"This month" and chart months follow the person** (AD person: 1–31 Dec; fiscal year stays Shrawan–Asar for all). **Receipt, barcode labels and the public price list stay BS.** **BS picker** (Year / Month / Day, themed dropdowns, "= 11 Dec 2026" under it) for bill date, payment date and change-log From/To; expiry boxes stay AD. "COPY" → "प्रतिलिपि"; tab titles in both languages; a test fails on English left in `ne.json`. |
 | T16 | `6a9bc2b` | Barcode labels (`/inventory/barcodes`): own Code 128 encoder (SVG), A4 sheets of 65 and 58mm/80mm rolls through the browser's print window, printer switches on Settings → General, codes that can never change or be re-used, "Print labels" links on Stock rows, product batches and purchase bills |
 
+**T22 so far (2026-12-11), all pushed and live:**
+
+| What | Commit | Result |
+|---|---|---|
+| Mumbai region, guide, `login:off` | `e46251c` | `vercel.json` runs the server in `bom1`, next to Supabase (it was in Washington) |
+| Audit 1: 1,000-row limit | `46cf59c` | Supabase "Max rows" is 10,000; `warnIfCut()` logs an error when a whole-table read reaches it |
+| Audit 2: login lock bypass | `c818515` | Cloudflare Turnstile on the login page, CAPTCHA on in Supabase. A real login works in Chrome |
+| Audit 3: Reset password | `b8e1771` | No slip unless every step worked |
+| Audit 4: Dashboard counts | `67c12f7` | `countPendingWriteOffs()`, `countWaitingCounts()` instead of up to 1,000 rows |
+| Audit 5: Records page | `55786dc` | Bills, slips and sales are read only for the rows shown |
+| Audit 6: places read twice | `243cb84` | One read per page load |
+| Dashboard speed-up | `0127ddc` | 22 → 18 database calls, 0.32 s → 0.24 s on the server (warm, middle value) |
+| Timing logs added, then removed | `93d258f`, `0a188a6` | All measurements are in [speed-measurements.md](speed-measurements.md) |
+
 **What T23 and later build on:**
 
 - **Products (T9):** `products` (code **P0001…**, name, category, optional sub-category and brand, description, `commission_pct` = default agent commission % of MRP, `photo_path`, `photo_credit`, `expiry_warn_days`) and `product_variants` = **sizes** (code **P0001-1…**, `size` text or null for "one size", `unit` such as bottle/carton, `pack_size`, `mrp_paisa`, `price_paisa`, `qty_prices` jsonb, maker's `barcode`, `sort`). **Money is whole paisa** (Rs 150 = 15000).
@@ -86,7 +101,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   - **Prices need "Change prices" (`prices.edit`)**, checked in the database (`may_set_prices()`). No role has it by default, so only Prem Sir sets prices.
   - **Price by quantity:** `bestPrice(qty, unitPrice, sets, mrp)` in `src/lib/product-rules.ts` gives the customer the cheapest mix (Harpic: 1 = Rs 150, 2 = Rs 280, 3 = Rs 400 → 5 pieces = Rs 680). **The counter (T23) must use it.**
 - **Products page (T10, T13):** `/inventory/products` copies `project/Inventory.dc.html`. Its stock cards are filled from the ledger (T13); **Top Selling** still says "Comes with Sales" (T23). Filters live in the address (`src/lib/product-filters.ts`).
-- **Cost (T11):** table `product_costs` (one row per size, `cost_paisa`), **Super Admin only** in RLS, grants and log lines. `src/lib/costs.ts`: `canSeeCosts()`, `loadCosts()`. `src/lib/profit.ts`: `profitOnCost()`, `overallProfit()` (for reports). **Stock value at cost is Prem Sir-only too.**
+- **Cost (T11):** table `product_costs` (one row per size, `cost_paisa`), **Super Admin only** in RLS, grants and log lines. `src/lib/costs.ts`: `canSeeCosts()`, `loadCosts(ids)`, `loadAllCosts()` (whole-stock totals). `src/lib/profit.ts`: `profitOnCost()`, `overallProfit()` (for reports). **Stock value at cost is Prem Sir-only too.**
 - **Batches (T12):** table `product_batches`: `variant_id`, `batch_no` (required, unique per size among live batches, any case), `expires_on` (optional), `warranty_months` (optional), our own `code` made by the database (**`P0001-1-B1`**, for T16 labels and T17 scanning).
   - Read with `products.view`, `products.edit`, `expiry.view` or `stock.view`; add/change/delete with **`products.edit` or `stock.move`**.
   - `batch_check()` refuses a batch on a deleted size or product (`size_deleted`).
@@ -103,7 +118,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   - **`product_variants.low_stock_at`** (default 10, 0–10,00,000): at or below = Low, 0 = Out. Saved by `save_product()` (**latest version is in `…_stock.sql`**); not a price, anyone with "Add and edit products" sets it.
   - **Delete rules:** `stock_delete_check()` refuses deleting a size (`size_has_stock`, also from `save_product()`), a product (`product_has_stock`) or a batch (`batch_has_stock`) that still has stock anywhere.
   - **Code:** `src/lib/stock-rules.ts` (sums, `stockState`, `stockValue`, `stockAlertOrder`; tested), `src/lib/validation/stock.ts` (`checkStockMove`, `checkLowStock`; tested), `src/lib/stock.ts` (server: `loadStockSizes`, `loadStockPiles`, `loadMovements`, **`loadStockSummary()`** for the number cards, `canSeeStock()`).
-  - **Stock value:** at selling price for staff; **at cost for Prem Sir** (from `loadCosts`); sizes with stock but no price/cost are left out and counted in the card's note.
+  - **Stock value:** at selling price for staff; **at cost for Prem Sir** (from `loadAllCosts`); sizes with stock but no price/cost are left out and counted in the card's note.
 
 - **Suppliers and purchases (T15):** see "T15 notes" in section 4. **The pattern to copy for sales:** `purchase_bills` + `purchase_bill_items` are final (`purchase_is_final()`: only a one-time cancel, even for the owner), `save_purchase_bill(p jsonb)` (security definer, checks permission, writes bill + items + ledger lines in one go), `cancel_purchase_bill(id, reason)` (adds opposite ledger lines, refused with `not_enough` if the stock is gone), code `PB0001…` from a sequence.
 - **Scanning (T17), for the counter to reuse:**
@@ -181,12 +196,12 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 **Live data in the database** (made by the developer while trying things; leave alone unless asked): categories **Noodles**, **Harpic** (has a photo), **bed**, **toilet cleaner** (no photo); brand **Noodles**; products **adfg** (P0016, has a photo, batch **LOR1** = `P0016-1-B1`, expires **2026-12-23**) and **toilet cleaner** (P0023, no photo, so it shows the empty picture icon). **Stock now:** adfg LOR1 **46 ml at the Main warehouse** and **12 ml at the Showroom** (the developer sent it on **TR0001**). **Test slips TR0002 onwards** (notes "E2E test slip…") are from e2e runs; slips can't be deleted, like bills **PB0002 onwards** and **test sales** (from `counter.spec.ts`: "E2E Counter Harpic/Soap", some with customer "E2E Customer …"); the sales list shows them. **Test counts SC0001 onwards** ("E2E Count Shelf") from `counts.spec.ts`. **Test sales up to S0016** ("E2E Sales Harpic", "E2E Counter …", customers "E2E Receipt …"/"E2E Customer …"), some cancelled by `sales.spec.ts`; sales can't be deleted. **Switches on the live database:** suppliers **on**, **VAT on sales on** (the developer turned it on; the counter shows "VAT inside (13%)"), Showroom sells **on** / Main warehouse **off**, printers: on 2026-12-10 **A4, 80mm and 58mm were all on** (set by the developer, not a session); **company details empty** (`sales.spec.ts` fills them and puts the old values back). Test rows are named "E2E …" and sit in Deleted items; **test stock lines stay in the ledger for ever** (emptied with "Other · E2E cleanup" lines).
 
-**Vercel:** https://showroomsystem.vercel.app/ works (checked 2026-12-08). Still open: which Vercel account is the final home, and whether **pasalpal.com** is bought (T22).
+**Vercel:** https://showroomsystem.vercel.app, project `showroomsystem`, Pro plan, server in Mumbai (`bom1`), Fluid compute on. **Decided 2026-12-11:** hand over on this address and account; pasalpal.com is not bought yet (steps are at the end of the guide).
 
 **Waiting on the developer / client:**
 - **Prem Sir's real login:** the developer runs `pnpm admin:create --email <his email> --name "Prem Sir"`. An AI must never handle his password.
 - **[client-questions-2026-12-08.md](client-questions-2026-12-08.md)** to Prem Sir. Use each "if unsure" answer until he replies.
-- **Nepali labels** in `src/messages/ne.json` were written by an AI: the developer (or a Nepali reader) clicks through [docs/nepali-check.md](nepali-check.md) before T22. Names people type (products, places, roles like "Manager", the place "Showroom") stay as written; Prem Sir can rename them in Nepali.
+- **Nepali labels** in `src/messages/ne.json` were written by an AI: the developer (or a Nepali reader) clicks through [docs/nepali-check.md](nepali-check.md) before the handover. Names people type (products, places, roles like "Manager", the place "Showroom") stay as written; Prem Sir can rename them in Nepali.
 - **Logo files:** SVG, a reversed version (for green) and a black-only version. The current logo is cut from a PNG.
 - **C1b** (Phase 2): does an agent keep his commission from the cash he collects? Default: yes.
 - **Nepali digits** in Nepali mode: default English digits.
@@ -194,21 +209,21 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 - The mockups canvas is shared publicly; only the developer can change that.
 
 **Environment:**
-- **Tools:** Node 26.14, pnpm 12.25.1, Supabase CLI 3.5.0 (`pnpm supabase`, logged in and linked to `pasalpal`). Vercel CLI is **not** installed. Docker is **not** running.
+- **Tools:** Node 26.14, pnpm 12.25.1, Supabase CLI 3.5.0 (`pnpm supabase`, logged in and linked to `pasalpal`). Vercel CLI 68.9.0 (logged in and linked to `showroomsystem`; `vercel logs --since 1h --json` reads the live logs). Docker is **not** running.
 - **Main packages:** Next 16.5.0, React 19.3.1, Tailwind 4.3.5, @supabase/ssr 0.12.7, @supabase/supabase-js 2.120.0, Vitest 5.1.2, @playwright/test 1.65.2, lucide-react 1.88.0, nepali-date-converter 3.4.2, qrcode 1.5.4.
 - **`.env.local`** (never commit, never print): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `E2E_ADMIN_EMAIL`, `E2E_ADMIN_PASSWORD`. It has **Windows line endings**: in shell scripts use `eval "$(tr -d '\r' < .env.local)"`. Node scripts can use `process.loadEnvFile(".env.local")` (run them from the repo root).
-- **Test logins** (delete at T22): `e2e-admin@pasalpal.test` (Super Admin) and `e2e-staff@pasalpal.test`; plus the role "E2E Test Role" and "E2E …" rows in Deleted items.
+- **Test logins** (switch off on handover day with `pnpm login:off`; logins are never deleted): `e2e-admin@pasalpal.test` (Super Admin) and `e2e-staff@pasalpal.test`; plus the role "E2E Test Role" and "E2E …" rows in Deleted items.
 - **Commands:**
 
   | Command | What |
   |---|---|
   | `pnpm dev` | Dev server on port 3000 (or `pasalpal-dev` in `.claude/launch.json`) |
   | `pnpm lint`, `pnpm test`, `pnpm build` | Checks. **Use `pnpm build` for type errors** (route types are generated by it). |
-  | `E2E_BASE_URL=http://localhost:3000 pnpm test:e2e` | All Playwright tests against a running dev server (~3 min). One file: add `e2e/batches.spec.ts --project=laptop`. Supabase allows ~30 logins per 5 minutes; a full run uses ~15. |
+  | `E2E_BASE_URL=http://localhost:3000 pnpm test:e2e` | **Can't log in since 2026-12-11** (Cloudflare check; section 6, item 3). All Playwright tests against a running dev server (~3 min). One file: add `e2e/batches.spec.ts --project=laptop`. Supabase allows ~30 logins per 5 minutes; a full run uses ~15. |
   | `SHOTS_DIR=<folder> E2E_BASE_URL=http://localhost:3000 pnpm test:e2e e2e/product-list.spec.ts --project=laptop` | Also saves laptop/tablet/phone screenshots of the Products page into `<folder>` |
   | `pnpm supabase migration new <name>` | New migration file |
   | `pnpm supabase db push --remote --dry-run`, then `--yes` | Push migrations: **show the dry run and get the developer's OK first** |
-  | `pnpm admin:create`, `pnpm login:unlock` | Make a Super Admin; unlock a login |
+  | `pnpm admin:create`, `pnpm login:unlock`, `pnpm login:off --email … [--yes]` | Make a Super Admin; unlock a login; switch a login off for good (shows what it would do without `--yes`) |
 
 ## 3. Files involved
 
@@ -223,8 +238,11 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `docs/DESIGN-SYSTEM.md` | Tokens, type, components |
 | `docs/designs/` | The client's AURA images, the logo sheet, `REVIEW.md` |
 | `docs/client-answers-*.md`, `docs/client-questions-2026-12-08.md` | Client answers; 16 open questions with "if unsure" defaults (14–15 added 2026-12-09, 16 on 2026-12-10) |
+| `docs/guide-for-prem-sir.md` | Prem Sir's guide in simple English; handover-day and domain steps for the developer at the end |
+| `docs/speed-measurements.md` | Every speed measurement, what the Vercel logs showed, and before/after |
+| `docs/nepali-check.md` | The Nepali click-through list for the developer |
 
-**Database** (`supabase/migrations/`, all 24 pushed):
+**Database** (`supabase/migrations/`, all 25 pushed):
 
 | File | What |
 |---|---|
@@ -306,11 +324,15 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `src/app/(app)/settings/staff/*`, `permissions/*`, `records/*` | T5–T7 pages. `staff-ui.tsx` has the shared button classes. `records/actions.ts` has `RESTORABLE`; `records/page.tsx` names log lines (`rowLabel`, `showValue`). |
 | `src/lib/auth.ts`, `auth-rules.ts` | `getCurrentUser()`, `requireSuperAdmin()`, login paths |
 | `src/lib/permissions.ts`, `permission-rules.ts` | `can(key)`, the 3-layer rule |
-| `src/lib/audit.ts`, `audit-rules.ts` | Reading the log and Deleted items; names for log lines (`loadNames()` covers sizes, batches and places) |
+| `src/lib/audit.ts`, `audit-rules.ts` | Reading the log and Deleted items; names for log lines: `loadNames()` (people, roles, catalog, places, suppliers) and `addRecordNames()` (only the bills, slips and sales the shown rows mention, found by `recordIdsIn()`) |
 | `src/lib/catalog.ts`, `catalog-rules.ts` | Reading categories/sub-categories/brands; name rules |
 | **`src/lib/products.ts`** | `loadProducts()`, `loadProduct()`, `productCounts()`, `priceRange()`, `listed()` |
 | **`src/lib/batches.ts`**, **`src/lib/expiry.ts`** | `loadBatches()`, `loadExpiryList()`, `nepalToday()` (server only); expiry rules and BS/AD date text (tested) |
-| `src/lib/profit.ts`, `src/lib/costs.ts` | Profit on cost maths (tested); `canSeeCosts()`, `loadCosts()` |
+| `src/lib/profit.ts`, `src/lib/costs.ts` | Profit on cost maths (tested); `canSeeCosts()`, `loadCosts(ids)`, `loadAllCosts()` |
+| **`src/app/login/turnstile.tsx`, `turnstile-config.ts`** | The Cloudflare check on the login page; the public site key (empty = check off) |
+| **`src/lib/supabase/max-rows.ts`** | `MAX_ROWS` (a test checks it matches `supabase/config.jsonc`) and `warnIfCut()` for reads that expect every row |
+| `src/lib/stock.ts`, `src/lib/purchases.ts` | Also: `loadPlaces()` / `loadPlaceNames()` share one read per page load; `loadOwedToSuppliers()` is the Dashboard's supplier total in one read |
+| `scripts/switch-off-login.mts`, `vercel.json` | `pnpm login:off`; the Mumbai region |
 | **`src/lib/product-rules.ts`** | `UNITS`, `bestPrice`, `rsToPaisa` / `paisaToText`, `discountPct`, `compareSizes`, `unitFromSize` (all tested) |
 | `src/lib/product-filters.ts` | Products page filters in the address (tested) |
 | `src/lib/validation/product.ts`, `batch.ts`, `stock.ts` | Form checks → database payloads (tested) |
@@ -332,6 +354,14 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 ## 4. What changed
 
+- **T22 notes so far (2026-12-11):**
+  1. The developer chose: stay on showroomsystem.vercel.app in the current Vercel account, keep the test logins until handover day, guide in simple English first. The server moved from Washington to Mumbai.
+  2. **Measured first:** counted database calls per page on a local production build, timed the live pages, then added temporary `[perf]` log lines and read them with the Vercel CLI. They showed the Dashboard overloading the database when several heavy pages load at once (single calls took 2–8 s).
+  3. **Code audit** (`/ponytail-audit`): 6 findings, fixed one at a time, each committed and pushed at the developer's OK and checked on the live site.
+  4. **Row limit:** raised on the live project by pushing a throwaway config that declared only `api.max_rows`.
+  5. **Login check:** Supabase's own "count wrong passwords" hook needs the Team plan, so the developer chose Cloudflare Turnstile. They made the widget and put the secret key in Supabase. Direct logins without the check are refused; QR login and session refresh still work.
+  6. **Dashboard:** places load with the permissions, the supplier total is one read, cost prices load beside the stock, and sale items come with the sales. The numbers on screen did not change.
+  7. **Cold starts:** no fix needed. Away from deploys a fresh server was as fast as a warm one (0.32 s and 0.37 s). Only the minutes after a deploy are slow.
 - **T21 notes (2026-12-11):**
   1. Read the handoff; asked the developer one question at a time: the switch lives in the **Nepal-flag menu and is saved on the profile** (BS by default); **AD changes months too** (an AD person's "This month" and chart months are AD; the fiscal year stays Shrawan–Asar for all); the BS picker goes on **bill date, paid on and change-log From/To, not expiry** (expiry stays AD as printed on the packet); **3 dropdowns** (Year / Month / Day); the Nepali check is a screen list (`docs/nepali-check.md`) the developer clicks through.
   2. Design `docs/superpowers/specs/2026-12-11-nepali-and-dates-design.md` (reviewer calls: a security definer `set_my_display` instead of a column grant; Write-offs and Stock counts month ranges follow the person; names people type stay as typed; **receipt, labels and public price list stay BS**). 7-task plan `docs/superpowers/plans/2026-12-11-nepali-and-dates.md`.
@@ -469,6 +499,15 @@ These are also the **rules** for new work.
 
 | What failed | Why, and the rule now |
 |---|---|
+| **T22: every live page was slow** | The server ran in Washington and the database in Mumbai. **Rule:** keep `"regions": ["bom1"]` in `vercel.json`. |
+| **T22: whole-table reads were about to lose rows without an error** | Supabase cuts every answer at "Max rows" (it was 1,000; the catalog had 909 sizes). **Rule:** a read that expects every row calls `warnIfCut()`; tables that grow with each sale are read by id or with a limit. |
+| **T22: a plain `supabase config push` would have changed 14 other live settings** | `supabase/config.jsonc` doesn't match the live project (site URL, MFA, email confirmations and others). **Rule:** never run it plainly. Push a throwaway config with only the one setting, and read `config diff` first. |
+| **T22: the 5-tries lock could be bypassed** | It is counted only in our login form, but anyone can call Supabase directly with the public key. **Rule:** keep Supabase's CAPTCHA on. To turn the check off, switch Supabase off first, then empty the site key, or every login fails. |
+| **T22: the e2e tests stopped logging in** | Same cause: test browsers can't pass the Cloudflare check. Not fixed yet (section 6, item 3). |
+| **T22: "Verification failed" in the Claude app's browser** | Cloudflare treats that browser as automated. **Rule:** log in from normal Chrome or Safari. An AI must not tick the box or type a password on the live site. |
+| T22: Reset password could leave the slip's password in use | Later steps ignored their errors. **Rule:** save the safety flag first, and check every step's error. |
+| T22: `tsc` failed once the real site key was in | `const KEY = "…"` gets a literal type, so `KEY !== ""` looked impossible. **Rule:** type such constants as `string`. |
+| T22: two wrong guesses about speed | "Menu links build pages in the background" and "cold starts are the main cost" were both disproved by the logs. Only Safari sometimes asked for the Dashboard twice (3 of 10 requests; not fixed). **Rule:** measure before fixing. |
 | **T21: a year outside the BS table crashed the page** (e.g. typing 1930 in an expiry box) | The converter only knows BS 2000–2090 (AD ~1943–2033) and throws outside it. **Rule:** convert through `adToBsOrNull()` / the `inTable` guard and fall back to AD text. |
 | T21: `stock.spec.ts` failed on live data | Real out-of-stock products filled the 4-line Stock Alerts box, so the test's product never showed. **Rule:** tests check uncapped lists (`/inventory/stock?show=low`), never a capped box. |
 | T21: the change log showed "lang: en → ne" | New choice columns were printed raw. **Rule:** give choice columns a label map (`choiceLabel` in `audit-rules.ts`). |
@@ -579,18 +618,15 @@ These are also the **rules** for new work.
 
 ## 6. Next step
 
-Do these in order.
+Items 1–4 come before the handover (item 6).
 
-1. **The developer clicks through [docs/nepali-check.md](nepali-check.md)** in नेपाली (and once with Dates → AD) and lists wording to fix; fix those labels in `src/messages/ne.json` (keys stay the same as `en.json`).
+1. **Prem Sir's login** (the developer types the password): `pnpm admin:create --email <his email> --name "Prem Sir"`. Nothing else in the handover can finish without it.
 
-2. **T22** (deploy, real phone, hand over). **Started 2026-12-11** (not committed yet; see todo.md T22):
-   - **Decided (developer):** stay on https://showroomsystem.vercel.app in the current Vercel account (pasalpal.com not bought); keep the test logins this week and switch them off on handover day; the guide in simple English first.
-   - **Done:** [docs/guide-for-prem-sir.md](guide-for-prem-sir.md) (Prem Sir's guide, with developer notes at the end for handover day and connecting a domain); `pnpm login:off --email … [--yes]` (`scripts/switch-off-login.mts`, dry-run tested on both test logins; the `--yes` path is untested because it changes the live database); `vercel.json` pins functions to **Mumbai (`bom1`)**: they ran in Washington (`iad1`), far from Supabase in Mumbai. This is the first speed fix; measure again after it deploys before doing more.
-   - **Left:** push, then check `x-vercel-id` shows `bom1::bom1::…` and pages feel faster; Prem Sir's login (`pnpm admin:create`, the developer types the password); on handover day `pnpm login:off` for `e2e-staff` then `e2e-admin`; a Nepali copy of the guide after the Nepali check.
+2. **The developer clicks through [docs/nepali-check.md](nepali-check.md)** in नेपाली (and once with Dates → AD) and lists wording to fix; fix those labels in `src/messages/ne.json` (keys stay the same as `en.json`). Then make the Nepali copy of [guide-for-prem-sir.md](guide-for-prem-sir.md).
 
-   **Speed (asked 2026-12-11, do after the features):** on Vercel every page loads slowly, even with the skeleton; the client wants it "snappy". The developer said finish the features first, then make it faster. Start by measuring (Vercel logs / timings per page), not guessing: likely places are many Supabase calls per page done one after another, `loadPictures()` and big lists (e.g. the dashboard reads up to 500 write-offs and counts just to count the waiting ones), the Vercel function region vs Supabase in Mumbai, and caching.
+3. **A separate Supabase test project for the e2e tests.** The developer creates it; then run the migrations there, make the two test logins, and point the tests at it, with CAPTCHA off or Cloudflare's always-pass test keys. Until then, check changes with unit tests, PGlite and read-only looks at the live site.
 
-3. **The developer tries on real devices** (on the Vercel address, https, after Vercel has built `main`). Not blocking, but report problems before relying on them:
+4. **The developer tries on real devices** (on the live address). Report problems before relying on them:
    - **Android (Chrome):** `/scan` → **Use camera** → allow → hold a printed batch label in the box: card + beep within about a second. Holding still must not read again; another label reads at once. Try a maker's barcode. Screen off and on: the camera comes back. **Then the same on `/pos`** (the green scan button by the search box): each read adds the item.
    - **iPhone (Safari):** the same; the first read may take 1–2 s while the reader loads.
    - **USB scanner on the laptop:** top bar **Scan** (a card each time), and **`/pos`** without clicking anything (each scan adds a line or 1 to it).
@@ -602,17 +638,19 @@ Do these in order.
    - **Price list on the live site:** open a made-up `/p/price-list/abc` address: "not available". As Prem Sir, Reports → Price list → Switch on → Share on a phone → open the link in WhatsApp; then Switch off and the link says "not available".
    - Then tick T17's last box in todo.md.
 
-4. **Waiting on the developer / client:** Prem Sir's real login (`pnpm admin:create --email <his email> --name "Prem Sir"`); send Prem Sir [client-questions-2026-12-08.md](client-questions-2026-12-08.md) (16 questions; **3** "does the showroom keep its own stock?" still open; 14–15 about the showroom seeing shop sales and kiosk printing; **16 the receipt's company details**). Tell him about **Settings → General → Bell alerts** (when the daily sales summary appears).
+5. **Waiting on the client:** send Prem Sir [client-questions-2026-12-08.md](client-questions-2026-12-08.md) (16 questions; **3** "does the showroom keep its own stock?" and **11** set prices are still open; 14–15 about the showroom seeing shop sales and kiosk printing; **16** the receipt's company details). Tell him about **Settings → General → Bell alerts**. Ask if he wants to pay for a bigger Supabase database: it helps when several people load heavy pages at once.
 
-5. **T21 small things left (from the reviews; none blocks T22):** `setDisplay` shows the error page if saving the choice fails (could keep the old choice instead); picking only the Year on an empty change-log "From" fills in today's month and day (not 1 Baisakh); a typed expiry year outside the BS table shows "In BS: 5 Jan 1930" (AD text); the on-screen label list shows "Exp" in BS for AD people (it mirrors the printed label); a few test-pinning tidy-ups. QR login doesn't write the cookies, so the first page after it refreshes once.
+6. **Handover day** (after item 1): `pnpm login:off --email e2e-staff@pasalpal.test --yes`, then the same for `e2e-admin@pasalpal.test`. It refuses to switch off the last Super Admin. The `--yes` path has never been run. Then Prem Sir uses it with his real products (Checkpoint F) and we gather feedback before Phase 2.
 
-6. **Possible later asks:** the Dashboard's **Export Report** button (left out in T20); fill the Products page's "Top Selling" card from `sales_summary()`; an export on the Sales Dashboard (the mockup's Export Report); supplier statements (print), linking a payment to a bill, a supplier filter on the Purchase list, VAT reports; the mockup's "All Categories" dropdown instead of the brand one, a Settings page for places, a searchable size picker on the Stock form; "scan to pick the size" on the Stock form and purchase bill rows; a place on the scan card (so Sell shows only at selling places); single-item returns (Phase 2); a printer choice on the counter; the company phone in the side menu; a "View all alerts" page if 30 in the bell is too few; per-person choice of which alert kinds to get.
+7. **T21 small things left (from the reviews; none blocks T22):** `setDisplay` shows the error page if saving the choice fails (could keep the old choice instead); picking only the Year on an empty change-log "From" fills in today's month and day (not 1 Baisakh); a typed expiry year outside the BS table shows "In BS: 5 Jan 1930" (AD text); the on-screen label list shows "Exp" in BS for AD people (it mirrors the printed label); a few test-pinning tidy-ups. QR login doesn't write the cookies, so the first page after it refreshes once.
 
-7. **Supabase "Max rows" is 10,000 (changed 2026-12-11).** It was the default 1,000, and the catalog already had 909 sizes, so the counter, Stock page, price list and name/picture lookups were about to drop rows without an error. Raised on the live project by pushing a throwaway config that declared only `api.max_rows` (`supabase config push --workdir <dir with only that> --remote=<ref>`). **Never run a plain `supabase config push`:** `supabase/config.jsonc` differs from the live project in 14 login and database settings (site URL, MFA, email confirmations and others). `src/lib/supabase/max-rows.ts` keeps the number (a test checks it matches `config.jsonc`) and logs an error when a whole-table read comes back at the limit.
+8. **Possible later asks:** the Dashboard's **Export Report** button (left out in T20); fill the Products page's "Top Selling" card from `sales_summary()`; an export on the Sales Dashboard (the mockup's Export Report); supplier statements (print), linking a payment to a bill, a supplier filter on the Purchase list, VAT reports; the mockup's "All Categories" dropdown instead of the brand one, a Settings page for places, a searchable size picker on the Stock form; "scan to pick the size" on the Stock form and purchase bill rows; a place on the scan card (so Sell shows only at selling places); single-item returns (Phase 2); a printer choice on the counter; the company phone in the side menu; a "View all alerts" page if 30 in the bell is too few; per-person choice of which alert kinds to get.
 
-8. **Login check (Cloudflare Turnstile), audit finding 2 (2026-12-11).** Our 5-tries lock is counted only in our login form, but anyone can send passwords straight to Supabase with the public key. Supabase's own counting hook needs the Team plan, so the developer chose Turnstile: once Supabase's CAPTCHA protection is on, Supabase refuses every password login without a passed check. Built in `src/app/login/turnstile.tsx` and `turnstile-config.ts`; **off while `TURNSTILE_SITE_KEY` is empty.** Tested with Cloudflare's always-pass test key (`1x00000000000000000000AA`): `login.spec.ts` passes, including the 6-try lockout. **Order matters:** (1) the developer makes a Turnstile widget in Cloudflare (hostnames `showroomsystem.vercel.app` and `localhost`, later `pasalpal.com`); (2) put the **site key** in `turnstile-config.ts`, commit, push, wait for the deploy; (3) the developer pastes the **secret key** into Supabase → Authentication → Attack Protection → CAPTCHA (Turnstile) and saves; (4) check a live login, and that a direct Supabase sign-in without a token is refused (`captcha_failed`). Undo in reverse order (Supabase off first). **Status: ON since 2026-12-11** (site key in code, commit `c818515`; secret key in Supabase, set by the developer). Checked after: a direct sign-in without a token, or with a fake one, is refused (`captcha_failed`); QR-style login (`verifyOtp`) and session refresh still work without a token; an open session keeps working. A full login through the form with the box ticked works in normal Chrome (developer, 2026-12-11). **The Claude app's built-in browser fails the check** after the box is ticked (Cloudflare treats it as automated): log in there only while an existing session lasts, or use normal Chrome. **After step 3 the e2e tests can't log in to the live project**: they need a separate Supabase test project, or the CAPTCHA switched off while they run.
+9. **Supabase "Max rows" is 10,000 (changed 2026-12-11).** It was the default 1,000, and the catalog already had 909 sizes, so the counter, Stock page, price list and name/picture lookups were about to drop rows without an error. Raised on the live project by pushing a throwaway config that declared only `api.max_rows` (`supabase config push --workdir <dir with only that> --remote=<ref>`). **Never run a plain `supabase config push`:** `supabase/config.jsonc` differs from the live project in 14 login and database settings (site URL, MFA, email confirmations and others). `src/lib/supabase/max-rows.ts` keeps the number (a test checks it matches `config.jsonc`) and logs an error when a whole-table read comes back at the limit.
 
-9. **Next.js 16.5.1 is out.** Upgrade only if the developer asks.
+10. **Login check (Cloudflare Turnstile), audit finding 2 (2026-12-11).** Our 5-tries lock is counted only in our login form, but anyone can send passwords straight to Supabase with the public key. Supabase's own counting hook needs the Team plan, so the developer chose Turnstile: once Supabase's CAPTCHA protection is on, Supabase refuses every password login without a passed check. Built in `src/app/login/turnstile.tsx` and `turnstile-config.ts`; **off while `TURNSTILE_SITE_KEY` is empty.** Tested with Cloudflare's always-pass test key (`1x00000000000000000000AA`): `login.spec.ts` passes, including the 6-try lockout. **Order matters:** (1) the developer makes a Turnstile widget in Cloudflare (hostnames `showroomsystem.vercel.app` and `localhost`, later `pasalpal.com`); (2) put the **site key** in `turnstile-config.ts`, commit, push, wait for the deploy; (3) the developer pastes the **secret key** into Supabase → Authentication → Attack Protection → CAPTCHA (Turnstile) and saves; (4) check a live login, and that a direct Supabase sign-in without a token is refused (`captcha_failed`). Undo in reverse order (Supabase off first). **Status: ON since 2026-12-11** (site key in code, commit `c818515`; secret key in Supabase, set by the developer). Checked after: a direct sign-in without a token, or with a fake one, is refused (`captcha_failed`); QR-style login (`verifyOtp`) and session refresh still work without a token; an open session keeps working. A full login through the form with the box ticked works in normal Chrome (developer, 2026-12-11). **The Claude app's built-in browser fails the check** after the box is ticked (Cloudflare treats it as automated): log in there only while an existing session lasts, or use normal Chrome. **After step 3 the e2e tests can't log in to the live project**: they need a separate Supabase test project, or the CAPTCHA switched off while they run.
+
+11. **Next.js 16.5.1 is out.** Upgrade only if the developer asks.
 
 **Every new table follows the T9 pattern** (see `20261208063746_products.sql` and `20261209052242_batches.sql`): `deleted_at`/`deleted_by` + `stamp_deleted()`, `touch_updated_at()`, `audit_row('all', 'id')` (`'super_admin'` for Prem Sir-only tables), RLS with `has_permission('…')` (`is_super_admin()` for Prem Sir-only tables), column grants, a line in the `deleted_items` view (copy the latest one from `…_batches.sql`), the table in `RESTORABLE` (`records/actions.ts`), its name in `records.tables` and its columns in `records.fields` in both message files, `deleted_at is null` everywhere live rows are listed, `can('…')` in pages, hidden menu items, and secret-key writes through `createAdminClient(me.id)` so the log names the person. **Exceptions:** a ledger such as `stock_movements` is insert-only and never soft-deleted (see `…_stock.sql`); **records** such as bills, sales, slips, write-offs and counts are never soft-deleted either: final, with one cancel or decision (see `…_write_offs.sql`, `…_stock_counts.sql`).
 
