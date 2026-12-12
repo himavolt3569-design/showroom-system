@@ -267,8 +267,8 @@ test("company details on Settings → General go on the receipt", async ({ page 
   }
 });
 
-test("the sales pages fit a phone", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test("the sales pages fit a small phone and a small laptop", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
   await logInAsAdmin(page);
   await page.goto("/sales/bills?period=month");
   const main = page.getByRole("main");
@@ -279,4 +279,6 @@ test("the sales pages fit a phone", async ({ page }) => {
   await expect(main.getByRole("heading", { level: 1, name: `Sale ${saleCode}` })).toBeVisible();
   await fitsThePhone(page);
   await shot(page, "sale-phone");
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await fitsThePhone(page);
 });

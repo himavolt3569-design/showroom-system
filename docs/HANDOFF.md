@@ -95,6 +95,8 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | Scan card shows stock per place | `91f55d2` | One line for Main warehouse and one for Showroom; the counter says "none left here" and points to Stock Transfer |
 | Separate test database; real one emptied | `7555be1` | The e2e tests can't reach the real database |
 | `pnpm dev` uses the test database | `e30d859` | Through `.env.development.local`, which Next reads first in dev |
+| Sale page fits small phones; top bar fits 1024px | `git log -- e2e/sales.spec.ts` | The receipt card pushed the sale page 22px too wide on a 360px phone; the search box pushed every page 14px too wide at 1024px. Checked from 320 to 1920px, English and Nepali |
+| Test Super Admin's password reset | no commit | The login had stopped accepting the password in `.env.development.local` (cause not found), so it was set back to that value (developer's yes). Read it there: `E2E_ADMIN_PASSWORD` |
 
 **The live setup:**
 
@@ -400,6 +402,7 @@ These are also the **rules** for new work.
 | **T22: the 5-tries lock could be bypassed** | It is counted only in our login form, but anyone can call Supabase directly with the public key. **Rule:** keep Supabase's CAPTCHA on. To turn the check off, switch Supabase off first, then empty the site key, or every login fails. |
 | **T22: the e2e tests stopped logging in** | Test browsers can't pass the Cloudflare check. Fixed with a test database where the check is off. **Rule:** tests never use `.env.local`; `playwright.config.ts` always loads `.env.development.local` and stops without it. |
 | **T22: "Verification failed" in the Claude app's browser** | Cloudflare treats that browser as automated. **Rule:** log in from normal Chrome or Safari. An AI must not tick the box or type a password on the live site. |
+| **T22: the sale page was wider than a small phone** | A grid column grows to its widest card unless the card has `min-w-0`, and the test only looked at 390px. **Rule:** give grid children holding fixed-width things (receipts, labels) `min-w-0`, centre them with `mx-auto`, not `justify-center` (that cuts off the left side), and check phones at 360px. |
 | **T22: the scan card said 225 in stock, the counter said 0** | The card showed the Main warehouse without naming it; the counter sells from the Showroom. Fixed in `91f55d2` (one line per place). **Rule:** a stock number always names its place. |
 | **T22: `supabase db reset` broke the test database** | It leaves our six number counters (`…_code_seq`) behind, then stops with the tables gone. **Rule:** never run it on the real one. To rebuild the test one: drop those six sequences, then `db reset --remote="$SUPABASE_DB_URL"`, then make the two test logins and one category with a photo. |
 | **T22: `node --env-file` can't start `next dev`** | Next passes it on in `NODE_OPTIONS`, where Node refuses it. **Rule:** dev-only settings go in `.env.development.local`. |

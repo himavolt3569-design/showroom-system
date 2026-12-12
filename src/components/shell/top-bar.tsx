@@ -92,7 +92,7 @@ function SearchBox({ placeholder }: { placeholder: string }) {
     <form
       role="search"
       onSubmit={(event) => event.preventDefault()}
-      className="flex h-11.5 min-w-55 flex-[0_1_580px] items-center gap-3 rounded-full bg-surface px-5 shadow-card focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-green"
+      className="flex h-11.5 min-w-40 flex-[0_1_580px] items-center gap-3 rounded-full bg-surface px-5 shadow-card focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-green"
     >
       <Search size={22} strokeWidth={1.9} aria-hidden="true" />
       <input

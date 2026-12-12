@@ -21,7 +21,7 @@ export function PrintAgain({ data, printers, lang, text, receiptText }: {
   const [printer, setPrinter] = useState<Printer>(printers[0]);
   const [round, setRound] = useState(0);
   return (
-    <section aria-labelledby={`${id}-title`} className="rounded-card bg-surface p-4 shadow-card md:p-5">
+    <section aria-labelledby={`${id}-title`} className="min-w-0 rounded-card bg-surface p-4 shadow-card md:p-5">
       <h2 id={`${id}-title`} className="text-heading">{text.receiptTitle}</h2>
       <div className="mt-3 flex flex-wrap items-end gap-3">
         {printers.length > 1 && (
@@ -42,8 +42,9 @@ export function PrintAgain({ data, printers, lang, text, receiptText }: {
       </div>
       <p className="mt-2 text-caption text-text-muted">{text.copyNote}</p>
 
-      <div className="mt-4 flex justify-center overflow-x-auto rounded-card bg-surface-muted p-4">
-        <div className="shadow-card">
+      {/* An 80mm receipt is wider than a small phone's card: shown a little smaller there (the printout is not). */}
+      <div className="mt-4 overflow-x-auto rounded-card bg-surface-muted p-4">
+        <div className="mx-auto w-fit shadow-card max-[400px]:[zoom:0.85]">
           <Receipt data={data} printer={printer === "a4" ? "80" : printer} copy lang={lang} text={receiptText} />
         </div>
       </div>
