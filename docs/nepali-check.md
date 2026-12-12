@@ -1,5 +1,7 @@
 # Nepali and dates: click-through check (T21)
 
+**Done 2026-12-12:** the developer checked it and said it looks good everywhere; no wording to fix.
+
 Log in as Prem Sir. Use the Nepal-flag button in the top bar (on a phone, the
 flag next to the scan button) and pick **नेपाली**. Go through every screen
 below. Tick a box when the screen reads correctly in Nepali, with nothing left

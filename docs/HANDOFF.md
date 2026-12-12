@@ -201,7 +201,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 **Waiting on the developer / client:**
 - **Prem Sir's real login:** made on 2026-12-12 with `pnpm admin:create`; its email was corrected on Settings → Staff (the password stays the same). An AI must never handle his password. The app has no Reset password for a Super Admin.
 - **[client-questions-2026-12-08.md](client-questions-2026-12-08.md)** to Prem Sir. Use each "if unsure" answer until he replies.
-- **Nepali labels** in `src/messages/ne.json` were written by an AI: the developer (or a Nepali reader) clicks through [docs/nepali-check.md](nepali-check.md) before the handover. Names people type (products, places, roles like "Manager", the place "Showroom") stay as written; Prem Sir can rename them in Nepali.
+- **Nepali labels** in `src/messages/ne.json` were written by an AI and checked on every screen by the developer on 2026-12-12 ([nepali-check.md](nepali-check.md)). Names people type (products, places, roles like "Manager", the place "Showroom") stay as written; Prem Sir can rename them in Nepali.
 - **Logo files:** SVG, a reversed version (for green) and a black-only version. The current logo is cut from a PNG.
 - **C1b** (Phase 2): does an agent keep his commission from the cash he collects? Default: yes.
 - **Nepali digits** in Nepali mode: default English digits.
@@ -238,7 +238,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `docs/DESIGN-SYSTEM.md` | Tokens, type, components |
 | `docs/designs/` | The client's AURA images, the logo sheet, `REVIEW.md` |
 | `docs/client-answers-*.md`, `docs/client-questions-2026-12-08.md` | Client answers; 16 open questions with "if unsure" defaults (14–15 added 2026-12-09, 16 on 2026-12-10) |
-| `docs/guide-for-prem-sir.md` | Prem Sir's guide in simple English; handover-day and domain steps for the developer at the end |
+| `docs/guide-for-prem-sir.md`, `…-ne.md` | Prem Sir's guide in simple English and in Nepali (**bold** = the exact words on screen; change both together); handover-day and domain steps for the developer at the end of the English one |
 | `docs/speed-measurements.md` | Every speed measurement, what the Vercel logs showed, and before/after |
 | `docs/nepali-check.md` | The Nepali click-through list for the developer |
 
@@ -622,7 +622,7 @@ Items 1–4 come before the handover (item 6).
 
 1. **Done 2026-12-12: Prem Sir's login.** Before any `@pasalpal.com` address is used for a login, the domain must be bought: whoever owns it gets the password reset emails.
 
-2. **The developer clicks through [docs/nepali-check.md](nepali-check.md)** in नेपाली (and once with Dates → AD) and lists wording to fix; fix those labels in `src/messages/ne.json` (keys stay the same as `en.json`). Then make the Nepali copy of [guide-for-prem-sir.md](guide-for-prem-sir.md).
+2. **Done 2026-12-12: the Nepali check** (nothing to fix) and the Nepali guide, [guide-for-prem-sir-ne.md](guide-for-prem-sir-ne.md). An AI wrote the guide: a Nepali reader should read it once before Prem Sir gets it.
 
 3. **A separate Supabase test project for the e2e tests.** The developer creates it; then run the migrations there, make the two test logins, and point the tests at it, with CAPTCHA off or Cloudflare's always-pass test keys. Until then, check changes with unit tests, PGlite and read-only looks at the live site.
 

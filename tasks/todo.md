@@ -465,7 +465,7 @@ The developer will show these to Prem Sir once there is more to see and bring ba
   - **Found 2026-12-11:** the server code ran in **Washington (iad1)** while Supabase is in **Mumbai**, so every database call crossed the world. `vercel.json` now pins functions to **`bom1`** (Mumbai). Check after the next deploy: `curl -sI https://showroomsystem.vercel.app/api/health | grep x-vercel-id` should show `bom1::bom1::…`.
 - [ ] The test-only logins `e2e-admin@pasalpal.test` (T4) and `e2e-staff@pasalpal.test` (T5) are removed, or the tests move to a separate test project. Profiles can't be deleted (`on delete restrict`), so either switch them off or delete their `profiles` rows first as the database owner.
   - **Decided 2026-12-11 (developer):** keep them for this week's fixes and e2e runs; **switch both off on handover day** with `pnpm login:off --email … --yes` (new, `scripts/switch-off-login.mts`; dry run without `--yes`). It refuses to switch off the last Super Admin, so **Prem Sir's own login must be made first**. A separate test database can come later.
-- [x] A short written guide exists for Prem Sir (spec Q74): [docs/guide-for-prem-sir.md](../docs/guide-for-prem-sir.md), simple English (developer's choice). A Nepali copy after the Nepali label check. Videos come later.
+- [x] A short written guide exists for Prem Sir (spec Q74): [docs/guide-for-prem-sir.md](../docs/guide-for-prem-sir.md), simple English (developer's choice). Nepali copy: [docs/guide-for-prem-sir-ne.md](../docs/guide-for-prem-sir-ne.md) (2026-12-12, after the Nepali check found nothing to fix). Videos come later.
 
 **Depends on:** T21. **Size:** M
 

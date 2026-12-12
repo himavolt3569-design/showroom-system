@@ -14,8 +14,8 @@ you decide what each staff member may see and do. Only you see cost and profit.
 - **Address:** https://showroomsystem.vercel.app (this moves to your own domain later).
 - **On a phone:** open the address in Chrome (Android) or Safari (iPhone), then
   **Add to Home screen**, so it opens like an app.
-- **Log in** with your email and password. There is no sign-up page: only you
-  make logins for staff.
+- **Log in** with your email and password. If a "Verify you are human" box
+  shows, tick it. There is no sign-up page: only you make logins for staff.
 - **5 wrong passwords lock a login.** A staff login: you unlock it on
   **Settings → Staff**. Your own: it opens again after 15 minutes, or call the
   developer.
