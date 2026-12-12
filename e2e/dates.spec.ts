@@ -67,7 +67,7 @@ async function pick(on: Page, box: Locator, option: string) {
 }
 
 test.beforeAll(async ({ browser }, testInfo) => {
-  if (!email || !password) throw new Error("Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD in .env.e2e.local (see .env.example).");
+  if (!email || !password) throw new Error("Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD in .env.development.local (see .env.example).");
   const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL } = testInfo.project.use;
   options = { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL };
   // The bill date needs Purchase switched on.

@@ -3,12 +3,10 @@ import { parseEnv } from "node:util";
 import { defineConfig, devices } from "@playwright/test";
 
 // The tests write to the database, so they only ever use the TEST one, from
-// .env.e2e.local (see .env.example). Its values replace any already set in the
+// .env.development.local (see .env.example). Its values replace any already set in the
 // shell, a missing file stops the run, and the tests start their own server on
 // their own port: they can never reach the real database in .env.local.
-Object.assign(process.env, parseEnv(readFileSync(".env.e2e.local", "utf8")), {
-  NEXT_PUBLIC_TURNSTILE_SITE_KEY: "", // no Cloudflare check: a test browser can't pass it
-});
+Object.assign(process.env, parseEnv(readFileSync(".env.development.local", "utf8")));
 
 const baseURL = "http://localhost:3100";
 
