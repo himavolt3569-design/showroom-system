@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { acceptScan, cardExpiry, isOurCode, tidyScan } from "./scan-rules";
+import { acceptScan, cardExpiry, isOurCode, stockByPlace, tidyScan } from "./scan-rules";
 
 describe("tidyScan", () => {
   it("trims and upper-cases what a scanner typed", () => {
@@ -75,3 +75,24 @@ describe("cardExpiry", () => {
   });
 });
 
+
+describe("stockByPlace", () => {
+  const answer = (place: string, onHand: number | null, nextExpiry: string | null, batches: { id: string; qty: number | null }[] = []) =>
+    ({ place, sizes: [{ id: "s1", on_hand: onHand, next_expiry: nextExpiry, batches }] });
+
+  it("keeps each place's stock apart: 225 in the warehouse is 0 at the counter", () => {
+    const { stock } = stockByPlace("s1", [answer("Main warehouse", 225, null, [{ id: "b1", qty: 25 }, { id: "b2", qty: 0 }]), answer("Showroom", 0, null, [{ id: "b1", qty: 0 }])]);
+    expect(stock).toEqual([
+      { place: "Main warehouse", onHand: 225, batches: [{ id: "b1", qty: 25 }] },
+      { place: "Showroom", onHand: 0, batches: [] },
+    ]);
+  });
+
+  it("takes the earliest expiry of any place", () => {
+    expect(stockByPlace("s1", [answer("A", 1, "2027-05-01"), answer("B", 1, "2026-12-24")]).nextExpiry).toBe("2026-12-24");
+  });
+
+  it("shows no stock to people who may not see it", () => {
+    expect(stockByPlace("s1", [answer("A", null, "2027-05-01", [{ id: "b1", qty: null }])])).toEqual({ stock: [], nextExpiry: "2027-05-01" });
+  });
+});

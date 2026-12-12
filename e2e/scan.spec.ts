@@ -126,7 +126,7 @@ test("top bar Scan: a batch label shows price, batch, expiry and stock; Stock ou
   await expect(card).toContainText("Batch E2E SOAP LOT");
   await expect(card).toContainText(/(9|10|11) days left/);
   await expect(card).toContainText(/Expires \d+ \S+ 20\d\d \(\d+ \S+ 20\d\d\)/);
-  await expect(card).toContainText("In stock: 6 pieces");
+  await expect(card).toContainText("In stock at Main warehouse: 6 pieces");
   await expect(card.getByRole("link", { name: "Open product" })).toBeVisible();
   await expect(card.getByRole("link", { name: "Print labels" })).toHaveAttribute("href", `/inventory/barcodes?code=${batchCode}`);
   if (shots) await page.screenshot({ path: `${shots}/scan-sheet-laptop.png` });
@@ -150,7 +150,7 @@ test("/scan page: size, product, maker's barcode, unknown codes, deleted, add a 
   await scan(main, `  ${smallCode.toLowerCase()} `);
   const card = main.getByRole("article", { name: product });
   await expect(card).toContainText(`Size label · ${smallCode}`);
-  await expect(card).toContainText("In stock: 6 pieces");
+  await expect(card).toContainText("In stock at Main warehouse: 6 pieces");
   await expect(card).toContainText(/(9|10|11) days left/);
 
   // The product code shows every size.

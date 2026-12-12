@@ -80,8 +80,6 @@ function SizeDetails({ size, found, allowed, today, dates, text, expiryText, uni
   const batch = batchId ? size.batches.find((b) => b.id === batchId) : undefined;
   const expiresOn = cardExpiry({ batchId, nextExpiry: size.nextExpiry, batches: size.batches });
   const { price, mrp } = labelPrices(size.price, size.mrp);
-  // Batches that still have stock here, soonest expiry first (stock people only).
-  const stocked = found.seeStock && !batch ? size.batches.filter((b) => (b.qty ?? 0) > 0) : [];
 
   const stockLink = (kind: "in" | "out") =>
     `/inventory/stock?move=${kind}&size=${size.id}${batch ? `&batch=${batch.id}` : ""}`;
@@ -121,32 +119,37 @@ function SizeDetails({ size, found, allowed, today, dates, text, expiryText, uni
           </Row>
         )}
         <ExpiryRow expiresOn={expiresOn} warnDays={found.product.warnDays} today={today} dates={dates} text={text} expiryText={expiryText} />
-        {size.onHand !== null && (
-          <Row label={fill(text.onHand, { qty: qtyText(batch?.qty ?? size.onHand, size.unit, units) })}>
-            {(batch?.qty ?? size.onHand) <= 0 && <PackageX size={16} strokeWidth={1.9} aria-hidden="true" className="inline text-danger" />}
-          </Row>
-        )}
+        {size.stock.map(({ place, onHand, batches }) => {
+          const qty = batch ? (batches.find((b) => b.id === batch.id)?.qty ?? 0) : onHand;
+          return (
+            <Row key={place} label={fill(text.onHand, { place, qty: qtyText(qty, size.unit, units) })}>
+              {qty <= 0 && <PackageX size={16} strokeWidth={1.9} aria-hidden="true" className="inline text-danger" />}
+            </Row>
+          );
+        })}
       </dl>
 
-      {stocked.length > 1 && (
-        <section aria-label={text.batchesTitle} className="mt-3">
-          <h3 className="text-label">{text.batchesTitle}</h3>
+      {/* Batches that still have stock, per place, soonest expiry first (stock people only). */}
+      {!batch && size.stock.filter((s) => s.batches.length > 1).map(({ place, batches }) => (
+        <section key={place} aria-label={fill(text.batchesTitle, { place })} className="mt-3">
+          <h3 className="text-label">{fill(text.batchesTitle, { place })}</h3>
           <ul className="mt-1 grid grid-cols-1 gap-1">
-            {stocked.map((b) => {
+            {batches.map(({ id, qty }) => {
+              const b = size.batches.find((x) => x.id === id)!;
               const day = b.expiresOn ? parseDay(b.expiresOn) : null;
               const t = parseDay(today);
               const state = day && t ? expiryState(day, t, found.product.warnDays) : null;
               return (
                 <li key={b.id} className="flex flex-wrap items-center gap-2 text-body-sm">
                   <span className="font-medium">{b.batchNo}</span>
-                  <span className="text-text-muted">{qtyText(b.qty ?? 0, size.unit, units)}</span>
+                  <span className="text-text-muted">{qtyText(qty, size.unit, units)}</span>
                   {state && <ExpiryBadge state={state.state} daysLeft={state.daysLeft} text={expiryText} />}
                 </li>
               );
             })}
           </ul>
         </section>
-      )}
+      ))}
 
       {(allowed.printLabels || allowed.moveStock || (allowed.sell && size.price)) && (
         <div className="mt-3 flex flex-wrap gap-2">

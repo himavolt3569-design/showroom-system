@@ -102,7 +102,7 @@ export function Counter({ places, placeId, startItems, startCode, today, vatChar
     const got = pickBatches(item, line.qty, line.pinned, line.expiredReason !== null, today);
     if (got.ok) return next;
     if (got.reason === "expired") return "expired";
-    setNote({ good: false, text: fill(t.onlyLeft, { count: got.usable, name: itemName(item) }) });
+    setNote({ good: false, text: fill(got.usable > 0 ? t.onlyLeft : t.noneLeft, { count: got.usable, name: itemName(item) }) });
     return null;
   }, [byId, today, t]);
 

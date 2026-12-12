@@ -29,6 +29,33 @@ export function acceptScan(last: { code: string; at: number } | null, code: stri
   return !last || last.code !== code || now - last.at >= pauseMs;
 }
 
+/** A size's stock in one place: in all, and per batch that has some. */
+export type PlaceStock = { place: string; onHand: number; batches: { id: string; qty: number }[] };
+
+/**
+ * One size's stock in every place, from one find_by_code() answer per place, so
+ * the card never shows warehouse stock as if the counter could sell it. Also
+ * the earliest expiry still on a shelf anywhere.
+ */
+export function stockByPlace(
+  sizeId: string,
+  answers: readonly { place: string; sizes: readonly { id: string; on_hand: number | null; next_expiry: string | null; batches: readonly { id: string; qty: number | null }[] }[] }[],
+): { stock: PlaceStock[]; nextExpiry: string | null } {
+  const found = answers.flatMap(({ place, sizes }) => {
+    const size = sizes.find((s) => s.id === sizeId);
+    return size ? [{ place, size }] : [];
+  });
+  return {
+    // on_hand is null for people who may not see stock.
+    stock: found.filter(({ size }) => size.on_hand !== null).map(({ place, size }) => ({
+      place,
+      onHand: Number(size.on_hand),
+      batches: size.batches.filter((b) => Number(b.qty) > 0).map((b) => ({ id: b.id, qty: Number(b.qty) })),
+    })),
+    nextExpiry: found.flatMap(({ size }) => size.next_expiry ?? []).sort()[0] ?? null,
+  };
+}
+
 /**
  * The expiry a scan card shows (AD "2027-06-30" or null): a scanned batch's
  * own; for a size, the earliest expiry among its batches that still have
