@@ -1,6 +1,6 @@
 # One company stock: short design
 
-- **Date:** 2026-12-12. **Status:** approved by the developer and built on the test database, 2026-12-12. The real database waits for its own OK.
+- **Date:** 2026-12-12. **Status:** approved, built and live, 2026-12-12 (`9037de1`).
 - **Answers client question 3** ("does the showroom keep its own stock?"), through the developer: **no**. Products belong to the company; the company sends goods out to shops and showrooms. He has none to send to yet.
 
 ## Why
