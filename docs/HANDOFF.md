@@ -6,7 +6,7 @@
   - **T22 done so far:** server in Mumbai, Prem Sir's guide (English), `pnpm login:off`, six audit fixes, the Cloudflare check on the login page, and a faster Dashboard and Records page. Section 2 has the table.
   - **Checks:** lint and `tsc` clean, **526 unit tests**. 25 migrations, all pushed (none added in T22). PGlite was last run after T21 (756 checks).
   - **The e2e tests can't log in to the live database any more**, because logins need the Cloudflare check. They need a separate Supabase test project (section 6, item 3).
-  - **Prem Sir's login does not exist yet.** The only Super Admin is the test login `e2e-admin@pasalpal.test`.
+  - **Prem Sir's login is ready** (made 2026-12-12, with his own email). The test login `e2e-admin@pasalpal.test` is still a Super Admin too, until handover day.
   - **Next:** section 6.
 - **For:** the next session, human or AI, starting with no memory of this one. Read this first, then:
   1. [tasks/todo.md](../tasks/todo.md): the work to do, with the build order at its top. The "T19 built", "T18 built" and "T14 built" notes say how the price list, counts and write-offs work. For T22, **section 6 here is the up-to-date list**.
@@ -199,7 +199,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 **Vercel:** https://showroomsystem.vercel.app, project `showroomsystem`, Pro plan, server in Mumbai (`bom1`), Fluid compute on. **Decided 2026-12-11:** hand over on this address and account; pasalpal.com is not bought yet (steps are at the end of the guide).
 
 **Waiting on the developer / client:**
-- **Prem Sir's real login:** the developer runs `pnpm admin:create --email <his email> --name "Prem Sir"`. An AI must never handle his password.
+- **Prem Sir's real login:** made on 2026-12-12 with `pnpm admin:create`; its email was corrected on Settings → Staff (the password stays the same). An AI must never handle his password. The app has no Reset password for a Super Admin.
 - **[client-questions-2026-12-08.md](client-questions-2026-12-08.md)** to Prem Sir. Use each "if unsure" answer until he replies.
 - **Nepali labels** in `src/messages/ne.json` were written by an AI: the developer (or a Nepali reader) clicks through [docs/nepali-check.md](nepali-check.md) before the handover. Names people type (products, places, roles like "Manager", the place "Showroom") stay as written; Prem Sir can rename them in Nepali.
 - **Logo files:** SVG, a reversed version (for green) and a black-only version. The current logo is cut from a PNG.
@@ -620,7 +620,7 @@ These are also the **rules** for new work.
 
 Items 1–4 come before the handover (item 6).
 
-1. **Prem Sir's login** (the developer types the password): `pnpm admin:create --email <his email> --name "Prem Sir"`. Nothing else in the handover can finish without it.
+1. **Done 2026-12-12: Prem Sir's login.** Before any `@pasalpal.com` address is used for a login, the domain must be bought: whoever owns it gets the password reset emails.
 
 2. **The developer clicks through [docs/nepali-check.md](nepali-check.md)** in नेपाली (and once with Dates → AD) and lists wording to fix; fix those labels in `src/messages/ne.json` (keys stay the same as `en.json`). Then make the Nepali copy of [guide-for-prem-sir.md](guide-for-prem-sir.md).
 
