@@ -2,7 +2,7 @@
 
 - **Written:** 2026-12-12, near the end of **T22** (deploy, real phone, hand over), the last Phase 1 task. This version was shortened; the long one, with the session notes of T12–T21, is in git at `e30d859`.
 - **State right now:**
-  - **Phase 1 is built and live** on https://showroomsystem.vercel.app. Everything is committed and pushed; only `docs/screenshots/` is not (proof shots; the developer decides keep or delete).
+  - **Phase 1 is built and live** on https://showroomsystem.vercel.app. Everything is committed and pushed.
   - **The real system is empty and ready for Prem Sir:** his login (Super Admin) is the only one, and there are no products, sales or stock. His first product will be P0001 and his first bill S0001. It has **one stock, "Company"**: what is added can be sold at the counter at once.
   - **Two databases.** The live site uses the **real** one. `pnpm dev` and `pnpm test:e2e` use the **test** one. **Never put test data in the real one:** sales and stock lines can't be deleted.
   - **Checks (2026-12-12):** lint and `tsc` clean, **532 unit tests**, **769 PGlite checks**, 26 migrations (all on both databases). **The whole e2e set was run in one go after the product form change:** 85 passed, 1 failed (a time limit in the stock count test, not the app; section 5). That is fixed, and all 5 count tests pass, including the 4 the failure had stopped from running. 76 show as "skipped" on purpose: many tests run only on the laptop or only on the phone.
