@@ -5,7 +5,7 @@
   - **Phase 1 is built and live** on https://showroomsystem.vercel.app. Everything is committed and pushed; only `docs/screenshots/` is not (proof shots; the developer decides keep or delete).
   - **The real system is empty and ready for Prem Sir:** his login (Super Admin) is the only one, and there are no products, sales or stock. His first product will be P0001 and his first bill S0001. It has **one stock, "Company"**: what is added can be sold at the counter at once.
   - **Two databases.** The live site uses the **real** one. `pnpm dev` and `pnpm test:e2e` use the **test** one. **Never put test data in the real one:** sales and stock lines can't be deleted.
-  - **Checks (2026-12-12):** lint and `tsc` clean, **532 unit tests**, **769 PGlite checks**, 26 migrations (all on both databases). The full e2e set last ran before the product form was changed: 85 passed, 2 failed through faults in the tests, since fixed. After the form change the product, stock, purchase, category, counter and scan files were run again and pass; **the whole set has not been run in one go since**.
+  - **Checks (2026-12-12):** lint and `tsc` clean, **532 unit tests**, **769 PGlite checks**, 26 migrations (all on both databases). **The whole e2e set was run in one go after the product form change:** 85 passed, 1 failed (a time limit in the stock count test, not the app; section 5). That is fixed, and all 5 count tests pass, including the 4 the failure had stopped from running. 76 show as "skipped" on purpose: many tests run only on the laptop or only on the phone.
   - **What is left:** section 6 starts with the short list. It is nearly all the developer's: fill the real system, test real devices, get Prem Sir's answers, hand over.
 - **For:** the next session, human or AI, starting with no memory of this one. Read this first, then:
   1. [tasks/todo.md](../tasks/todo.md): the work to do, with the build order at its top. The "T19 built", "T18 built" and "T14 built" notes say how the price list, counts and write-offs work. For T22, **section 6 here is the up-to-date list**.
@@ -209,7 +209,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   - **Printer switches:** `company_settings.print_a4_on` (default on), `print_80_on` (on), `print_58_on` (off); Super Admin changes them on Settings → General; they only hide choices. **T23 receipts read the same switches** (`loadPrinterSwitches()`, `printersOn()`).
   - **Printing pattern** (reuse for T23 receipts): on `beforeprint` the page puts the printout in `<body>` as `#label-print` (React portal + `flushSync`), with an `@page` rule; `globals.css` hides everything else in print; removed on `afterprint`.
 
-**Tests:** unit tests `pnpm test` (529), SQL checks in `supabase/checks/pglite-run.mjs` (756 after T21; add each new migration's checks there), e2e `pnpm test:e2e` (23 spec files, about 20 minutes, on the test database). `clearTestRows()` removes anything named "E2E …" there.
+**Tests:** unit tests `pnpm test` (532), SQL checks in `supabase/checks/pglite-run.mjs` (769; add each new migration's checks there), e2e `pnpm test:e2e` (23 spec files, about 20 minutes, on the test database). `clearTestRows()` removes anything named "E2E …" there.
 
 **Vercel:** https://showroomsystem.vercel.app, project `showroomsystem`, Pro plan, server in Mumbai (`bom1`), Fluid compute on. **Decided 2026-12-11:** hand over on this address and account; pasalpal.com is not bought yet (steps are at the end of the guide).
 
@@ -284,7 +284,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | **`20261211090000_dashboard.sql`** | T20: `profit_by_product(from, to, place, limit)` → jsonb `{sales, cost, profit, no_cost, top[]}`; **Super Admin only** (`not_allowed` for everyone else, anon has no execute); worked out like `sales_summary()` (line share after discount and VAT, today's cost, cancelled and no-cost lines left out). `bad_limit` outside 1–50 |
 | **`20261211093000_display.sql`** | T21: `profiles.lang` (`en`/`ne`, default `en`) and `profiles.calendar` (`bs`/`ad`, default `bs`); `set_my_display(p_lang, p_calendar)` is **security definer**, changes only the caller's own active row (null = keep), `authenticated` only. The change log records both columns. |
 | **`20261212100000_one_company_stock.sql`** | One stock: "Main warehouse" → **Company** (sells), the Showroom's stock moved on a slip and the Showroom retired; **latest `cancel_sale()`** (a bill from a retired place goes back into Company). The PGlite file puts the two places back for the older checks |
-| `supabase/checks/pglite-run.mjs` | Not a migration: the PGlite harness that runs every migration and the SQL checks (**756 after T21**; it stubs `storage.objects` since T14). How to run it is at its top. **Add each task's checks here.** |
+| `supabase/checks/pglite-run.mjs` | Not a migration: the PGlite harness that runs every migration and the SQL checks (**769**; it stubs `storage.objects` since T14). How to run it is at its top. **Add each task's checks here.** |
 
 **App code:**
 
@@ -413,6 +413,7 @@ These are also the **rules** for new work.
 | **T22: a plain `supabase config push` would have changed 14 other live settings** | `supabase/config.jsonc` doesn't match the live project (site URL, MFA, email confirmations and others). **Rule:** never run it plainly. Push a throwaway config with only the one setting, and read `config diff` first. |
 | **T22: the 5-tries lock could be bypassed** | It is counted only in our login form, but anyone can call Supabase directly with the public key. **Rule:** keep Supabase's CAPTCHA on. To turn the check off, switch Supabase off first, then empty the site key, or every login fails. |
 | **T22: the e2e tests stopped logging in** | Test browsers can't pass the Cloudflare check. Fixed with a test database where the check is off. **Rule:** tests never use `.env.local`; `playwright.config.ts` always loads `.env.development.local` and stops without it. |
+| **T22: the stock count e2e stopped at "Saving…"** | The count screen saves changes one at a time. The test queues 8, and with the test database slow that day they took 18.5 s; the test waited 15. All 8 were saved. **Rule:** when a test waits for several saves in a row, give that wait a longer limit (`allSaved()` in `counts.spec.ts` has 60 s). |
 | **T22: "Verification failed" in the Claude app's browser** | Cloudflare treats that browser as automated. **Rule:** log in from normal Chrome or Safari. An AI must not tick the box or type a password on the live site. |
 | **e2e: a switch looked saved but wasn't** (permissions, suppliers) | Switches move at once and save a moment later; the test reloaded in between and left the switch on for the next run. **Rule:** wait for the POST (`page.waitForResponse`) before leaving the page. |
 | **A `pnpm dev` started before the test database existed** | It may mix old and new settings. **Rule:** restart `pnpm dev` after `.env` files change. |
@@ -538,7 +539,6 @@ These are also the **rules** for new work.
 | Read the new Nepali words on the Add Product page once | Developer |
 | Prem Sir's answers: set prices (11), shop sales and kiosk printing (14–15), receipt details (16) | Prem Sir |
 | Hand over the login and the guide, then gather feedback | Developer |
-| Run the whole e2e set once (about 20 minutes) | Any session |
 | Phase 2: agents, shops, sending goods | Only when the developer says so |
 
 The details, in the order to do them:
