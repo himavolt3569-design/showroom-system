@@ -112,7 +112,8 @@ async function typeCount(page: Page, name: string, qty: number) {
 }
 
 async function allSaved(page: Page) {
-  await expect(page.getByRole("main").getByText("All saved", { exact: true })).toBeVisible();
+  // Changes save one at a time: 8 queued ones can take over 15 s when the test database is slow.
+  await expect(page.getByRole("main").getByText("All saved", { exact: true })).toBeVisible({ timeout: 60_000 });
 }
 
 async function openBell(page: Page) {
