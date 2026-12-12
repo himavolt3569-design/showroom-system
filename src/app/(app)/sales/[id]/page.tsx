@@ -83,7 +83,7 @@ async function SaleContent({ params }: Pick<PageProps<"/sales/[id]">, "params">)
         <section role="note" className="mb-4 flex gap-2.5 rounded-card bg-surface-muted p-4 text-body-sm">
           <CircleOff size={20} strokeWidth={1.9} aria-hidden="true" className="mt-px shrink-0 text-text-muted" />
           <span>
-            <span className="block font-semibold">{fill(text.cancelledBanner, { place: sale.placeName })}</span>
+            <span className="block font-semibold">{text.cancelledBanner}</span>
             <span className="block text-text-muted">{fill(text.cancelledBy, { name: sale.cancelledByName ?? "—", when: formatWhen(sale.cancelledAt!, dates) })}</span>
             {sale.cancelReason && <span className="block text-text-muted">{fill(text.reasonWas, { reason: sale.cancelReason })}</span>}
           </span>
@@ -187,7 +187,7 @@ async function SaleContent({ params }: Pick<PageProps<"/sales/[id]">, "params">)
             <p className="mt-3 text-caption text-text-muted">{fill(text.soldBy, { name: sale.sellerName ?? "—", when: formatWhen(sale.createdAt, dates) })}</p>
           </section>
 
-          {!cancelled && canCancel && <CancelSale id={sale.id} place={sale.placeName} text={text} />}
+          {!cancelled && canCancel && <CancelSale id={sale.id} text={text} />}
         </div>
 
         <PrintAgain

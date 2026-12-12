@@ -127,19 +127,21 @@ export function WriteOffForm({ places, piles, start, isAdmin, dates, text, stock
       }}
       className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
     >
-      <Field id={field("place")} label={text.place}>
-        <Select
-          id={field("place")}
-          options={places.map((p) => ({ value: p.id, label: p.name }))}
-          value={placeId}
-          onChange={(value) => {
-            clear();
-            setPlaceId(value);
-            setPick("");
-          }}
-          invalid={has("noPlace")}
-        />
-      </Field>
+      {places.length > 1 && (
+        <Field id={field("place")} label={text.place}>
+          <Select
+            id={field("place")}
+            options={places.map((p) => ({ value: p.id, label: p.name }))}
+            value={placeId}
+            onChange={(value) => {
+              clear();
+              setPlaceId(value);
+              setPick("");
+            }}
+            invalid={has("noPlace")}
+          />
+        </Field>
+      )}
 
       <Field id={field("item")} label={text.item} hint={here.length === 0 ? text.nothingHere : undefined} className="sm:col-span-2 lg:col-span-3">
         <Select

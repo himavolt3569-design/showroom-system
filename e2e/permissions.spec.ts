@@ -95,11 +95,13 @@ test("Super Admin changes a role's switch and one person's switch", async ({ pag
   await expect(page.getByRole("heading", { name: "Storekeeper", level: 2 })).toBeVisible();
   const reports = page.getByRole("switch", { name: "See reports" });
   await expect(reports).toHaveAttribute("aria-checked", "false");
-  await reports.click();
+  // The switch moves at once and saves after: wait for the save before leaving the page.
+  const saved = () => page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/settings/permissions"));
+  await Promise.all([saved(), reports.click()]);
   await expect(reports).toHaveAttribute("aria-checked", "true");
   await page.reload();
   await expect(page.getByRole("switch", { name: "See reports" })).toHaveAttribute("aria-checked", "true");
-  await page.getByRole("switch", { name: "See reports" }).click();
+  await Promise.all([saved(), page.getByRole("switch", { name: "See reports" }).click()]);
   await expect(page.getByRole("switch", { name: "See reports" })).toHaveAttribute("aria-checked", "false");
   // Cost can't be switched on for a role.
   await expect(page.getByRole("switch", { name: "See cost prices" })).toBeDisabled();

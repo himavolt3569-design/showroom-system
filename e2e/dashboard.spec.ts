@@ -31,7 +31,7 @@ const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPAB
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-let showroomId = "";
+let companyId = "";
 let sizeId = "";
 let staffId = "";
 let adminId = "";
@@ -66,7 +66,7 @@ async function setStaffSwitch(key: string, allowed: boolean | null) {
 /** A cash sale straight into the tables, sold now by `by`. */
 async function rawSale(by: string, qty: number, total: number) {
   const { data, error } = await db.from("sales").insert({
-    location_id: showroomId, subtotal_paisa: total, discount_paisa: 0, total_paisa: total, sold_by: by,
+    location_id: companyId, subtotal_paisa: total, discount_paisa: 0, total_paisa: total, sold_by: by,
   }).select("id").single<{ id: string }>();
   if (error) throw new Error(error.message);
   made.push(data!.id);
@@ -92,7 +92,7 @@ const card = (page: Page, label: string) =>
 test.beforeAll(async () => {
   await clearTestRows(db);
   const { data: places } = await db.from("locations").select("id, kind").is("deleted_at", null);
-  showroomId = ((places ?? []) as { id: string; kind: string }[]).find((p) => p.kind === "showroom")!.id;
+  companyId = ((places ?? []) as { id: string; kind: string }[]).find((p) => p.kind === "warehouse")!.id;
   const { data: people } = await db.from("profiles").select("id, email").in("email", [staffEmail, adminEmail]);
   const list = (people ?? []) as { id: string; email: string }[];
   staffId = list.find((p) => p.email === staffEmail)!.id;
@@ -137,7 +137,7 @@ test("Prem Sir sees the whole business today", async ({ page }) => {
   await expect(row).toContainText("66.7%");
 
   const places = main.getByRole("region", { name: "Branch Performance" });
-  await expect(places).toContainText("Showroom");
+  await expect(places).toContainText("Company");
   await expect(places).toContainText("More branches come in Phase 2.");
   await expect(main.getByRole("region", { name: "Top Selling Products" }).getByRole("link", { name: new RegExp(product) })).toBeVisible();
   await expect(main.getByRole("region", { name: "Sales Overview" })).toBeVisible();

@@ -122,7 +122,7 @@ function SizeDetails({ size, found, allowed, today, dates, text, expiryText, uni
         {size.stock.map(({ place, onHand, batches }) => {
           const qty = batch ? (batches.find((b) => b.id === batch.id)?.qty ?? 0) : onHand;
           return (
-            <Row key={place} label={fill(text.onHand, { place, qty: qtyText(qty, size.unit, units) })}>
+            <Row key={place} label={fill(size.stock.length > 1 ? text.onHand : text.onHandOne, { place, qty: qtyText(qty, size.unit, units) })}>
               {qty <= 0 && <PackageX size={16} strokeWidth={1.9} aria-hidden="true" className="inline text-danger" />}
             </Row>
           );
@@ -131,8 +131,8 @@ function SizeDetails({ size, found, allowed, today, dates, text, expiryText, uni
 
       {/* Batches that still have stock, per place, soonest expiry first (stock people only). */}
       {!batch && size.stock.filter((s) => s.batches.length > 1).map(({ place, batches }) => (
-        <section key={place} aria-label={fill(text.batchesTitle, { place })} className="mt-3">
-          <h3 className="text-label">{fill(text.batchesTitle, { place })}</h3>
+        <section key={place} aria-label={fill(size.stock.length > 1 ? text.batchesTitle : text.batchesTitleOne, { place })} className="mt-3">
+          <h3 className="text-label">{fill(size.stock.length > 1 ? text.batchesTitle : text.batchesTitleOne, { place })}</h3>
           <ul className="mt-1 grid grid-cols-1 gap-1">
             {batches.map(({ id, qty }) => {
               const b = size.batches.find((x) => x.id === id)!;

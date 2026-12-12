@@ -19,7 +19,7 @@ const product = "E2E Transfer Soap";
 const size = `${product} · 100g`;
 const lot = `E2E TR ${Date.now().toString(36).toUpperCase()}`;
 
-test.skip(({ isMobile }) => isMobile, "Run once, on the laptop.");
+test.skip(true, "Paused: there is one place, Company, until shops and showrooms are added (Phase 2).");
 test.describe.configure({ mode: "serial" });
 
 const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, {

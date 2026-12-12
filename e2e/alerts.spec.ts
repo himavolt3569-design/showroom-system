@@ -3,7 +3,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { clearTestRows } from "./test-rows";
 
 // T25 checks: alerts in the bell.
-//   - A size going low at the showroom shows one alert (not one per sale), with
+//   - A size going low at the company shows one alert (not one per sale), with
 //     its picture spot, place and count; it clears once stock is back above
 //     its level.
 //   - A click opens the Stock page for that place, filtered to low stock, and
@@ -30,7 +30,7 @@ const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPAB
 });
 
 let variantId = "";
-let showroomId = "";
+let companyId = "";
 let summaryBefore: string | null = null;
 
 async function logInAsAdmin(page: Page) {
@@ -57,10 +57,10 @@ async function setStaffSwitch(key: string, allowed: boolean | null) {
   if (!data?.length && allowed !== null) await db.from("person_permissions").insert({ profile_id: me!.id, permission_key: key, allowed });
 }
 
-/** A ledger line at the showroom, written with the secret key (the alert trigger runs all the same). */
+/** A ledger line at the company, written with the secret key (the alert trigger runs all the same). */
 async function move(qty: number) {
   const line = qty > 0 ? { kind: "in", qty } : { kind: "out", qty, reason: "given" };
-  const { error } = await db.from("stock_movements").insert({ location_id: showroomId, variant_id: variantId, ...line });
+  const { error } = await db.from("stock_movements").insert({ location_id: companyId, variant_id: variantId, ...line });
   if (error) throw new Error(`Couldn't add a stock line: ${error.message}`);
 }
 
@@ -82,8 +82,8 @@ const ours = (panel: ReturnType<Page["getByRole"]>) => panel.getByRole("link").f
 
 test.beforeAll(async () => {
   await clearTestRows(db);
-  const { data: place } = await db.from("locations").select("id").eq("kind", "showroom").is("deleted_at", null).limit(1).single<{ id: string }>();
-  showroomId = place!.id;
+  const { data: place } = await db.from("locations").select("id").eq("is_default", true).is("deleted_at", null).single<{ id: string }>();
+  companyId = place!.id;
   const { data: cat } = await db.rpc("pick_or_add_category", { p_name: "E2E Bell Shelf" });
   const { data: made } = await db.from("products").insert({ name: product, category_id: (cat as { id: string }).id }).select("id").single<{ id: string }>();
   const { data: size } = await db.from("product_variants")
@@ -100,7 +100,7 @@ test.afterAll(async () => {
   await clearTestRows(db);
 });
 
-test("a size going low at the showroom: one alert, not one per sale; it clears when stock is back", async ({ page }) => {
+test("a size going low at the company: one alert, not one per sale; it clears when stock is back", async ({ page }) => {
   await logInAsAdmin(page);
   await move(15);
   let { panel } = await openBell(page);
@@ -110,13 +110,13 @@ test("a size going low at the showroom: one alert, not one per sale; it clears w
   ({ panel } = await openBell(page));
   await expect(ours(panel)).toHaveCount(1);
   await expect(ours(panel)).toContainText("Low stock");
-  await expect(ours(panel)).toContainText("9 left at Showroom (low at 10)");
+  await expect(ours(panel)).toContainText("9 left (low at 10)");
 
   await move(-2);
   await move(-1); // two more sales: 6 left
   ({ panel } = await openBell(page));
   await expect(ours(panel)).toHaveCount(1);
-  await expect(ours(panel)).toContainText("6 left at Showroom");
+  await expect(ours(panel)).toContainText("6 left (low at 10)");
   if (shots) await page.screenshot({ path: `${shots}/bell-${test.info().project.name}.png` });
 
   await move(20);
@@ -132,7 +132,7 @@ test("a click opens the place's low stock and marks it read; Mark all read clear
   await expect(alert).toHaveCount(1);
   await expect(alert.getByText("Not read yet")).toHaveCount(1);
   await alert.click();
-  await expect(page).toHaveURL(new RegExp(`/inventory/stock\\?place=${showroomId}&show=low`));
+  await expect(page).toHaveURL(new RegExp(`/inventory/stock\\?place=${companyId}&show=low`));
   await expect(page.getByRole("main").getByText(product).filter({ visible: true }).first()).toBeVisible();
 
   ({ bell, panel } = await openBell(page));

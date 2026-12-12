@@ -93,7 +93,7 @@ async function pick(page: Page, box: ReturnType<Page["getByRole"]>, option: stri
 async function ask(page: Page, { item, qty, reason, note = "" }: { item: RegExp; qty: number; reason: string; note?: string }) {
   await page.goto("/inventory/write-offs/new");
   const main = page.getByRole("main");
-  await expect(main.getByRole("combobox", { name: "Place" })).toContainText("Main warehouse");
+  await expect(main.getByRole("combobox", { name: "Place" })).toHaveCount(0); // one place: nothing to choose
   await pick(page, main.getByRole("combobox", { name: "Item" }), item);
   await main.getByRole("textbox", { name: /^How many/ }).fill(String(qty));
   await pick(page, main.getByRole("combobox", { name: "Reason" }), reason);
@@ -187,7 +187,7 @@ test("Prem Sir gets it in the bell, approves it: only then the stock goes; he se
   const alert = panel.getByRole("link").filter({ hasText: product }).filter({ hasText: "Write-off to approve" });
   await expect(alert).toHaveCount(1);
   await expect(alert).toContainText("Write-off to approve");
-  await expect(alert).toContainText("Damaged · Main warehouse");
+  await expect(alert).toContainText("Damaged · Company");
   if (shots) await page.screenshot({ path: `${shots}/write-off-bell-${test.info().project.name}.png` });
   await alert.click();
   await expect(page).toHaveURL(`/inventory/write-offs/${firstId}`);

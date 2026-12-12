@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, CircleCheck, CreditCard, Minus, Plus, Printer as PrinterIcon, ReceiptText, ScanBarcode, Search, Store, Trash2, X } from "lucide-react";
+import { CircleAlert, CircleCheck, CreditCard, Minus, Plus, Printer as PrinterIcon, ReceiptText, ScanBarcode, Search, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import { ExpiryBadge } from "@/components/expiry-badge";
@@ -221,16 +221,8 @@ export function Counter({ places, placeId, startItems, startCode, today, vatChar
       <div className="mt-2 mb-3 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-title">{t.title}</h1>
         <div className="flex flex-wrap items-center gap-3">
-          {places.length > 1 ? (
-            <PlacePicker places={places} value={placeId} label={t.place} />
-          ) : (
-            <p className="flex items-center gap-2 text-body font-medium">
-              <Store size={20} strokeWidth={1.9} aria-hidden="true" className="text-green" />
-              <span className="sr-only">{t.place}: </span>
-              {places[0].name}
-            </p>
-          )}
-          <Link href={`/sales/bills?place=${placeId}`} className={secondaryButton}>
+          {places.length > 1 && <PlacePicker places={places} value={placeId} label={t.place} />}
+          <Link href={places.length > 1 ? `/sales/bills?place=${placeId}` : "/sales/bills"} className={secondaryButton}>
             <ReceiptText size={18} strokeWidth={1.9} aria-hidden="true" />
             {t.salesLink}
           </Link>

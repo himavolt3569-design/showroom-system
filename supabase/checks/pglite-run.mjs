@@ -52,6 +52,15 @@ const U = {
 for (const [name, id] of Object.entries(U)) {
   await db.query(`insert into auth.users (id, email) values ($1, $2)`, [id, `${name}@t.test`]);
 }
+
+// Since 20261212100000 there is one place, "Company". The checks below also cover
+// several places (transfers, sales per place: Phase 2), so they run with the
+// Showroom back; "one company stock" at the end runs that migration again.
+await db.exec(`
+  update public.locations set name = 'Main warehouse', selling_on = false where is_default;
+  update public.locations set deleted_at = null where kind = 'showroom';
+`);
+
 const role = async (name) => (await db.query(`select id from public.roles where name = $1`, [name])).rows[0].id;
 await db.query(`insert into public.profiles (id, full_name, email, role) values ($1, 'Admin', 'admin@t.test', 'super_admin')`, [U.admin]);
 await db.query(`insert into public.profiles (id, full_name, email, role_id) values ($1, 'Manager', 'manager@t.test', $2)`, [U.manager, await role("Manager")]);
@@ -2083,6 +2092,56 @@ await check("set_my_display(): logged with who and old/new calendar", async ({ q
   const log = await q(null, `select actor_id, row_key, old_values, new_values from public.audit_log where table_name = 'profiles' and action = 'update' order by id desc limit 1`);
   ok("by the person, own row, bs to ad", log[0].actor_id === U.store && log[0].row_key.id === U.store
     && log[0].old_values.calendar === "bs" && log[0].new_values.calendar === "ad", JSON.stringify(log));
+});
+
+// ---------------------------------------------------------------- One company stock (after T22)
+
+const oneStock = () => db.exec(readFileSync(join(dir, "20261212100000_one_company_stock.sql"), "utf8"));
+
+await check("one company stock: the Showroom's stock moves once, batches kept, and it is sold at once", async ({ q }) => {
+  const { wh, sr, early, old } = await counterSetup(q);
+  await moveIn(q, "store", { location_id: wh.id, variant_id: S1, qty: 45 });
+  await q("admin", `update public.locations set vat_on = false where id = $1`, [sr.id]);
+  const total = async () => Number((await q(null, `select sum(qty) as s from public.stock_movements`))[0].s);
+  const before = await total();
+  await oneStock();
+  ok("no stock lost or doubled", (await total()) === before);
+  ok("the Showroom is empty", (await q(null, `select 1 from public.stock_movements where location_id = $1 group by variant_id, batch_id having sum(qty) <> 0`, [sr.id])).length === 0);
+  ok("every pile is at Company, same batches", (await pile(q, wh.id, S1, null)) === 65 && (await pile(q, wh.id, S2, B2)) === 10
+    && (await pile(q, wh.id, S2, early)) === 3 && (await pile(q, wh.id, S2, old)) === 4);
+  const slips = await q(null, `select (select count(*)::int from public.stock_transfer_items i where i.transfer_id = t.id) as n from public.stock_transfers t`);
+  ok("on one slip", slips.length === 1 && slips[0].n === 4, JSON.stringify(slips));
+  const live = await q("accountant", `select name, is_default, selling_on, vat_on from public.locations where deleted_at is null`);
+  ok("one place: Company, sells, the Showroom's VAT switch", live.length === 1 && live[0].name === "Company" && live[0].is_default && live[0].selling_on && live[0].vat_on === false, JSON.stringify(live));
+  const r = await sell(q, "manager", sale(wh, { lines: [{ variant_id: S1, qty: 65 }], expected_total_paisa: 325000, payments: [{ method: "cash", amount_paisa: 325000 }] }));
+  ok("all of it can be sold", Number(r.total_paisa) === 325000 && (await pile(q, wh.id, S1, null)) === 0);
+});
+
+await check("one company stock: an old Showroom bill keeps its place and is cancelled into Company", async ({ q }) => {
+  const { wh, sr, early } = await counterSetup(q);
+  const r = await sell(q, "manager", sale(sr));
+  await oneStock();
+  await q("manager", `select public.cancel_sale($1, 'Returned')`, [r.id]);
+  ok("back in Company, same batches", (await pile(q, wh.id, S2, early)) === 3 && (await pile(q, wh.id, S2, B2)) === 10);
+  ok("nothing at the Showroom", (await pile(q, sr.id, S2, early)) === 0 && (await pile(q, sr.id, S2, B2)) === 0);
+  const s = (await q(null, `select location_id, cancelled_at from public.sales where id = $1`, [r.id]))[0];
+  ok("the bill still says Showroom", s.location_id === sr.id && s.cancelled_at !== null);
+});
+
+await check("one company stock: an empty Showroom makes no slip; an open count stops it all", async ({ q, err }) => {
+  const { wh, sr } = await places(q);
+  await db.exec("savepoint before_count");
+  await startCount(q, "manager", { location_id: sr.id });
+  await db.exec("savepoint open_count");
+  let message = "";
+  await oneStock().catch((e) => { message = e.message; });
+  await db.exec("rollback to savepoint open_count");
+  ok("stops and says why", /stock count open/.test(message), message);
+  ok("nothing changed", (await q(null, `select name from public.locations where id = $1`, [wh.id]))[0].name === "Main warehouse");
+  await db.exec("rollback to savepoint before_count");
+  await oneStock();
+  ok("no slip", (await q(null, `select count(*)::int as n from public.stock_transfers`))[0].n === 0);
+  ok("the Showroom takes no more stock", /location_deleted/.test((await err("store", `select public.move_stock($1::jsonb)`, [JSON.stringify({ kind: "in", location_id: sr.id, variant_id: S1, qty: 1 })])) ?? ""));
 });
 
 console.log(`${passed} passed, ${failed} failed`);

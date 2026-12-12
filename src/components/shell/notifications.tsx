@@ -170,10 +170,10 @@ function describe(alert: Alert, text: Text, dates: Dates): { label: string; tone
   switch (alert.kind) {
     case "low":
       return { label: text.alertLow, tone: "bg-warning-bg text-warning", Icon: TriangleAlert, title: name,
-        detail: fill(text.alertLowText, { left: count(alert.onHand), place, level: count(alert.lowAt) }), when: formatWhen(alert.since, dates) };
+        detail: fill(text.alertLowText, { left: count(alert.onHand), level: count(alert.lowAt) }), when: formatWhen(alert.since, dates) };
     case "out":
       return { label: text.alertOut, tone: "bg-danger-bg text-danger", Icon: PackageX, title: name,
-        detail: fill(text.alertOutText, { place }), when: formatWhen(alert.since, dates) };
+        detail: text.alertOutText, when: formatWhen(alert.since, dates) };
     case "soon":
     case "expired":
       return {

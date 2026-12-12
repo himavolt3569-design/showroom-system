@@ -16,6 +16,7 @@ Write his answer under each question. **If he isn't sure, use the default.**
 3. **Is the showroom in the same building as the warehouse, with one stock? Or does stock move from the warehouse to the showroom?**
    *If unsure:* separate. Stock moves warehouse → showroom with a transfer slip, so each place shows its own stock.
    *Note (2026-12-09):* we know the goods come from your own factory. What we need to know is whether the showroom counter sells from its own shelf stock (counted apart from the factory/warehouse) or straight from the one warehouse stock. Until you say, the system keeps them apart.
+   **Answer (2026-12-12, through the developer):** one company stock. Products belong to the company, which will send goods to shops and other showrooms. There are none to send to yet.
 4. **Receipt printer at the counter: 58mm, 80mm, or A4?**
    *If unsure:* 80mm, with A4 as an option.
 

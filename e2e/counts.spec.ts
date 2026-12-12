@@ -87,7 +87,7 @@ async function fitsThePhone(page: Page) {
 async function startCount(page: Page): Promise<{ id: string; code: string }> {
   await page.goto("/inventory/counts/new");
   const main = page.getByRole("main");
-  await expect(main.getByRole("combobox", { name: "Place" })).toContainText("Main warehouse");
+  await expect(main.getByRole("combobox", { name: "Place" })).toHaveCount(0); // one place: nothing to choose
   await main.getByRole("combobox", { name: "Category" }).click();
   await page.getByRole("option", { name: shelf, exact: true }).click();
   await main.getByRole("button", { name: "Start counting" }).click();
@@ -259,7 +259,7 @@ test.describe("on the laptop", () => {
     const alert = panel.getByRole("link").filter({ hasText: `Stock count ${firstCode}` });
     await expect(alert).toHaveCount(1);
     await expect(alert).toContainText("Count to approve");
-    await expect(alert).toContainText(`Main warehouse · ${shelf} · 2 items differ`);
+    await expect(alert).toContainText(`Company · ${shelf} · 2 items differ`);
     if (shots) await page.screenshot({ path: `${shots}/count-bell-laptop.png` });
     await alert.click();
     await expect(page).toHaveURL(`/inventory/counts/${firstCount}`);

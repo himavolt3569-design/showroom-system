@@ -7,7 +7,7 @@ import { clearTestRows } from "./test-rows";
 //     the same code again adds 1 to its line.
 //   - 5 Harpic with set prices 1/2/3 = Rs 150/280/400 costs Rs 680; the line
 //     shows the expiry of the batch sold first, with "Expiring soon".
-//   - Cash Rs 1,000 → change Rs 320; Sell saves S…, the showroom's stock drops
+//   - Cash Rs 1,000 → change Rs 320; Sell saves S…, the stock drops
 //     by 5, first-expiring first, and the stock lines name the sale.
 //   - An expired batch label asks Prem Sir for a reason; an unknown code says so.
 //   - A discount typed as a percent (10% of Rs 100 = Rs 10), mixed payment and
@@ -31,7 +31,7 @@ const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPAB
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-let showroomId = "";
+let companyId = "";
 let sizeId = "";
 let sizeCode = "";
 let soonBatch = "";
@@ -54,7 +54,7 @@ async function fitsThePhone(page: Page) {
 }
 
 const pile = async (batchId: string | null, variantId = sizeId) => {
-  let query = db.from("stock_movements").select("qty").eq("location_id", showroomId).eq("variant_id", variantId);
+  let query = db.from("stock_movements").select("qty").eq("location_id", companyId).eq("variant_id", variantId);
   query = batchId ? query.eq("batch_id", batchId) : query.is("batch_id", null);
   const { data } = await query;
   return (data ?? []).reduce((sum: number, r: { qty: number }) => sum + r.qty, 0);
@@ -66,7 +66,7 @@ const shot = (page: Page, name: string) =>
 test.beforeAll(async () => {
   await clearTestRows(db);
   const { data: places } = await db.from("locations").select("id, kind").is("deleted_at", null);
-  showroomId = ((places ?? []) as { id: string; kind: string }[]).find((p) => p.kind === "showroom")!.id;
+  companyId = ((places ?? []) as { id: string; kind: string }[]).find((p) => p.kind === "warehouse")!.id;
 
   const { data: cat } = await db.rpc("pick_or_add_category", { p_name: "E2E Counter Shelf" });
   const categoryId = (cat as { id: string }).id;
@@ -89,9 +89,9 @@ test.beforeAll(async () => {
   const expired = await batch(`E2E OLD ${run}`, "2026-01-01");
   expiredCode = expired.code;
   const { error: inError } = await db.from("stock_movements").insert([
-    { location_id: showroomId, variant_id: sizeId, batch_id: soonBatch, qty: 3, kind: "in" },
-    { location_id: showroomId, variant_id: sizeId, batch_id: lateBatch, qty: 10, kind: "in" },
-    { location_id: showroomId, variant_id: sizeId, batch_id: expired.id, qty: 2, kind: "in" },
+    { location_id: companyId, variant_id: sizeId, batch_id: soonBatch, qty: 3, kind: "in" },
+    { location_id: companyId, variant_id: sizeId, batch_id: lateBatch, qty: 10, kind: "in" },
+    { location_id: companyId, variant_id: sizeId, batch_id: expired.id, qty: 2, kind: "in" },
   ]);
   if (inError) throw new Error(inError.message);
 
@@ -100,7 +100,7 @@ test.beforeAll(async () => {
     product_id: soapMade!.id, unit: "piece", mrp_paisa: 5000, price_paisa: 5000, barcode: soapBarcode,
   }).select("id").single<{ id: string }>();
   if (sError) throw new Error(sError.message);
-  await db.from("stock_movements").insert({ location_id: showroomId, variant_id: soapSize!.id, qty: 5, kind: "in" });
+  await db.from("stock_movements").insert({ location_id: companyId, variant_id: soapSize!.id, qty: 5, kind: "in" });
 });
 
 test.afterAll(async () => {
@@ -112,7 +112,6 @@ test("scan, quantity prices, cash change, Sell", async ({ page }) => {
   await page.goto("/pos");
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 1, name: "POS & Billing" })).toBeVisible();
-  await expect(main.getByText("Showroom").first()).toBeVisible();
   // The tile counts good stock only: 13, not the 2 expired.
   await expect(main.getByRole("button", { name: new RegExp(`^${product}`) })).toContainText("13 left");
   const search = main.getByRole("searchbox", { name: "Search product or scan barcode" });
@@ -177,10 +176,10 @@ test("scan, quantity prices, cash change, Sell", async ({ page }) => {
   expect(await pile(soonBatch)).toBe(0);
   expect(await pile(lateBatch)).toBe(8);
   const { data: sale } = await db.from("sales").select("total_paisa, change_paisa, cash_received_paisa, location_id").eq("code", code).single();
-  expect(sale).toMatchObject({ total_paisa: 68000, change_paisa: 32000, cash_received_paisa: 100000, location_id: showroomId });
+  expect(sale).toMatchObject({ total_paisa: 68000, change_paisa: 32000, cash_received_paisa: 100000, location_id: companyId });
 
   // The stock lines name the sale.
-  await page.goto(`/inventory/stock?place=${showroomId}`);
+  await page.goto(`/inventory/stock?place=${companyId}`);
   const moves = main.getByRole("region", { name: "Recent Stock Movements" }).getByRole("row").filter({ hasText: product });
   await expect(moves.filter({ hasText: `Sale · ${code}` })).toHaveCount(2);
 });
@@ -228,6 +227,25 @@ test("tap a tile, maker's barcode, % discount, mixed payment and a customer", as
   expect(sale).toMatchObject({ subtotal_paisa: 10000, discount_paisa: 1000, total_paisa: 9000, change_paisa: 1000, customer_phone: "9841000000" });
   const { data: pays } = await db.from("sale_payments").select("method, amount_paisa").eq("sale_id", sale!.id).order("method");
   expect(pays).toEqual([{ method: "cash", amount_paisa: 4000 }, { method: "esewa", amount_paisa: 5000 }]);
+});
+
+test("stock added on the Stock page can be sold at once", async ({ page }) => {
+  await logInAsAdmin(page);
+  await page.goto("/inventory/stock");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("combobox", { name: "Place" })).toHaveCount(0);
+  await main.getByRole("button", { name: new RegExp(`^Stock in for ${soap}`) }).filter({ visible: true }).click();
+  const form = main.getByRole("region", { name: "Stock in and out" });
+  await form.getByLabel("Quantity (pieces)").fill("45");
+  await form.getByRole("button", { name: "Add to stock" }).click();
+  await expect(form.getByRole("status")).toContainText("added to stock.");
+
+  // 5 at the start, 2 sold above, 45 added: no transfer needed.
+  await page.goto("/pos");
+  const tile = main.getByRole("button", { name: new RegExp(`^${soap}`) });
+  await expect(tile).toContainText("48 left");
+  await tile.click();
+  await expect(main.getByRole("complementary", { name: "Current Bill (1)" })).toContainText(soap);
 });
 
 test("the counter fits a phone", async ({ page }) => {

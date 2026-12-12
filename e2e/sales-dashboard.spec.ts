@@ -32,7 +32,7 @@ const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPAB
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-let showroomId = "";
+let companyId = "";
 let sizeId = "";
 let staffId = "";
 let adminId = "";
@@ -69,7 +69,7 @@ async function setStaffSwitch(key: string, allowed: boolean | null) {
 async function rawSale(by: string, qty: number, payments: Record<string, number>, cancelled = false) {
   const total = Object.values(payments).reduce((a, b) => a + b, 0);
   const { data, error } = await db.from("sales").insert({
-    location_id: showroomId, subtotal_paisa: total, discount_paisa: 0, total_paisa: total, sold_by: by,
+    location_id: companyId, subtotal_paisa: total, discount_paisa: 0, total_paisa: total, sold_by: by,
     customer_name: "E2E Dashboard customer",
   }).select("id").single<{ id: string }>();
   if (error) throw new Error(error.message);
@@ -97,7 +97,7 @@ const card = (page: Page, label: string) =>
 test.beforeAll(async () => {
   await clearTestRows(db);
   const { data: places } = await db.from("locations").select("id, kind").is("deleted_at", null);
-  showroomId = ((places ?? []) as { id: string; kind: string }[]).find((p) => p.kind === "showroom")!.id;
+  companyId = ((places ?? []) as { id: string; kind: string }[]).find((p) => p.kind === "warehouse")!.id;
   const { data: people } = await db.from("profiles").select("id, email, full_name").in("email", [staffEmail, adminEmail]);
   const list = (people ?? []) as { id: string; email: string; full_name: string }[];
   staffId = list.find((p) => p.email === staffEmail)!.id;

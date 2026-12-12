@@ -30,7 +30,7 @@ const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPAB
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-let showroomId = "";
+let companyId = "";
 let sizeId = "";
 let sizeCode = "";
 let soonBatch = "";
@@ -68,14 +68,14 @@ async function fitsThePhone(page: Page) {
 }
 
 const pile = async (batchId: string) => {
-  const { data } = await db.from("stock_movements").select("qty").eq("location_id", showroomId).eq("variant_id", sizeId).eq("batch_id", batchId);
+  const { data } = await db.from("stock_movements").select("qty").eq("location_id", companyId).eq("variant_id", sizeId).eq("batch_id", batchId);
   return (data ?? []).reduce((sum: number, r: { qty: number }) => sum + r.qty, 0);
 };
 
 test.beforeAll(async () => {
   await clearTestRows(db);
   const { data: places } = await db.from("locations").select("id, kind").is("deleted_at", null);
-  showroomId = ((places ?? []) as { id: string; kind: string }[]).find((p) => p.kind === "showroom")!.id;
+  companyId = ((places ?? []) as { id: string; kind: string }[]).find((p) => p.kind === "warehouse")!.id;
 
   const { data: cat } = await db.rpc("pick_or_add_category", { p_name: "E2E Sales Shelf" });
   const { data: made, error } = await db.from("products").insert({ name: product, category_id: (cat as { id: string }).id }).select("id").single<{ id: string }>();
@@ -95,8 +95,8 @@ test.beforeAll(async () => {
   soonBatch = await batch(`E2E SOON ${run}`, day(40));
   lateBatch = await batch(`E2E LATE ${run}`, "2031-06-30");
   const { error: inError } = await db.from("stock_movements").insert([
-    { location_id: showroomId, variant_id: sizeId, batch_id: soonBatch, qty: 3, kind: "in" },
-    { location_id: showroomId, variant_id: sizeId, batch_id: lateBatch, qty: 10, kind: "in" },
+    { location_id: companyId, variant_id: sizeId, batch_id: soonBatch, qty: 3, kind: "in" },
+    { location_id: companyId, variant_id: sizeId, batch_id: lateBatch, qty: 10, kind: "in" },
   ]);
   if (inError) throw new Error(inError.message);
 });
@@ -227,7 +227,7 @@ test("cancel: a reason, stock back to the same batches, marked Cancelled", async
   await expect(dialog.getByRole("button", { name: "Cancel sale" })).toBeDisabled();
   await dialog.getByRole("textbox", { name: "Why is it cancelled?" }).fill("E2E customer returned it");
   await dialog.getByRole("button", { name: "Cancel sale" }).click();
-  await expect(main.getByText(/This sale was cancelled\. Its items went back into stock at Showroom\./)).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByText(/This sale was cancelled\. Its items went back into stock\./)).toBeVisible({ timeout: 15_000 });
   await expect(main.getByText("Reason: E2E customer returned it")).toBeVisible();
   await expect(main.getByRole("button", { name: "Cancel sale" })).toHaveCount(0);
   expect(await pile(soonBatch)).toBe(3);
@@ -236,7 +236,7 @@ test("cancel: a reason, stock back to the same batches, marked Cancelled", async
   await page.goto("/sales/bills");
   const row = main.getByRole("row").filter({ hasText: saleCode });
   await expect(row).toContainText("Cancelled");
-  await page.goto(`/inventory/stock?place=${showroomId}`);
+  await page.goto(`/inventory/stock?place=${companyId}`);
   const moves = main.getByRole("region", { name: "Recent Stock Movements" }).getByRole("row").filter({ hasText: product });
   await expect(moves.filter({ hasText: `Sale cancelled · ${saleCode}` })).toHaveCount(2);
 });

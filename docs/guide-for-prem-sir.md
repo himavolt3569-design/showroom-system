@@ -1,7 +1,7 @@
 # PasalPal: a short guide for Prem Sir
 
-PasalPal keeps your stock, sales and money in one place, from the warehouse to
-the showroom counter. This guide shows the everyday jobs. Words in **bold** are
+PasalPal keeps your stock, sales and money in one place, from the goods
+coming in to the sale at the counter. This guide shows the everyday jobs. Words in **bold** are
 the exact words on the screen.
 
 You are the **Super Admin**: you see everything, including cost and profit, and
@@ -38,8 +38,6 @@ Do these in order. You can change any of them later.
    - **Printers:** switch on the printers you have (**A4 printer**, **80mm roll
      printer**, **58mm roll printer**). Switched-off printers don't show as choices.
    - **Sales:** **VAT on sales** on or off.
-   - **Places:** which place **sells at the counter** (the showroom) and which
-     **charges VAT**.
    - **Company rules:** **Suppliers and purchase bills** on, if you buy from
      suppliers and want to keep their bills.
    - **Bell alerts:** when the daily sales summary appears.
@@ -64,11 +62,9 @@ Do these in order. You can change any of them later.
 - **Print labels** (on the bill or the stock line) and stick them on the items,
   so they can be scanned.
 
-### Send stock to the showroom
-**Inventory → Stock Transfer → New transfer**: from (the warehouse), to (the
-showroom), the items, then **Send stock**.
-
 ### Sell at the counter
+Everything in stock can be sold straight away.
+
 **POS & Billing**: scan the label (or search by name), and each scan adds the
 item to the bill. **Pay Now**, enter the cash received (it shows the change to
 give back), then **Sell**. The receipt prints. Expired stock is refused; someone

@@ -84,7 +84,7 @@ test("stock in and out on the Stock page, never below zero, shown on Products", 
   const row = (name: string) => list.getByRole("row").filter({ hasText: product }).filter({ hasText: name });
 
   await expect(main.getByRole("heading", { name: "Stock", exact: true })).toBeVisible();
-  await expect(main.getByText(/^Main warehouse: /)).toBeVisible();
+  await expect(main.getByText(/^Company: /)).toBeVisible();
   await expect(row("100g")).toContainText("0 pieces");
   await expect(row("100g")).toContainText("Out of stock");
 
@@ -107,12 +107,14 @@ test("stock in and out on the Stock page, never below zero, shown on Products", 
   await form.getByRole("button", { name: "Take out of stock" }).click();
   await expect(form.getByRole("alert")).toHaveText("Write a note for Other. Not that many on hand.");
 
-  // 20 sold by hand (the warehouse doesn't sell at the counter) leaves 4: low
-  // (the level is 10). "Sent to showroom" is a transfer since T23.
+  // 20 given out leaves 4: low (the level is 10). "Sent to showroom" is a
+  // transfer since T23, and "Sold" is left to the counter.
   await form.getByLabel("Quantity (pieces)").fill("20");
   await form.getByRole("combobox", { name: "Why is it going out?" }).click();
   await expect(page.getByRole("option", { name: "Sent to showroom" })).toHaveCount(0);
-  await page.getByRole("option", { name: "Sold (this place doesn't use the counter)" }).click();
+  await expect(page.getByRole("option", { name: /^Sold/ })).toHaveCount(0);
+  await page.getByRole("option", { name: "Other (write a note)" }).click();
+  await form.getByRole("textbox", { name: /^Note/ }).fill("E2E given out");
   await form.getByRole("button", { name: "Take out of stock" }).click();
   await expect(form.getByRole("status")).toHaveText(`20 pieces of ${small} taken out of stock.`);
   await expect(row("100g")).toContainText("4 pieces");
@@ -143,7 +145,7 @@ test("stock in and out on the Stock page, never below zero, shown on Products", 
   // Every line is listed, newest first.
   const moves = main.getByRole("region", { name: "Recent Stock Movements" }).getByRole("row").filter({ hasText: product });
   await expect(moves.first()).toContainText("+6 packets");
-  await expect(moves.nth(1)).toContainText("Stock out · Sold");
+  await expect(moves.nth(1)).toContainText("Stock out · Other");
   await expect(moves.nth(1)).toContainText("−20 pieces");
   await expect(moves.nth(2)).toContainText("+24 pieces");
 

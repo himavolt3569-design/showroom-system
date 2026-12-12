@@ -3,23 +3,22 @@
 import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { fill, type Messages } from "@/lib/i18n";
+import type { Messages } from "@/lib/i18n";
 import { ReasonDialog } from "../../purchase/reason-dialog";
 import { dangerButton } from "../../settings/staff/staff-ui";
 import { cancelSale } from "../actions";
 
 /** "Cancel sale": asks why, then puts every item back into stock at once. */
-export function CancelSale({ id, place, text }: { id: string; place: string; text: Messages["sales"] }) {
+export function CancelSale({ id, text }: { id: string; text: Messages["sales"] }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startCancelling] = useTransition();
-  const body = fill(text.cancelText, { place });
 
   return (
     <section aria-labelledby="cancel-sale" className="mt-4 rounded-card bg-surface p-4 shadow-card md:p-5">
       <h2 id="cancel-sale" className="text-heading">{text.cancelTitle}</h2>
-      <p className="mt-1 text-body-sm text-text-muted">{body}</p>
+      <p className="mt-1 text-body-sm text-text-muted">{text.cancelText}</p>
       <button
         type="button"
         onClick={() => {
@@ -34,7 +33,7 @@ export function CancelSale({ id, place, text }: { id: string; place: string; tex
       <ReasonDialog
         dialog={dialog}
         title={text.cancelTitle}
-        body={body}
+        body={text.cancelText}
         label={text.reason}
         confirm={pending ? text.cancelling : text.cancelSale}
         keep={text.keep}

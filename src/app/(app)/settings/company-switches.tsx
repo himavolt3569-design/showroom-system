@@ -26,7 +26,8 @@ export function CompanySwitches({ suppliersOn, printers, vatOn, places, group, t
         groups={[
           { title: group, rows: [{ key: "suppliers_on", label: text.suppliersOn, on: suppliersOn, note: text.suppliersOnNote }] },
           { title: text.salesTitle, rows: salesRows(vatOn, text) },
-          { title: text.placesTitle, rows: placeRows(places, vatOn, text) },
+          // One place always sells, and the company's VAT switch is enough.
+          ...(places.length > 1 ? [{ title: text.placesTitle, rows: placeRows(places, vatOn, text) }] : []),
           { title: text.printersTitle, rows: printerRows(printers, text) },
         ]}
         onChange={async (key, on) => {

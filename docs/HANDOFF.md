@@ -5,13 +5,14 @@
   - **Phase 1 is built and live** on https://showroomsystem.vercel.app. Everything is committed and pushed; only `docs/screenshots/` is not (proof shots; the developer decides keep or delete).
   - **The real system is empty and ready for Prem Sir:** his login (Super Admin) is the only one, and there are no products, sales, stock or photos. His first product will be P0001 and his first bill S0001.
   - **Two databases.** The live site uses the **real** one. `pnpm dev` and `pnpm test:e2e` use the **test** one. **Never put test data in the real one:** sales and stock lines can't be deleted.
-  - **Checks:** lint and `tsc` clean, **529 unit tests**. The last full e2e run (2026-12-12): 80 passed and 3 ran out of time; those 3 passed with longer limits. The whole set has not been run in one go since. 25 migrations, none added in T22; PGlite was last run after T21 (756 checks).
+  - **Checks (2026-12-12, after "one company stock"):** lint and `tsc` clean, **529 unit tests**, **769 PGlite checks**, 26 migrations. Full e2e run: 85 passed, 2 failed because of the tests themselves (an old "Sold" line; a reload before a switch had saved); both fixed, and their files pass on rerun.
+  - **Waiting for the developer's OK:** migration `20261212100000_one_company_stock.sql` is on the **test** database only. Until it is on the real one, the live site still has Main warehouse + Showroom, and stock must be transferred before it can be sold. Back up the real database first.
   - **Next:** section 6. Mostly the developer's: set up the real system, test real devices, hand over.
 - **For:** the next session, human or AI, starting with no memory of this one. Read this first, then:
   1. [tasks/todo.md](../tasks/todo.md): the work to do, with the build order at its top. The "T19 built", "T18 built" and "T14 built" notes say how the price list, counts and write-offs work. For T22, **section 6 here is the up-to-date list**.
   2. [tasks/plan.md](../tasks/plan.md): why it's built that way.
   3. [docs/SPEC-draft.md](SPEC-draft.md): the business rules (the dashboard: stock value, low stock, expiring soon, profit for Prem Sir only).
-  4. [docs/client-questions-2026-12-08.md](client-questions-2026-12-08.md): 16 open questions to Prem Sir (use each "if unsure" answer until he replies). **Question 3 (does the showroom keep its own stock?) is still open**; **16 asks for the receipt's company details** (the price list can use them too).
+  4. [docs/client-questions-2026-12-08.md](client-questions-2026-12-08.md): 16 open questions to Prem Sir (use each "if unsure" answer until he replies). Question 3 is answered (2026-12-12): **one company stock**, see section 2; **16 asks for the receipt's company details** (the price list can use them too).
   5. **Look:** every screen copies the [mockups canvas](https://claude.ai/artifact/Koubg8e8NmMQWxavVC8teR) (read it with the artifact tools `list_files` / `read_file`; the Dashboard is `project/Main.dc.html`) and the client's AURA designs in `docs/designs/`. [docs/DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) for tokens; **number cards are soft colours** (section 2 "Number cards").
   6. [AGENTS.md](../AGENTS.md): **read `node_modules/next/dist/docs/` before writing Next.js code** (Next 16.5 differs from older versions).
   7. **How T19 was built** (a pattern you may reuse for big tasks): a written design and plan in `docs/superpowers/specs/` and `docs/superpowers/plans/`, then one helper per task with a reviewer after each, on a **local branch** the developer agreed to, squashed into one commit on main at their OK.
@@ -97,6 +98,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `pnpm dev` uses the test database | `e30d859` | Through `.env.development.local`, which Next reads first in dev |
 | Sale page fits small phones; top bar fits 1024px | `git log -- e2e/sales.spec.ts` | The receipt card pushed the sale page 22px too wide on a 360px phone; the search box pushed every page 14px too wide at 1024px. Checked from 320 to 1920px, English and Nepali |
 | Test Super Admin's password reset | no commit | The login had stopped accepting the password in `.env.development.local` (cause not found), so it was set back to that value (developer's yes). Read it there: `E2E_ADMIN_PASSWORD` |
+| One company stock | migration `20261212100000` | Added stock can be sold at once. **On the test database only so far**; the real one needs the developer's OK (back it up first, push the code at the same time) |
 
 **The live setup:**
 
@@ -140,6 +142,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   - `src/lib/scan-rules.ts`: `tidyScan`, `isOurCode`, `acceptScan`, `cardExpiry`.
   - The scan card's buttons: warehouse → **Stock in / Stock out**; T23 adds **Sell** at selling places.
   - The Stock page starts its form from `?move=in|out&size=<id>&batch=<id>`.
+- **One company stock (2026-12-12), instead of Main warehouse + Showroom.** The client: products belong to the company, which sends goods to shops and showrooms; he has none yet. Migration `20261212100000_one_company_stock.sql`: the default place is now **"Company"** (sells at the counter), the Showroom's stock moved there on a slip, the Showroom is soft-deleted (old bills keep its name; cancelling one puts the stock into Company). With one place the app shows no place pickers, no Places switches and no Stock Transfer in the menu. **Phase 2:** add shops as new `locations`, put the `transfers` line back in `nav.ts`, un-pause `e2e/transfers.spec.ts`. Design: [one-company-stock](superpowers/specs/2026-12-12-one-company-stock-design.md). Where older notes below say "Main warehouse" or "Showroom", read "Company".
 - **Places and transfers (T23a), for the counter:**
   - **`locations`** now has **`selling_on`** (it sells at the counter; Showroom on, Main warehouse off) and **`vat_on`** (default on). **Anyone logged in reads places** (RLS `is_active_user()`); **only Super Admin updates** the two switches (column grants). Still no new places from the app. Live ids: read them, don't hard-code (Showroom is `kind = 'showroom'`).
   - **`company_settings.sales_vat_on`** (default off): VAT only where **company switch AND place `vat_on`** are both on. `salesVatOn()` in `src/lib/sales.ts` reads it.
@@ -404,6 +407,7 @@ These are also the **rules** for new work.
 | **T22: "Verification failed" in the Claude app's browser** | Cloudflare treats that browser as automated. **Rule:** log in from normal Chrome or Safari. An AI must not tick the box or type a password on the live site. |
 | **T22: the sale page was wider than a small phone** | A grid column grows to its widest card unless the card has `min-w-0`, and the test only looked at 390px. **Rule:** give grid children holding fixed-width things (receipts, labels) `min-w-0`, centre them with `mx-auto`, not `justify-center` (that cuts off the left side), and check phones at 360px. |
 | **T22: the scan card said 225 in stock, the counter said 0** | The card showed the Main warehouse without naming it; the counter sells from the Showroom. Fixed in `91f55d2` (one line per place). **Rule:** a stock number always names its place. |
+| **T22: "45 in stock" but the counter couldn't sell them** | Stock went into the Main warehouse, the counter sold from the Showroom. The two places were our guess while client question 3 was open. Now there is one, Company. **Rule:** don't split something in two on a guess; ask, or build the simple version. |
 | **T22: `supabase db reset` broke the test database** | It leaves our six number counters (`…_code_seq`) behind, then stops with the tables gone. **Rule:** never run it on the real one. To rebuild the test one: drop those six sequences, then `db reset --remote="$SUPABASE_DB_URL"`, then make the two test logins and one category with a photo. |
 | **T22: `node --env-file` can't start `next dev`** | Next passes it on in `NODE_OPTIONS`, where Node refuses it. **Rule:** dev-only settings go in `.env.development.local`. |
 | **T22: test data filled the real database** | Until 2026-12-12 the tests and `pnpm dev` wrote to it: 92 sales, 624 products. **Rule:** only real work on the live site; everything else on the test database. |
@@ -514,7 +518,7 @@ These are also the **rules** for new work.
 
 The order to do things in:
 
-1. **Set up the real system** (the developer, logged in as Prem Sir on the live site), following "First day" in the guide: company details, printers, suppliers and VAT switches, staff, categories, products, then opening stock (into the Main warehouse, then Stock Transfer to the Showroom). If Prem Sir has a product list or spreadsheet, offer to add it in one go; the old names and prices are in the backup.
+1. **Set up the real system** (the developer, logged in as Prem Sir on the live site), following "First day" in the guide: company details, printers, suppliers and VAT switches, staff, categories, products, then opening stock (Inventory → Stock; it can be sold at once). If Prem Sir has a product list or spreadsheet, offer to add it in one go; the old names and prices are in the backup.
 
 2. **Test on real devices.** A sale on the live site is now a real bill, so test selling and the receipt on the test database (`pnpm dev` on the laptop, with the USB scanner and the printer). Phone cameras need the live site (https): scanning is safe there, but don't press Sell. Write-offs and stock counts also leave records for ever, so try those on a phone with the first real ones.
    - **Android (Chrome): camera scanning a label works (developer, 2026-12-12)**; the rest of this line is still to try. `/scan` → **Use camera** → allow → hold a printed batch label in the box: card + beep within about a second. Holding still must not read again; another label reads at once. Try a maker's barcode. Screen off and on: the camera comes back. **Then the same on `/pos`** (the green scan button by the search box): each read adds the item.
@@ -528,7 +532,7 @@ The order to do things in:
    - **Price list on the live site:** open a made-up `/p/price-list/abc` address: "not available". As Prem Sir, Reports → Price list → Switch on → Share on a phone → open the link in WhatsApp; then Switch off and the link says "not available".
    - Then tick T17's last box in todo.md.
 
-3. **Waiting on the client:** send Prem Sir [client-questions-2026-12-08.md](client-questions-2026-12-08.md) (16 questions; **3** "does the showroom keep its own stock?" and **11** set prices are still open; 14–15 about the showroom seeing shop sales and kiosk printing; **16** the receipt's company details). Tell him about **Settings → General → Bell alerts**. Ask if he wants to pay for a bigger Supabase database: it helps when several people load heavy pages at once.
+3. **Waiting on the client:** send Prem Sir [client-questions-2026-12-08.md](client-questions-2026-12-08.md) (16 questions; **3** is answered: one company stock; **11** set prices is still open; 14–15 about the showroom seeing shop sales and kiosk printing; **16** the receipt's company details). Tell him about **Settings → General → Bell alerts**. Ask if he wants to pay for a bigger Supabase database: it helps when several people load heavy pages at once.
 
 4. **Handover day:** Prem Sir gets his login, the Nepali guide (a Nepali reader should read it once first) and Settings → General → Bell alerts explained. He uses it with real products (Checkpoint F); gather feedback before Phase 2. No login may use an `@pasalpal.com` address until the domain is bought: its owner would get the password reset emails.
 

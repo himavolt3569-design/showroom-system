@@ -61,17 +61,19 @@ export function StartCountForm({ places, categories, startPlace, text }: {
       }}
       className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
     >
-      <Field id={field("place")} label={text.place}>
-        <Select
-          id={field("place")}
-          options={places.map((p) => ({ value: p.id, label: p.name }))}
-          value={placeId}
-          onChange={(value) => {
-            setFailure(null);
-            setPlaceId(value);
-          }}
-        />
-      </Field>
+      {places.length > 1 && (
+        <Field id={field("place")} label={text.place}>
+          <Select
+            id={field("place")}
+            options={places.map((p) => ({ value: p.id, label: p.name }))}
+            value={placeId}
+            onChange={(value) => {
+              setFailure(null);
+              setPlaceId(value);
+            }}
+          />
+        </Field>
+      )}
 
       <Field id={field("category")} label={text.category} hint={text.categoryHint}>
         <Select
