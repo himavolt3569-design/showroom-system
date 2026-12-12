@@ -67,7 +67,7 @@ async function freshTempPassword(page: Page): Promise<string> {
 }
 
 test("add or reset staff → first login asks for a new password → switch off ends the session", async ({ page, browser }) => {
-  if (!adminEmail || !adminPassword) throw new Error("Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD in .env.local.");
+  if (!adminEmail || !adminPassword) throw new Error("Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD in .env.e2e.local.");
 
   await logIn(page, adminEmail, adminPassword);
   await expect(page).toHaveURL("/");

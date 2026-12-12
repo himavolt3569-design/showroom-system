@@ -2,13 +2,13 @@ import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
 
 // T4 checks: every page needs a login; log in → home → log out; the lock after
-// 5 wrong tries. Uses the test-only Super Admin from .env.local.
+// 5 wrong tries. Uses the test-only Super Admin from .env.e2e.local.
 
 const email = process.env.E2E_ADMIN_EMAIL ?? "";
 const password = process.env.E2E_ADMIN_PASSWORD ?? "";
 
 test.beforeAll(() => {
-  if (!email || !password) throw new Error("Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD in .env.local (see .env.example).");
+  if (!email || !password) throw new Error("Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD in .env.e2e.local (see .env.example).");
 });
 
 async function logIn(page: Page, withPassword = password) {
