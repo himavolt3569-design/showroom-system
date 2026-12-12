@@ -1,14 +1,16 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-12, near the end of **T22** (deploy, real phone, hand over), the last Phase 1 task. This version was shortened; the long one, with the session notes of T12–T21, is in git at `e30d859`.
+- **Written:** 2026-12-12, at the start of Phase 2, **just before T26**. The long version, with the session notes of T12–T21, is in git at `e30d859`.
 - **State right now:**
-  - **Phase 1 is built and live** on https://showroomsystem.vercel.app. Everything is committed and pushed.
+  - **Phase 1 (T1–T25) is built and live** on https://showroomsystem.vercel.app. No Phase 1 building is left; what remains is the developer's and Prem Sir's (section 6, part A).
+  - **Phase 2 (agents and shops): part 1, shops and showrooms, is designed and planned; no code yet.** The developer approved the design on 2026-12-12 and has seen the plan's task list: T26–T31 in [todo-phase-2.md](../tasks/todo-phase-2.md). The later parts still need a design and have open money questions.
   - **The real system is empty and ready for Prem Sir:** his login (Super Admin) is the only one, and there are no products, sales or stock. His first product will be P0001 and his first bill S0001. It has **one stock, "Company"**: what is added can be sold at the counter at once.
   - **Two databases.** The live site uses the **real** one. `pnpm dev` and `pnpm test:e2e` use the **test** one. **Never put test data in the real one:** sales and stock lines can't be deleted.
   - **Checks (2026-12-12):** lint and `tsc` clean, **532 unit tests**, **769 PGlite checks**, 26 migrations (all on both databases). **The whole e2e set was run in one go after the product form change:** 85 passed, 1 failed (a time limit in the stock count test, not the app; section 5). That is fixed, and all 5 count tests pass, including the 4 the failure had stopped from running. 76 show as "skipped" on purpose: many tests run only on the laptop or only on the phone.
-  - **What is left:** section 6 starts with the short list. It is nearly all the developer's: fill the real system, test real devices, get Prem Sir's answers, hand over.
-- **For:** the next session, human or AI, starting with no memory of this one. Read this first, then:
-  1. [tasks/todo.md](../tasks/todo.md): the work to do, with the build order at its top. The "T19 built", "T18 built" and "T14 built" notes say how the price list, counts and write-offs work. For T22, **section 6 here is the up-to-date list**.
+  - **Next step: T26, the drawings** (section 6, "Start here"). The Phase 1 handover (section 6, part A) goes on beside it; it is the developer's.
+  - **Before you start:** run `git status`. If this file, `tasks/todo-phase-2.md` or the shops-and-showrooms design and plan show as not committed, ask the developer for their OK to commit them first.
+- **For:** the next session, human or AI, starting with no memory of this one. Read this first. **For T26, then read** the [design](superpowers/specs/2026-12-12-shops-and-showrooms-design.md) and the [plan](superpowers/plans/2026-12-12-shops-and-showrooms.md). The rest, when you need it:
+  1. [tasks/todo.md](../tasks/todo.md): the **Phase 1** tasks, with the build order at its top (Phase 2 is in [todo-phase-2.md](../tasks/todo-phase-2.md)). The "T19 built", "T18 built" and "T14 built" notes say how the price list, counts and write-offs work. For T22, **section 6 here is the up-to-date list**.
   2. [tasks/plan.md](../tasks/plan.md): why it's built that way.
   3. [docs/SPEC-draft.md](SPEC-draft.md): the business rules (the dashboard: stock value, low stock, expiring soon, profit for Prem Sir only).
   4. [docs/client-questions-2026-12-08.md](client-questions-2026-12-08.md): 16 open questions to Prem Sir (use each "if unsure" answer until he replies). Question 3 is answered (2026-12-12): **one company stock**, see section 2; **16 asks for the receipt's company details** (the price list can use them too).
@@ -22,6 +24,10 @@
 
 ## 1. The goal
 
+**Right now:** build Phase 2 part 1, **shops and showrooms**: a Branches page with every own showroom and external shop, where Prem Sir can send stock to an own showroom and sell it there. **It works when** he adds a showroom, sends it 20 Harpic and sells one at its counter: Company has 20 fewer, the showroom has 19, and his total stock value is right. An external shop can be added too, and changes no stock number.
+
+**The whole project:**
+
 Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Prem Sir**, a manufacturer in Nepal. Every item and every rupee is tracked along this path:
 
 > **the company's one stock** → sold at the company's own counter (now), or → **agent** → **own showroom** or **external shop (pasal)** → **customer** (Phase 2)
@@ -34,7 +40,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 - **Hard requirements:** mobile-first, Nepali + English, BS + AD dates, lakh/crore amounts, offline for agents and shops (later phases), **nothing is ever really deleted, every change is recorded**, no public sign-up.
 - **Look:** copy the **layout of the client's AURA designs exactly** (`docs/designs/`). Change only the **colours** (PasalPal tokens), the **font** (Poppins) and the **logo**. The approved result is the [PasalPal screen mockups](https://claude.ai/artifact/Koubg8e8NmMQWxavVC8teR).
 - **3 phases:** (1) office and warehouse core, (2) agents and shops, (3) offline shop counter (POS).
-- **Build order** (client's request, 2026-12-08, developer's OK; confirmed again 2026-12-09): T7 → … → T13, T15, T16, T17 (done) → **T23** (showroom counter, internet only, in three parts: **T23a, T23b and T23c done**) → **T24 (staff "My sales" dashboard, done)** → **T25 (alerts in the bell, done)** → **T14 (write-offs, done)** → **T18 (stock counts, done)** → **T19 (price list, done)** → **T20 (dashboard, done)** → **T21 (Nepali + BS/AD dates, done)** → **T22 (in progress)**.
+- **Build order** (client's request, 2026-12-08, developer's OK; confirmed again 2026-12-09): T7 → … → T13, T15, T16, T17 (done) → **T23** (showroom counter, internet only, in three parts: **T23a, T23b and T23c done**) → **T24 (staff "My sales" dashboard, done)** → **T25 (alerts in the bell, done)** → **T14 (write-offs, done)** → **T18 (stock counts, done)** → **T19 (price list, done)** → **T20 (dashboard, done)** → **T21 (Nepali + BS/AD dates, done)** → **T22 (built and live; the handover is left)**.
 - **Added 2026-12-09 (client wants "a big supermarket" counter):** written into todo.md T17 (any phone camera incl. iPhone, continuous scanning), T23 (expiry on each line, expired refused, change to give back, receipt prints on Sell, all logged) and new T25 (low stock, expiry and daily sales alerts). Client questions 14–15 ask what "the showroom sees the shop's sales" means and about Chrome's kiosk printing.
 - **Added 2026-12-09 (developer):** wherever a product or category is listed, **show its picture** (done, `9023b93`; see section 2 "Pictures"). Keep doing this on every new screen.
 - **Added 2026-12-09 (developer, on the Stock Transfer and Purchase lists): "No clear item name as well as image… which product's stock is transferred, there's no idea."** Every list of slips, bills or **sales** shows in each row the items' pictures and "name · size × qty" ("+2 more"), never just "2 items" (done in `423c499`; the T23c sales list does it too).
@@ -103,6 +109,21 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | Stock on the product form | `511065e` | "Stock now" on each **new** size (Add Product, or a size added while editing): quantity, optional batch number and expiry. Needs "Move stock". `saveProduct()` calls `move_stock()` per size after `save_product()`, so no migration; if that part fails the product stays and the page says so (`?stock=failed`) |
 | Simpler Add Product page (client: "too many boxes, boring") | `511065e` | 18 boxes down to 8: name, category, size, sold by, cost, MRP, selling price, stock now. The rest is folded under two **More** lines (`More` in `product-form.tsx`), which open by themselves when a folded box has a mistake. The photo is one big box to tap, at the top; the online photo search is gone from products (categories keep it). The edit page is the same form |
 
+**Phase 2 so far (2026-12-12):**
+
+| What | State |
+|---|---|
+| Part 1, shops and showrooms | Design approved, plan written (T26–T31). **Nothing built:** `/branches` still says "Coming soon", there is no `shops` table, and the branch `phase-2-shops` doesn't exist yet |
+| Parts 2–6 (selling to external shops, shop money, shop logins, agents, returns and offline) | Only the spec's rules. No design, no tasks |
+
+**Agreed with the developer for part 1:**
+- **One shop list** (`shops`) for both kinds. An own showroom also gets a stock place (`locations`); an external shop never does, so its goods can't be counted as the company's.
+- Sending stock to an **own showroom** is in this part. External shops can't receive goods until bills exist (part 2).
+- Only Prem Sir adds own showrooms or switches a branch off. "Add and edit shops" lets others add external shops.
+- A branch is switched off, never deleted; a showroom only when it is empty.
+- Documents are photos of papers, added on the branch's own page after it is saved (the developer was told; no objection so far).
+- Not in this part: bills, credit, shop logins, agents, the Nepal map, tying a salesperson to one showroom.
+
 **The live setup:**
 
 - **Real database:** Supabase project `pasalpal` (ref `bawsymtddblwmifetace`, Mumbai), keys in `.env.local`. Emptied on 2026-12-12 at the developer's clear yes. Backup from just before the one-stock change: `~/Backups/pasalpal-real-2026-12-12T0925-before-one-stock`. A copy of the old data (tables as JSON, photos; no passwords) is in `~/Backups/pasalpal-real-2026-12-12`: for looking things up, not a one-click undo.
@@ -111,7 +132,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 - **Supabase "Max rows" is 10,000 (changed 2026-12-11).** It was the default 1,000, and the catalog already had 909 sizes, so the counter, Stock page, price list and name/picture lookups were about to drop rows without an error. Raised on the live project by pushing a throwaway config that declared only `api.max_rows` (`supabase config push --workdir <dir with only that> --remote=<ref>`). **Never run a plain `supabase config push`:** `supabase/config.jsonc` differs from the live project in 14 login and database settings (site URL, MFA, email confirmations and others). `src/lib/supabase/max-rows.ts` keeps the number (a test checks it matches `config.jsonc`) and logs an error when a whole-table read comes back at the limit.
 - **Login check (Cloudflare Turnstile), on since 2026-12-11.** Our 5-tries lock is counted only in our login form, but anyone can send passwords straight to Supabase with the public key. So Supabase's CAPTCHA protection refuses every password login without a passed check. Code: `src/app/login/turnstile.tsx`; the public site key is in `turnstile-config.ts`; the secret key is in Supabase → Authentication → Attack Protection. **To switch it off: Supabase first, then empty the site key**, or every login fails. Allowed addresses are set in the Cloudflare widget (`showroomsystem.vercel.app`, `localhost`; add `pasalpal.com` when it is bought). QR login and session refresh don't need it. The Claude app's built-in browser can't pass it: use normal Chrome.
 
-**What T23 and later build on:**
+**What later work builds on:**
 
 - **Products (T9):** `products` (code **P0001…**, name, category, optional sub-category and brand, description, `commission_pct` = default agent commission % of MRP, `photo_path`, `photo_credit`, `expiry_warn_days`) and `product_variants` = **sizes** (code **P0001-1…**, `size` text or null for "one size", `unit` such as bottle/carton, `pack_size`, `mrp_paisa`, `price_paisa`, `qty_prices` jsonb, maker's `barcode`, `sort`). **Money is whole paisa** (Rs 150 = 15000).
   - Selling price ≤ MRP; set prices 2–1000 pieces, ≤ MRP × qty; size names unique per product; barcodes unique among live sizes; a dozen is 12.
@@ -248,6 +269,8 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 |---|---|
 | `docs/HANDOFF.md` | This file |
 | `tasks/todo.md` | Phase 1 tasks T1–T25 with checks and the build order |
+| `tasks/todo-phase-2.md` | Phase 2: its parts in order, and part 1's tasks T26–T31 |
+| `docs/superpowers/specs/2026-12-12-shops-and-showrooms-design.md`, `docs/superpowers/plans/2026-12-12-shops-and-showrooms.md` | Part 1: the approved design, and the steps of each task |
 | `tasks/plan.md` | Architecture decisions and risks |
 | `docs/SPEC-draft.md` | The spec, v1.1 |
 | `docs/DESIGN-SYSTEM.md` | Tokens, type, components |
@@ -257,7 +280,24 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `docs/speed-measurements.md` | Every speed measurement, what the Vercel logs showed, and before/after |
 | `docs/nepali-check.md` | The Nepali click-through list for the developer |
 
-**Database** (`supabase/migrations/`, all 25 pushed):
+**Phase 2 starts from these** (what exists, and what doesn't):
+
+| Already there | Where |
+|---|---|
+| The agreed rules: people, money split, credit, returns, confirmations | [SPEC-draft.md](SPEC-draft.md) sections 2–4 and 7 |
+| Prem Sir's own words on agents and shops | `docs/client-answers-2026-12-04.md`, `docs/client-answers-2026-12-07.md` |
+| The only Phase 2 mockup: branches | `project/DashboardBranches.dc.html` on the mockups canvas. Nothing for agents, deliveries, shop money or the shop's own login |
+| Places that hold stock; kinds `warehouse`, `showroom` and `shop` are allowed | `locations` in `…_stock.sql`, `…_showroom.sql`. **No screen adds a place yet** |
+| Moving stock between places on a slip, with "Send back" | `transfer_stock()`, `src/app/(app)/inventory/transfers/*`, `src/lib/transfers.ts`; hidden from the menu; `e2e/transfers.spec.ts` is paused. It moves stock only: **no price, bill, signature or "I received it"** |
+| Role "Agent" and the keys `shops.manage`, `cash.collect` (marked Phase 2) | `…_permissions.sql`, `src/lib/permission-rules.ts` |
+| Suppliers pages: list, form, one page each, private photos. **Copy these for Branches** | `src/app/(app)/suppliers/*`, `src/lib/purchases.ts`, `src/lib/validation/purchase.ts` |
+| Menu items Branches (`/branches`) and Accounting (`/accounting`), showing "Coming soon" | `src/components/shell/nav.ts` |
+| Default agent commission, % of MRP, per product | `products.commission_pct` |
+| Patterns to copy: final bills with one cancel; part payments and balance owed | `save_sale()`, `cancel_sale()`; suppliers in `…_purchases.sql` |
+
+**Not there at all:** shop details and owners, phone + PIN login, agents' areas and routes, loading and returning goods, bill + delivery slip, shop credit (baki), cash hand-over, commission per agent, returns, mismatch alerts, offline.
+
+**Database** (`supabase/migrations/`, all 26 pushed to both databases):
 
 | File | What |
 |---|---|
@@ -268,7 +308,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `20261208063746_products.sql` | T9 products, sizes, `may_set_prices()`, delete rules. **The pattern to copy for new tables.** |
 | `20261208071209_product_photos.sql` | T9 product photo columns, `product-photos` bucket |
 | `20261208133052_costs.sql` | T11 `product_costs` (Super Admin only) |
-| `20261209052242_batches.sql` | T12 `product_batches`, `batch_check()`, `products.expiry_warn_days`, `expiry_batches()`, **latest `deleted_items` view** |
+| `20261209052242_batches.sql` | T12 `product_batches`, `batch_check()`, `products.expiry_warn_days`, `expiry_batches()` |
 | `20261209064741_stock.sql` | T13 `locations`, `stock_movements`, `stock_on_hand`, `move_stock()`, `stock_sizes()`, `stock_piles()`, `stock_delete_check()`, `product_variants.low_stock_at`, **latest `save_product()`** |
 | `20261209082021_purchases.sql` | T15 `company_settings` (`suppliers_on`), `may_purchase()`, `suppliers`, `purchase_bills`, `purchase_bill_items`, `supplier_payments`, `supplier_balances`, ledger kind `purchase` + `purchase_item_id`, **latest `stock_movement_check()`, `stock_movement_list()` and `deleted_items` view**, `save_purchase_bill()`, `cancel_purchase_bill()`, `save_supplier_payment()`, `cancel_supplier_payment()` |
 | `20261209134434_scanning.sql` | T17 `find_by_code(code, place)` (security definer, anyone logged in: batch → size → maker's barcode (UPC-A ↔ EAN-13 twins) → product; prices, batches, expiry, `next_expiry`; `on_hand`/batch `qty` only with `stock.view`/`stock.move`; never cost; deleted rows → `match: "deleted"`), `set_maker_barcode(size, barcode)` (needs `products.edit`, only a size with no barcode, refuses our own codes) |
@@ -388,6 +428,9 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   7. **One company stock** (`9037de1`): the developer found 45 chocolates "in stock" that the counter couldn't sell. Planned together, written as a short design, built on the test database, then applied to the real one (empty, so nothing moved).
   8. **Stock on the Add Product page**, so a new product can be sold as soon as it is saved. No database change.
   9. **A simpler Add Product page:** 18 boxes down to 8, optional ones under "More", one photo box at the top, no online photo search. The edit page is the same form. Both guides for Prem Sir follow it.
+  10. **The whole e2e set was run in one go**; one test's time limit was too short and was fixed (`48a1a88`). `docs/screenshots/` (old proof shots, never in git) was moved to the developer's trash.
+  11. **Phase 1 building closed.** The database checks were run again: 769 passed.
+- **Phase 2, 2026-12-12:** the developer picked **shops and showrooms** first, with sending stock to an own showroom, and chose **one shop list linked to a stock place** (`shops` + `locations`) over putting everything in places. Design approved; plan written; nothing built. They start T26 in a new session.
 
 **Earlier tasks (T1–T21, T23–T25):** what each gave is in section 2, the developer's answers are in [todo.md](../tasks/todo.md), and the full session notes are in git at `e30d859`.
 
@@ -408,6 +451,9 @@ These are also the **rules** for new work.
 
 | What failed | Why, and the rule now |
 |---|---|
+| **Found while planning part 1: a showroom's cashier could sell Company's stock** | `/pos` always opens on the first place, and Company's link in the picker is plain `/pos`. Not a problem with one place. **Rule (T30):** the device remembers its last place, and every picker link carries `?place=`. |
+| **Found while planning part 1: the Agent role can add shops** | It has "Add and edit shops" and "Make sales" by default, but nothing limits an agent to their own shops yet. **Rule (T27):** switch "Add and edit shops" off for that role until agents are built. Give nobody the Agent role before then. |
+| **A failed e2e run was reported as "exit code 0"** | The command ended with `echo`, so the shell gave the echo's result. **Rule:** read the "passed / failed" lines in the log, never only the exit code. |
 | **T22: every live page was slow** | The server ran in Washington and the database in Mumbai. **Rule:** keep `"regions": ["bom1"]` in `vercel.json`. |
 | **T22: whole-table reads were about to lose rows without an error** | Supabase cuts every answer at "Max rows" (it was 1,000; the catalog had 909 sizes). **Rule:** a read that expects every row calls `warnIfCut()`; tables that grow with each sale are read by id or with a limit. |
 | **T22: a plain `supabase config push` would have changed 14 other live settings** | `supabase/config.jsonc` doesn't match the live project (site URL, MFA, email confirmations and others). **Rule:** never run it plainly. Push a throwaway config with only the one setting, and read `config diff` first. |
@@ -530,7 +576,25 @@ These are also the **rules** for new work.
 
 ## 6. Next step
 
-**What is left, in short:**
+### Start here: T26, the drawings
+
+**What:** draw the new screens and get the developer's yes. **No code, no branch and no database change in T26.** The approved mockups have no such screens, so these drawings become the mockup.
+
+| Draw | What must be on it |
+|---|---|
+| Branches list | Title, **Add branch**, three number cards that filter (All / Own showrooms / External shops), a search box, rows with photo, name, kind, phone, On / Off |
+| Add branch form, for each kind | In front: kind, name, owner (or manager), phone, address. Under **More**: photo, PAN / VAT, map location ("Use my location" or paste the numbers), note. Draw it closed and open |
+| An own showroom's page | Details, map link, documents, its stock (items, pieces, low, out), last slips, **Send stock**, **Open counter**, Edit, Switch off |
+| An external shop's page | Details, map link, documents, "Bills and credit come next.", Edit, Switch off |
+| The counter's top row | The place's name large, and the place picker |
+
+- **Laptop and phone width** for each. Simple: the client gets bored by many boxes.
+- **Look:** copy the Suppliers page (list, form, one supplier) and the Expiry page (cards that filter). Colours, sizes and corners from [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md), but **number cards are the soft green / blue / sand / sage ones**, never orange. On a phone, tables become list cards.
+- **How to show them:** as pictures or a small page in the chat. Keep them out of the repo unless the developer asks.
+- **Then:** write any change they ask for into the design, tick T26 in [todo-phase-2.md](../tasks/todo-phase-2.md), and start T27 (the database) on the local branch `phase-2-shops`. Each task's steps are in the [plan](superpowers/plans/2026-12-12-shops-and-showrooms.md).
+- **How to build it (suggested, the developer hasn't objected):** one task at a time in the session; the developer checks each one, then we commit. Helpers with a reviewer, as in T19, only if they ask.
+
+### A. Finish the Phase 1 handover (the developer and Prem Sir)
 
 | What | Who |
 |---|---|
@@ -539,7 +603,6 @@ These are also the **rules** for new work.
 | Read the new Nepali words on the Add Product page once | Developer |
 | Prem Sir's answers: set prices (11), shop sales and kiosk printing (14–15), receipt details (16) | Prem Sir |
 | Hand over the login and the guide, then gather feedback | Developer |
-| Phase 2: agents, shops, sending goods | Only when the developer says so |
 
 The details, in the order to do them:
 
@@ -560,9 +623,7 @@ The details, in the order to do them:
 
 3. **Waiting on the client:** send Prem Sir [client-questions-2026-12-08.md](client-questions-2026-12-08.md) (16 questions; **3** is answered: one company stock; **11** set prices is still open; 14–15 about the showroom seeing shop sales and kiosk printing; **16** the receipt's company details). Tell him about **Settings → General → Bell alerts**. Ask if he wants to pay for a bigger Supabase database: it helps when several people load heavy pages at once.
 
-4. **Handover day:** Prem Sir gets his login, the Nepali guide (a Nepali reader should read it once first) and Settings → General → Bell alerts explained. He uses it with real products (Checkpoint F); gather feedback before Phase 2. No login may use an `@pasalpal.com` address until the domain is bought: its owner would get the password reset emails.
-
-   **After the handover:** Phase 2 (agents and shops, [SPEC-draft.md](SPEC-draft.md) section 7). Start it only when the developer says so, with the client's answers in hand.
+4. **Handover day:** Prem Sir gets his login, the Nepali guide (a Nepali reader should read it once first) and Settings → General → Bell alerts explained. He uses it with real products (Checkpoint F). Gather his feedback early: what he finds hard in Phase 1 should shape the Phase 2 screens. No login may use an `@pasalpal.com` address until the domain is bought: its owner would get the password reset emails.
 
 5. **T21 small things left (from the reviews; none blocks T22):** `setDisplay` shows the error page if saving the choice fails (could keep the old choice instead); picking only the Year on an empty change-log "From" fills in today's month and day (not 1 Baisakh); a typed expiry year outside the BS table shows "In BS: 5 Jan 1930" (AD text); the on-screen label list shows "Exp" in BS for AD people (it mirrors the printed label); a few test-pinning tidy-ups. QR login doesn't write the cookies, so the first page after it refreshes once.
 
@@ -570,7 +631,34 @@ The details, in the order to do them:
 
 7. **Next.js 16.5.1 is out.** Upgrade only if the developer asks.
 
-**Every new table follows the T9 pattern** (see `20261208063746_products.sql` and `20261209052242_batches.sql`): `deleted_at`/`deleted_by` + `stamp_deleted()`, `touch_updated_at()`, `audit_row('all', 'id')` (`'super_admin'` for Prem Sir-only tables), RLS with `has_permission('…')` (`is_super_admin()` for Prem Sir-only tables), column grants, a line in the `deleted_items` view (copy the latest one from `…_batches.sql`), the table in `RESTORABLE` (`records/actions.ts`), its name in `records.tables` and its columns in `records.fields` in both message files, `deleted_at is null` everywhere live rows are listed, `can('…')` in pages, hidden menu items, and secret-key writes through `createAdminClient(me.id)` so the log names the person. **Exceptions:** a ledger such as `stock_movements` is insert-only and never soft-deleted (see `…_stock.sql`); **records** such as bills, sales, slips, write-offs and counts are never soft-deleted either: final, with one cancel or decision (see `…_write_offs.sql`, `…_stock_counts.sql`).
+### B. The whole of Phase 2: agents and shops
+
+**For each part: design and plan first, code after.** In order:
+
+1. **Part 1 is picked (developer, 2026-12-12): shops and showrooms, with sending stock to an own showroom.** Design: [shops-and-showrooms](superpowers/specs/2026-12-12-shops-and-showrooms-design.md), **approved 2026-12-12**. Tasks: [todo-phase-2.md](../tasks/todo-phase-2.md). The order of the later parts is a suggestion:
+   1. **Shops and showrooms:** add a place with its owner, phone, address, PAN and photo.
+   2. **Sending goods to an external shop:** a sale at the shop's price, with a Bill + Delivery slip.
+   3. **Shop money:** cash or baki, credit limit, due days, part payments, what each shop owes.
+   4. **Logins for shops:** phone + PIN; the shop confirms what it received; mismatch alerts.
+   5. **Agents:** their shops, areas and routes, morning loading and return, commission, cash hand-over.
+   6. **Returns, then the agent and shop dashboards, then offline for agents.**
+
+   Why this order: the office can use parts 1–3 by itself, and Prem Sir has no agents or external shops yet (2026-12-12).
+2. **Before part 2, write the questions for Prem Sir** in a new numbered list in `docs/`, each with an "if unsure" default (part 1 needs none). Already known to be open:
+   - **C1b:** does the agent keep his commission from the cash he collects? If unsure: yes.
+   - **Question 14:** what "the showroom sees the shop's sales" means. If unsure: a report; each place keeps its own stock.
+   - Which shop, showroom and agent come first, and when? The pilot is 1 agent and 2–3 shops (spec Q73).
+3. **Build part 1 task by task** (T26–T31) on the local branch `phase-2-shops`; nothing goes to `main` before T31.
+4. **Then design part 2** the same way: questions one at a time, a short design, a plan.
+
+**Take care:** the live site is about to hold real sales.
+- A push to `main` goes live by itself. Keep unfinished Phase 2 pages out of the menu and behind a permission.
+- Build and test on the test database. Take a backup before any migration goes to the real one, and get the developer's OK.
+- Adding a second place brings back the place pickers and Stock Transfer. Check the counter, the Stock page, counts and the dashboard with two places, and un-pause `e2e/transfers.spec.ts`.
+
+### Rules for new tables
+
+**Every new table follows the T9 pattern** (see `20261208063746_products.sql` and `20261209052242_batches.sql`): `deleted_at`/`deleted_by` + `stamp_deleted()`, `touch_updated_at()`, `audit_row('all', 'id')` (`'super_admin'` for Prem Sir-only tables), RLS with `has_permission('…')` (`is_super_admin()` for Prem Sir-only tables), column grants, a line in the `deleted_items` view (copy the latest one, from `20261209082021_purchases.sql`), the table in `RESTORABLE` (`records/actions.ts`), its name in `records.tables` and its columns in `records.fields` in both message files, `deleted_at is null` everywhere live rows are listed, `can('…')` in pages, hidden menu items, and secret-key writes through `createAdminClient(me.id)` so the log names the person. **Exceptions:** a ledger such as `stock_movements` is insert-only and never soft-deleted (see `…_stock.sql`); **records** such as bills, sales, slips, write-offs and counts are never soft-deleted either: final, with one cancel or decision (see `…_write_offs.sql`, `…_stock_counts.sql`).
 
 ### How to work with this developer
 
