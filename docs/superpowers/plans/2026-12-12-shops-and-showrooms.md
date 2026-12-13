@@ -138,7 +138,7 @@ export async function loadShop(id: string): Promise<Shop | null>;
 export async function uploadShopFile(shopId: string, file: File): Promise<string>;
 ```
 
-- [ ] **Step 1: Write the failing unit tests:**
+- [x] **Step 1: Write the failing unit tests:**
 
 ```ts
 const shop = (over = {}) => ({ kind: "external", name: "Sharma Kirana", contactName: "Hari Sharma", phone: "9841000000", address: "", panVat: "", spot: "", note: "", ...over });
@@ -158,18 +158,18 @@ it("branches that are off come last", () => {
 });
 ```
 
-- [ ] **Step 2:** Run `pnpm test shop`. Expected: FAIL, the module doesn't exist.
-- [ ] **Step 3:** Write `validation/shop.ts`. Run `pnpm test shop`. Expected: PASS.
-- [ ] **Step 4:** Write `shops.ts`, copying the supplier loaders in `src/lib/purchases.ts` (signed links for 1 hour, a new file name for each upload).
-- [ ] **Step 5:** Write the list: header with **Add branch**, three number cards that filter (`?show=showroom|external`), and a search box over name, owner and phone. Someone without "Add and edit shops" sees the "no access" card.
-- [ ] **Step 6:** Write the form and `saveShop(previous, formData)`. Type, name, owner/manager, phone and address are in front; photo, PAN/VAT, map location and note are under **More**, which opens by itself when a folded box has a mistake. Only Super Admin is offered "Own showroom", and the type is fixed text when editing. **Use my location** fills the same box the numbers are pasted into; refused or failed, it shows `branches.noLocation`: "We couldn't get your location. You can paste the numbers from Google Maps." The photo is uploaded after `save_shop()` returns the id, then `photo_path` is updated (as `savePhoto()` does for suppliers). After saving a new branch, open `/branches/<id>`.
-- [ ] **Step 7:** Add `clearTestShops(db)` to `clearTestRows()`, after the stock is emptied: for shops named `E2E %`, set `is_active = false`, and `deleted_at` on their places.
-- [ ] **Step 8: Write the e2e** in `e2e/branches.spec.ts` (laptop):
+- [x] **Step 2:** Run `pnpm test shop`. Expected: FAIL, the module doesn't exist.
+- [x] **Step 3:** Write `validation/shop.ts`. Run `pnpm test shop`. Expected: PASS.
+- [x] **Step 4:** Write `shops.ts`, copying the supplier loaders in `src/lib/purchases.ts` (signed links for 1 hour, a new file name for each upload).
+- [x] **Step 5:** Write the list: header with **Add branch**, three number cards that filter (`?show=showroom|external`), and a search box over name, owner and phone. Someone without "Add and edit shops" sees the "no access" card.
+- [x] **Step 6:** Write the form and `saveShop(previous, formData)`. Type, name, owner/manager, phone and address are in front; photo, PAN/VAT, map location and note are under **More**, which opens by itself when a folded box has a mistake. Only Super Admin is offered "Own showroom", and the type is fixed text when editing. **Use my location** fills the same box the numbers are pasted into; refused or failed, it shows `branches.noLocation`: "We couldn't get your location. You can paste the numbers from Google Maps." The photo is uploaded after `save_shop()` returns the id, then `photo_path` is updated (as `savePhoto()` does for suppliers). After saving a new branch, open `/branches/<id>`.
+- [x] **Step 7:** Add `clearTestShops(db)` to `clearTestRows()`, after the stock is emptied: for shops named `E2E %`, set `is_active = false`, and `deleted_at` on their places.
+- [x] **Step 8: Write the e2e** in `e2e/branches.spec.ts` (laptop):
   - `Prem Sir adds an external shop`: without a phone the alert names the phone; with one it saves, shows in the list under "External shops 1 or more", and `locations` has no new row.
   - `the phone's location`: permission granted at 27.7172, 85.3240 fills the box; permission refused shows `noLocation` and keeps what was typed.
   - `a manager can't add an own showroom`: the type box doesn't offer it. `a storekeeper` has no Branches line, and the page says no access.
-- [ ] **Step 9:** Run `pnpm lint && pnpm test && pnpm test:e2e branches.spec products.spec --project=laptop`. Expected: all pass (`products.spec` covers the moved `More`).
-- [ ] **Step 10:** Show screenshots (laptop, phone, Nepali). After the developer's OK, commit: `feat: Branches page and form (T28)`.
+- [x] **Step 9:** Run `pnpm lint && pnpm test && pnpm test:e2e branches.spec products.spec --project=laptop`. Expected: all pass (`products.spec` covers the moved `More`).
+- [x] **Step 10:** Show screenshots (laptop, phone, Nepali). After the developer's OK, commit: `feat: Branches page and form (T28)`.
 
 ---
 

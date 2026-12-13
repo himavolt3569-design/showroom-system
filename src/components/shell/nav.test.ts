@@ -37,6 +37,12 @@ describe("canSeeLink", () => {
     expect(canSeeLink(findLink("categories"), ["products.edit"])).toBe(true);
   });
 
+  it("shows Branches only with Add and edit shops", () => {
+    expect(findLink("branches").phase).toBe(1);
+    expect(canSeeLink(findLink("branches"), ["shops.manage"])).toBe(true);
+    expect(canSeeLink(findLink("branches"), ["stock.view"])).toBe(false);
+  });
+
   it("keeps links without a permission for everyone", () => {
     expect(canSeeLink(findLink("dashboard"), [])).toBe(true);
   });

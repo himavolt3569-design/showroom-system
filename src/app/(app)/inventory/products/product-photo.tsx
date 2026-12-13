@@ -9,15 +9,19 @@ import type { PhotoProblem } from "../photo-actions";
 /**
  * The product's photo: one big box to tap (a phone offers the camera or its
  * pictures; a laptop also takes a file dropped on it). No online search here
- * (client, 2026-12-12); categories still have it.
+ * (client, 2026-12-12); categories still have it. Branches use it too (T28).
  */
-export function ProductPhoto({ name, photoUrl, credit, hint, onUpload, onRemove, text, catalogText }: {
+export function ProductPhoto({ name, photoUrl, credit, hint, onUpload, onRemove, onBusy, text, catalogText }: {
   name: string; photoUrl: string | null;
   /** Who made an online photo chosen before the search was taken out. */
   credit: string | null;
   hint: string;
-  onUpload: (file: File) => Promise<PhotoProblem | null>; onRemove: () => Promise<PhotoProblem | null>;
-  text: Messages["products"]; catalogText: Messages["catalog"];
+  onUpload: (file: File) => Promise<PhotoProblem | null>;
+  /** Left out: no Remove button. */
+  onRemove?: () => Promise<PhotoProblem | null>;
+  /** Told while the photo is being made small, so a form can hold its Save. */
+  onBusy?: (busy: boolean) => void;
+  text: Pick<Messages["products"], "photoAdd" | "photoChange">; catalogText: Messages["catalog"];
 }) {
   const [saving, startSaving] = useTransition();
   const [problem, setProblem] = useState<PhotoProblem | null>(null);
@@ -25,14 +29,16 @@ export function ProductPhoto({ name, photoUrl, credit, hint, onUpload, onRemove,
   function upload(file: File | undefined) {
     if (!file) return;
     setProblem(null);
+    onBusy?.(true);
     startSaving(async () => {
       const small = await shrinkPhoto(file).catch(() => null);
+      onBusy?.(false);
       setProblem(small ? await onUpload(small) : "badPhoto");
     });
   }
 
   return (
-    <section aria-label={catalogText.photoTitle} className="rounded-card bg-surface p-5 shadow-card md:p-6">
+    <section aria-label={catalogText.photoTitle}>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
         <div className="relative flex min-h-28 min-w-0 items-center sm:flex-1 gap-4 rounded-card border-2 border-dashed border-input-border bg-green-tint/40 p-3 transition-colors hover:border-green hover:bg-green-tint has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-green">
           <span className="flex size-22 shrink-0 items-center justify-center overflow-hidden rounded-control bg-surface text-green">
@@ -64,7 +70,7 @@ export function ProductPhoto({ name, photoUrl, credit, hint, onUpload, onRemove,
             className="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-wait"
           />
         </div>
-        {photoUrl && (
+        {photoUrl && onRemove && (
           <button
             type="button"
             disabled={saving}

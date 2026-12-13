@@ -17,6 +17,7 @@ export async function clearTestRows(db: SupabaseClient) {
   await withdrawTestWriteOffs(db, ids);
   await closeTestCounts(db, ids);
   await emptyTestStock(db, ids);
+  await clearTestShops(db);
   await db.from("products").update(gone).ilike("name", "E2E %").is("deleted_at", null);
   if (ids.length) await db.from("products").update(gone).in("category_id", ids).is("deleted_at", null);
   await db.from("sub_categories").update(gone).ilike("name", "E2E %").is("deleted_at", null);
@@ -27,6 +28,19 @@ export async function clearTestRows(db: SupabaseClient) {
   }
   await db.from("brands").update(gone).ilike("name", "E2E %").is("deleted_at", null);
   await clearTestSuppliers(db);
+}
+
+/**
+ * Test branches (T28) are switched off, never deleted, and a showroom's place
+ * goes with it: the other tests expect one place. Runs after the test stock is
+ * taken out, because a place with stock must stay.
+ */
+async function clearTestShops(db: SupabaseClient) {
+  const { data: shops } = await db.from("shops").update({ is_active: false }).ilike("name", "E2E %").eq("is_active", true).select("location_id");
+  const places = ((shops ?? []) as { location_id: string | null }[]).flatMap((s) => s.location_id ?? []);
+  if (!places.length) return;
+  const { error } = await db.from("locations").update({ deleted_at: new Date().toISOString() }).in("id", places);
+  if (error) console.warn(`Couldn't switch off test showrooms: ${error.message}`);
 }
 
 /**

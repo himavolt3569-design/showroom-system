@@ -4,6 +4,7 @@ import { Check, ChevronDown, CircleAlert, CircleCheck, ListChecks, Lock, Plus, T
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type ReactNode } from "react";
+import { More } from "@/components/more";
 import { Select } from "@/components/select";
 import { TypeOrPick } from "@/components/type-or-pick";
 import { nameKey, type NamedOption } from "@/lib/catalog-rules";
@@ -172,16 +173,18 @@ export function ProductForm({ start, categories, subCategories, brands, canPrice
       }}
       className="flex flex-col gap-4"
     >
-      <ProductPhoto
-        name={form.name || text.title}
-        photoUrl={newPhoto?.url ?? start.photoUrl}
-        credit={credit && start.photoUrl ? fill(catalogText.credit, { title: credit.title || form.name, creator: credit.creator || "—", license: credit.license.toUpperCase(), source: credit.source }) : null}
-        hint={newPhoto ? text.photoLater : text.photoHint}
-        onUpload={onUpload}
-        onRemove={onRemove}
-        text={text}
-        catalogText={catalogText}
-      />
+      <div className="rounded-card bg-surface p-5 shadow-card md:p-6">
+        <ProductPhoto
+          name={form.name || text.title}
+          photoUrl={newPhoto?.url ?? start.photoUrl}
+          credit={credit && start.photoUrl ? fill(catalogText.credit, { title: credit.title || form.name, creator: credit.creator || "—", license: credit.license.toUpperCase(), source: credit.source }) : null}
+          hint={newPhoto ? text.photoLater : text.photoHint}
+          onUpload={onUpload}
+          onRemove={onRemove}
+          text={text}
+          catalogText={catalogText}
+        />
+      </div>
 
       <section className="rounded-card bg-surface p-5 shadow-card md:p-6">
         <h2 className="text-heading">{text.detailsTitle}</h2>
@@ -411,20 +414,6 @@ function Field({ id, label, hint, className = "", children }: { id: string; labe
       {children}
       {hint && <p className="text-caption text-text-muted">{hint}</p>}
     </div>
-  );
-}
-
-/** The optional boxes, folded away (client, 2026-12-12: "too many boxes"). Opens by itself when one of them has a mistake. */
-function More({ label, open, children }: { label: string; open: boolean; children: ReactNode }) {
-  const [shown, setShown] = useState(false);
-  return (
-    <details open={shown || open} onToggle={(e) => setShown(e.currentTarget.open)} className="group mt-4">
-      <summary className="-ml-2 inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-control px-2 text-body-sm font-semibold text-green hover:bg-green-tint [&::-webkit-details-marker]:hidden">
-        <ChevronDown size={17} strokeWidth={2} aria-hidden="true" className="shrink-0 transition-transform duration-150 group-open:rotate-180" />
-        {label}
-      </summary>
-      <div className="mt-2">{children}</div>
-    </details>
   );
 }
 
