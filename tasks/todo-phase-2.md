@@ -19,7 +19,7 @@ Design: [shops-and-showrooms-design.md](../docs/superpowers/specs/2026-12-12-sho
 - [x] **T27. The database.** Shops, their documents and who may do what. Done 2026-12-13: 854 SQL checks pass and the **test** database has it; the real one waits for T31.
 - [x] **T28. The Branches list and form.** Done when an external shop can be added on a laptop and a phone, and no stock number changes. Done 2026-12-13, with a small map to place the shop on (the developer's idea).
 - [x] **T29. One branch's page.** Details, map link, papers, switch off and on. Done when a removed paper can be restored and each refusal says why. Done 2026-12-13, with the small map on the page, a map that drags and zooms, and a place search on the form (the developer's ideas).
-- [ ] **T30. Sending stock, and a counter with two places.** Done when Prem Sir can send 20 Harpic to a showroom, sell 1 there, and the counter remembers its place.
+- [x] **T30. Sending stock, and a counter with two places.** Done when Prem Sir can send 20 Harpic to a showroom, sell 1 there, and the counter remembers its place. Done 2026-12-13.
 - [ ] **T31. Check everything and go live.** Done when all tests pass, both guides have a "Branches" part, and the live site has it.
 
 **Nothing reaches the live site before T31.** The work stays on the branch `phase-2-shops`.

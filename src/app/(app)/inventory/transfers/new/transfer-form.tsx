@@ -89,7 +89,7 @@ export function TransferForm({ places, start, sizes, piles, dates, text, stockTe
     >
       <p className="text-body-sm text-text-muted">{text.formText}</p>
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field id={`${id}-from`} label={text.from}>
           <Select
             id={`${id}-from`}
@@ -121,7 +121,7 @@ export function TransferForm({ places, start, sizes, piles, dates, text, stockTe
 
       <h2 className="mt-6 text-heading">{text.itemsTitle}</h2>
       {sendable.length === 0 && <p className="mt-2 text-body-sm text-text-muted">{text.nothingHere}</p>}
-      <ol className="mt-3 grid gap-3">
+      <ol className="mt-3 grid grid-cols-1 gap-3">
         {rows.map((row, index) => (
           <ItemRow
             key={row.key}
@@ -152,7 +152,7 @@ export function TransferForm({ places, start, sizes, piles, dates, text, stockTe
         {text.addItem}
       </button>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field id={`${id}-note`} label={text.note} hint={text.noteHint}>
           <input id={`${id}-note`} autoComplete="off" maxLength={300} value={head.note}
             onChange={(e) => setHead({ ...head, note: e.target.value })} aria-invalid={has("badNote")} className={input} />
@@ -209,7 +209,7 @@ function ItemRow({ n, row, problems, sizes, piles, canRemove, onChange, onPickSi
         )}
       </div>
 
-      <div className="mt-2 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
+      <div className="mt-2 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6">
         <Field id={`${id}-size`} label={stockText.size} className="sm:col-span-2 lg:col-span-3">
           <Select
             id={`${id}-size`}

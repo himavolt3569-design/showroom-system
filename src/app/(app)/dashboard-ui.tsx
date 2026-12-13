@@ -93,9 +93,9 @@ export function ProfitTable({ items, noCost, text }: { items: ProductProfit[]; n
 
 // ---------------------------------------------------------------- Branch Performance
 
-export function PlacesTable({ rows, period, link, comingText, text }: {
+export function PlacesTable({ rows, period, link, text }: {
   rows: { id: string; name: string; total: number; growth: number | null }[]; period: string;
-  link?: { href: string; label: string }; comingText: string; text: Text;
+  link?: { href: string; label: string }; text: Text;
 }) {
   return (
     <Panel icon={Store} title={text.placesTitle} link={link}>
@@ -121,7 +121,6 @@ export function PlacesTable({ rows, period, link, comingText, text }: {
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-caption text-text-muted">{comingText}</p>
     </Panel>
   );
 }

@@ -43,6 +43,12 @@ describe("canSeeLink", () => {
     expect(canSeeLink(findLink("branches"), ["stock.view"])).toBe(false);
   });
 
+  it("shows Stock Transfer only while there are two or more places", () => {
+    expect(canSeeLink(findLink("transfers"), ["stock.view", "stock.move"])).toBe(false);
+    expect(canSeeLink(findLink("transfers"), ["stock.view", "places.many"])).toBe(true);
+    expect(activeHref("/inventory/transfers/new")).toBe("/inventory/transfers");
+  });
+
   it("keeps links without a permission for everyone", () => {
     expect(canSeeLink(findLink("dashboard"), [])).toBe(true);
   });

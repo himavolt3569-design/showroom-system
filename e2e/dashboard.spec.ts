@@ -138,7 +138,6 @@ test("Prem Sir sees the whole business today", async ({ page }) => {
 
   const places = main.getByRole("region", { name: "Branch Performance" });
   await expect(places).toContainText("Company");
-  await expect(places).toContainText("More branches come in Phase 2.");
   await expect(main.getByRole("region", { name: "Top Selling Products" }).getByRole("link", { name: new RegExp(product) })).toBeVisible();
   await expect(main.getByRole("region", { name: "Sales Overview" })).toBeVisible();
   await expect(main.getByRole("region", { name: "Inventory Alerts" })).toBeVisible();

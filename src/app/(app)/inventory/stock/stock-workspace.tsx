@@ -197,7 +197,7 @@ function MoveForm({ place, start, sizes, piles, dates, text }: {
           event.preventDefault();
           submit();
         }}
-        className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
       >
         <Field id={field("size")} label={text.size} className="sm:col-span-2">
           <Select

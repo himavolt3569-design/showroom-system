@@ -206,7 +206,7 @@ it("branches that are off come last", () => {
 - `COUNTER_COOKIE = "counter_place"` and `counterPlace<T extends { id: string }>(places: T[], asked: string | undefined, remembered: string | undefined): T` (asked, else remembered, else the first).
 - `NavLink.permissions` also takes `"places.many"`, which `menuPermissions()` adds when there are two or more places and the person has "See stock" or "Move stock".
 
-- [ ] **Step 1: Write the failing unit test:**
+- [x] **Step 1: Write the failing unit test:**
 
 ```ts
 const places = [{ id: "company" }, { id: "showroom" }];
@@ -220,13 +220,13 @@ it("a remembered place that was switched off falls back to Company", () => {
 });
 ```
 
-- [ ] **Step 2:** Run `pnpm test counter-place` (FAIL), write it, run again (PASS).
-- [ ] **Step 3:** Use it in `/pos`. The counter writes the cookie for the place it shows (one year, `path=/pos`). **Every picker link must carry `?place=`, Company's too:** today Company's link is plain `/pos`, which would open the remembered showroom instead. With two or more places, the top row is as in the drawings: the place's name, large, is the picker and replaces the title.
-- [ ] **Step 4:** `transfers/new` reads `?to=<place id>` (done in T29). Add the `transfers` line to Inventory in `nav.ts` with `permissions: ["places.many"]`, and read the places beside `purchasesOn()` in `menuPermissions()`.
-- [ ] **Step 5:** Un-pause `e2e/transfers.spec.ts`: make its own `E2E Showroom <run>` with `save_shop()` logged in as the test admin, replace "Main warehouse" with "Company" and "Showroom" with its name, and switch it off at the end. Every spec that makes a showroom must do that, because the other specs expect one place.
-- [ ] **Step 6: Add the spec's Success story** to `branches.spec.ts`: add a showroom; **Send stock** opens the slip with Company → it filled in; send 20 of the test product; **Open counter**; sell 1 there. Company has 20 fewer, the showroom 19, and the total is 1 lower. Open `/pos` again with no address: still the showroom. Pick Company: it opens Company. Switch off is refused with "19"; send back 19; switch off works; `/pos` opens Company.
-- [ ] **Step 7:** Run `pnpm lint && pnpm test && pnpm test:e2e branches.spec transfers.spec counter.spec stock.spec dashboard.spec`. Expected: all pass, laptop and phone.
-- [ ] **Step 8:** Screenshots, the developer's OK, commit: `feat: send stock to a showroom and sell there (T30)`.
+- [x] **Step 2:** Run `pnpm test counter-place` (FAIL), write it, run again (PASS).
+- [x] **Step 3:** Use it in `/pos`. The counter writes the cookie (one year, `path=/pos`) **only for a place in the address**, so one somebody picked (changed while building: a showroom that stops selling for a day would otherwise leave its laptop on Company). **Every picker link must carry `?place=`, Company's too:** today Company's link is plain `/pos`, which would open the remembered showroom instead. With two or more places, the top row is as in the drawings: the place's name, large, is the picker and replaces the title.
+- [x] **Step 4:** `transfers/new` reads `?to=<place id>` (done in T29). Add the `transfers` line to Inventory in `nav.ts` with `permissions: ["places.many"]`, and read the places beside `purchasesOn()` in `menuPermissions()`.
+- [x] **Step 5:** Un-pause `e2e/transfers.spec.ts`: make its own `E2E Showroom <run>` with `save_shop()` logged in as the test admin, replace "Main warehouse" with "Company" and "Showroom" with its name, and switch it off at the end. Every spec that makes a showroom must do that, because the other specs expect one place.
+- [x] **Step 6: Add the spec's Success story** to `branches.spec.ts`: add a showroom; **Send stock** opens the slip with Company → it filled in; send 20 of the test product; **Open counter**; sell 1 there. Company has 20 fewer, the showroom 19, and the total is 1 lower. Open `/pos` again with no address: still the showroom. Pick Company: it opens Company. Switch off is refused with "19"; send back 19; switch off works; `/pos` opens Company.
+- [x] **Step 7:** Run `pnpm lint && pnpm test && pnpm test:e2e branches.spec transfers.spec counter.spec stock.spec dashboard.spec`. Expected: all pass, laptop and phone.
+- [x] **Step 8:** Screenshots, the developer's OK, commit: `feat: send stock to a showroom and sell there (T30)`.
 
 ---
 

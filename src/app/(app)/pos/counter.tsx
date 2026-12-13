@@ -8,6 +8,7 @@ import { PlacePicker } from "@/components/place-picker";
 import { ReceiptPrint, type ReceiptText as ReceiptWords } from "@/components/receipt";
 import { CameraView } from "@/components/scanner/scan-panel";
 import type { ScanText, Units } from "@/components/scanner/scan-card";
+import { COUNTER_COOKIE } from "@/lib/counter-place";
 import { formatDay, type Dates } from "@/lib/dates";
 import { expiryState, parseDay } from "@/lib/expiry";
 import { formatRs } from "@/lib/format";
@@ -45,9 +46,11 @@ const field =
 const itemName = (item: CounterItem) => (item.size ? `${item.productName} · ${item.size}` : item.productName);
 const inStock = (item: CounterItem) => item.looseQty + item.batches.reduce((sum, b) => sum + b.qty, 0);
 
-export function Counter({ places, placeId, startItems, startCode, today, vatCharged, canDiscount, canSellExpired, printer, dates, text }: {
+export function Counter({ places, placeId, remember, startItems, startCode, today, vatCharged, canDiscount, canSellExpired, printer, dates, text }: {
   places: { id: string; name: string; href: string }[];
   placeId: string;
+  /** The place was picked (it is in the address), so this device opens on it from now on. */
+  remember: boolean;
   startItems: CounterItem[];
   startCode: string | null;
   today: string;
@@ -148,6 +151,12 @@ export function Counter({ places, placeId, startItems, startCode, today, vatChar
     handle(startCode);
   }, [handle, startCode]);
 
+  // Only a picked place is kept: a showroom that stops selling for a day must
+  // not turn its laptop into Company's for good.
+  useEffect(() => {
+    if (remember) document.cookie = `${COUNTER_COOKIE}=${placeId}; path=/pos; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
+  }, [remember, placeId]);
+
   // A USB scanner types fast and presses Enter: send what is typed outside a
   // box to the search box.
   useEffect(() => {
@@ -219,14 +228,12 @@ export function Counter({ places, placeId, startItems, startCode, today, vatChar
   return (
     <div className="pb-24 lg:pb-0">
       <div className="mt-2 mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-title">{t.title}</h1>
-        <div className="flex flex-wrap items-center gap-3">
-          {places.length > 1 && <PlacePicker places={places} value={placeId} label={t.place} />}
-          <Link href={places.length > 1 ? `/sales/bills?place=${placeId}` : "/sales/bills"} className={secondaryButton}>
-            <ReceiptText size={18} strokeWidth={1.9} aria-hidden="true" />
-            {t.salesLink}
-          </Link>
-        </div>
+        <h1 className={places.length > 1 ? "sr-only" : "text-title"}>{t.title}</h1>
+        {places.length > 1 && <PlacePicker places={places} value={placeId} label={t.place} big={{ from: t.sellingFrom, change: t.changePlace }} />}
+        <Link href={places.length > 1 ? `/sales/bills?place=${placeId}` : "/sales/bills"} className={secondaryButton}>
+          <ReceiptText size={18} strokeWidth={1.9} aria-hidden="true" />
+          {t.salesLink}
+        </Link>
       </div>
 
       <div className="flex items-start gap-4">

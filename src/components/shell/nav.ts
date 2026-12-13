@@ -1,5 +1,5 @@
 import {
-  Barcode, Boxes, CalendarClock, ChartColumn, ChartLine, ClipboardCheck, History, House,
+  ArrowLeftRight, Barcode, Boxes, CalendarClock, ChartColumn, ChartLine, ClipboardCheck, History, House,
   NotebookText, Package, PackageMinus, ScanBarcode, Settings, ShieldCheck, ShoppingBag, ShoppingCart, SlidersHorizontal,
   Store, Tags, Truck, UserCog, Users, type LucideIcon,
 } from "lucide-react";
@@ -11,8 +11,12 @@ export type NavKey = keyof Messages["nav"];
 /** 1: built in Phase 1 (this phase); 2 and 3: later phases (docs/SPEC-draft.md section 7). */
 export type Phase = 1 | 2 | 3;
 
-/** `permissions`: shown only to people with at least one of them (Super Admin has all). */
-export type NavLink = { key: NavKey; href: string; icon: LucideIcon; phase: Phase; permissions?: readonly PermissionKey[] };
+/**
+ * `permissions`: shown only to people with at least one of them (Super Admin has all).
+ * "places.many" isn't a real one: menuPermissions() (app-shell.tsx) adds it for
+ * people who see stock, while there are two or more places.
+ */
+export type NavLink = { key: NavKey; href: string; icon: LucideIcon; phase: Phase; permissions?: readonly (PermissionKey | "places.many")[] };
 export type NavGroup = { key: NavKey; icon: LucideIcon; children: NavLink[] };
 export type NavItem = NavLink | NavGroup;
 
@@ -23,8 +27,7 @@ const PURCHASE = ["purchase.manage"] as const;
 /**
  * The side menu, in the order of the approved Dashboard mockup (AURA layout).
  * Inventory's sub-menu follows the Product Categories mockup. Barcodes and the
- * Settings sub-menu hold Phase 1 pages the mockup has no place for. Stock
- * Transfer (/inventory/transfers) comes back with shops and showrooms (Phase 2).
+ * Settings sub-menu hold Phase 1 pages the mockup has no place for.
  */
 export const NAV: NavItem[] = [
   { key: "dashboard", href: "/", icon: House, phase: 1 },
@@ -37,6 +40,7 @@ export const NAV: NavItem[] = [
       { key: "products", href: "/inventory/products", icon: Boxes, phase: 1, permissions: PRODUCTS },
       { key: "categories", href: "/inventory/categories", icon: Tags, phase: 1, permissions: PRODUCTS },
       { key: "stock", href: "/inventory/stock", icon: Package, phase: 1, permissions: ["stock.view", "stock.move"] },
+      { key: "transfers", href: "/inventory/transfers", icon: ArrowLeftRight, phase: 1, permissions: ["places.many"] },
       { key: "expiry", href: "/inventory/expiry", icon: CalendarClock, phase: 1, permissions: ["expiry.view"] },
       { key: "writeoffs", href: "/inventory/write-offs", icon: PackageMinus, phase: 1, permissions: ["stock.adjust", "writeoffs.approve"] },
       { key: "counts", href: "/inventory/counts", icon: ClipboardCheck, phase: 1, permissions: ["stock.count", "writeoffs.approve"] },

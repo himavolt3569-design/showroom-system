@@ -12,6 +12,8 @@ import { clearTestRows } from "./test-rows";
 //   - Prem Sir adds an own showroom, which does get a place.
 //   - Staff with "Add and edit shops" add external shops only; without it they
 //     have no Branches line and the page says so.
+//   - The whole story (T30): stock sent to a new showroom is sold at its counter,
+//     and the counter opens on the place this device picked last.
 // Branches are never deleted and names never freed, so each run has its own
 // names and clearTestRows() switches them off.
 
@@ -434,6 +436,113 @@ test("a showroom with something left in it can't be switched off, and the page s
     await expect(page.getByRole("main").getByRole("link", { name: /Send stock|Open counter/ })).toHaveCount(0);
     const place = must(await db.from("locations").select("deleted_at").eq("id", here.location_id).single<{ deleted_at: string | null }>());
     expect(place.deleted_at).not.toBeNull();
+  } finally {
+    await clearTestRows(db); // the other tests expect one place
+  }
+});
+
+test("stock is sent to a new showroom and sold there, and the counter remembers its place", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Run once, on the laptop.");
+  const showroom = `E2E Baneshwor ${run}`;
+  const soap = `E2E Story Soap ${run}`;
+  const main = page.getByRole("main");
+  const shot = (name: string) => process.env.SHOTS_DIR ? page.screenshot({ path: `${process.env.SHOTS_DIR}/${name}.png` }) : Promise.resolve();
+  const must = <T>({ data, error }: { data: T; error: { message: string } | null }): NonNullable<T> => {
+    if (error) throw new Error(error.message);
+    return data!;
+  };
+  try {
+    const company = must(await db.from("locations").select("id").eq("is_default", true).single<{ id: string }>());
+    const category = must(await db.rpc("pick_or_add_category", { p_name: "E2E Branch Shelf" })) as { id: string };
+    const product = must(await db.from("products").insert({ name: soap, category_id: category.id }).select("id").single<{ id: string }>());
+    const size = must(await db.from("product_variants").insert({ product_id: product.id, size: "100g", unit: "piece", mrp_paisa: 5000, price_paisa: 5000 }).select("id").single<{ id: string }>());
+    must(await db.from("stock_movements").insert({ location_id: company.id, variant_id: size.id, qty: 50, kind: "in" }).select("id"));
+
+    await logInAsAdmin(page);
+    await page.goto("/pos");
+    await expect(main.getByRole("combobox", { name: "Selling place" })).toHaveCount(0); // one place: nothing to pick
+    await page.goto("/branches/new");
+    await page.getByRole("radio", { name: /Own showroom/ }).check({ force: true });
+    await box(page, "Name").fill(showroom);
+    await page.getByRole("button", { name: "Add Branch" }).click();
+    await expect(page.getByRole("heading", { name: showroom })).toBeVisible();
+    const branchPage = page.url();
+    const shopRow = must(await db.from("shops").select("location_id").eq("name", showroom).single<{ location_id: string }>());
+    const onHand = async (place: string) => {
+      const lines = must(await db.from("stock_movements").select("qty").eq("variant_id", size.id).eq("location_id", place)) as { qty: number }[];
+      return lines.reduce((sum, l) => sum + l.qty, 0);
+    };
+    const send = async (pieces: string) => {
+      const item = main.getByRole("listitem", { name: "Item 1" });
+      await item.getByRole("combobox", { name: "Product and size" }).click();
+      await page.getByRole("option", { name: new RegExp(`^${soap}`) }).click();
+      await item.getByRole("textbox", { name: "Quantity (pieces)" }).fill(pieces);
+      await main.getByRole("textbox", { name: "Note", exact: true }).fill(`E2E story ${run}`);
+      await main.getByRole("button", { name: "Send stock" }).click();
+      await expect(page).toHaveURL(/\/inventory\/transfers\/[0-9a-f-]{36}$/, { timeout: 45_000 }); // the save redraws the page first: 14 s on a slow day
+    };
+
+    // Send 20 from Company.
+    await main.getByRole("link", { name: "Send stock" }).click();
+    await expect(main.getByRole("combobox", { name: "From", exact: true })).toContainText("Company");
+    await expect(main.getByRole("combobox", { name: "To", exact: true })).toContainText(showroom);
+    await send("20");
+    expect([await onHand(company.id), await onHand(shopRow.location_id)]).toEqual([30, 20]);
+
+    // Sell 1 at its counter, opened from the branch's page.
+    await page.goto(branchPage);
+    await main.getByRole("link", { name: "Open counter" }).click();
+    const picker = main.getByRole("combobox", { name: "Selling place" });
+    await expect(picker).toContainText(showroom);
+    const tile = main.getByRole("button", { name: new RegExp(`^${soap}`) });
+    await expect(tile).toContainText("20 left");
+    await shot("counter-showroom-laptop");
+    await tile.click();
+    await main.getByRole("complementary", { name: /^Current Bill/ }).getByRole("button", { name: "Pay Now" }).click();
+    await page.getByRole("dialog", { name: "Pay Rs 50" }).getByRole("button", { name: "Sell" }).click();
+    await expect(main.getByText(/^Saved S\d{4,}/)).toBeVisible();
+    expect([await onHand(company.id), await onHand(shopRow.location_id)]).toEqual([30, 19]);
+
+    // This device stays on the showroom, until another place is picked.
+    await page.goto("/pos");
+    await expect(picker).toContainText(showroom);
+    await expect(tile).toContainText("19 left");
+    await picker.click();
+    await shot("counter-picker-open");
+    await page.getByRole("option", { name: "Company", exact: true }).click();
+    await expect(page).toHaveURL(`/pos?place=${company.id}`);
+    await expect(picker).toContainText("Company");
+    await expect(tile).toContainText("30 left");
+    await page.goto("/pos");
+    await expect(picker).toContainText("Company");
+    await picker.click();
+    await page.getByRole("option", { name: showroom, exact: true }).click();
+    await expect(tile).toContainText("19 left");
+
+    // The top row fits a small phone.
+    const desktop = page.viewportSize()!;
+    await page.setViewportSize({ width: 360, height: 780 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    await shot("counter-showroom-phone");
+    await page.setViewportSize(desktop);
+
+    // It can't be switched off with 19 left; sent back, it can, and the counter opens on Company.
+    const switchOff = async () => {
+      await page.goto(branchPage);
+      await page.getByRole("button", { name: "Switch off" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Switch off" }).click();
+    };
+    await switchOff();
+    await expect(alert(page)).toContainText("Stock is still here: 19 in all.");
+    await page.goto(`/inventory/transfers/new?from=${shopRow.location_id}`);
+    await expect(main.getByRole("combobox", { name: "To", exact: true })).toContainText("Company");
+    await send("19");
+    expect([await onHand(company.id), await onHand(shopRow.location_id)]).toEqual([49, 0]);
+    await switchOff();
+    await expect(page.getByRole("button", { name: "Switch on" })).toBeVisible();
+    await page.goto("/pos");
+    await expect(tile).toContainText("49 left");
+    await expect(picker).toHaveCount(0);
   } finally {
     await clearTestRows(db); // the other tests expect one place
   }

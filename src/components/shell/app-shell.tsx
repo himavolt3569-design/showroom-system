@@ -6,6 +6,7 @@ import { messagesFor, type Messages } from "@/lib/i18n";
 import { getDates } from "@/lib/i18n-server";
 import { getMyPermissions } from "@/lib/permissions";
 import { purchasesOn } from "@/lib/purchases";
+import { canSeeStock, loadPlaces } from "@/lib/stock";
 import { DisplaySync } from "./display-sync";
 import type { ShellUser } from "./user";
 import { PhoneNav } from "./phone-nav";
@@ -79,8 +80,12 @@ export function AppShellFallback() {
 /**
  * What the person may do, for hiding menu items they can't use (T8). While
  * suppliers are switched off (T15), nobody may manage purchases, Prem Sir included.
+ * Stock Transfer needs two places to move stock between (T30).
  */
 async function menuPermissions(): Promise<string[]> {
-  const [allowed, suppliersOn] = await Promise.all([getMyPermissions(), purchasesOn()]);
-  return [...allowed].filter((key) => suppliersOn || key !== "purchase.manage");
+  const [allowed, suppliersOn, places, seesStock] = await Promise.all([getMyPermissions(), purchasesOn(), loadPlaces(), canSeeStock()]);
+  return [
+    ...[...allowed].filter((key) => suppliersOn || key !== "purchase.manage"),
+    ...(seesStock && places.length > 1 ? ["places.many"] : []),
+  ];
 }

@@ -220,7 +220,7 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchPa
               summary && (profit
                 ? <ProfitTable items={profit.top} noCost={profit.noCost} text={text} />
                 : <PaymentMethods shares={methodShares(summary.methods)} methods={messages.pos.methods} text={salesText} />),
-              summary && <PlacesTable rows={placeRows} period={periodName} link={salesLink} comingText={text.morePlaces} text={text} />,
+              summary && <PlacesTable rows={placeRows} period={periodName} link={salesLink} text={text} />,
             ]}
           />
 

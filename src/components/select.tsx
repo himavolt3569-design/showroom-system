@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ChevronDown, ImageOff } from "lucide-react";
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { LIST_CLASS, openBeside, optionClass } from "./floating";
 
 /**
@@ -48,10 +48,12 @@ type Props = {
   disabled?: boolean;
   /** Size of the box: "md" matches the forms' inputs (48px on a phone, 44px on a laptop). */
   size?: "md" | "sm";
+  /** Draws the whole box in place of the usual one (the counter's big place name). */
+  face?: ReactNode;
   className?: string;
 };
 
-export function Select({ id, name, options, value, defaultValue, onChange, placeholder, invalid, disabled, size = "md", className = "" }: Props) {
+export function Select({ id, name, options, value, defaultValue, onChange, placeholder, invalid, disabled, size = "md", face, className = "" }: Props) {
   const ownId = useId();
   const boxId = id ?? ownId;
   const listId = `${boxId}-list`;
@@ -135,13 +137,17 @@ export function Select({ id, name, options, value, defaultValue, onChange, place
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={onKeyDown}
         onBlur={() => setOpen(false)}
-        className={`flex w-full items-center gap-2 rounded-control border border-input-border bg-surface pr-3 pl-4 text-left text-charcoal aria-expanded:border-green aria-expanded:outline-2 aria-expanded:outline-green aria-invalid:border-danger disabled:bg-surface-muted disabled:text-text-muted ${height} ${className}`}
+        className={face ? "block w-full rounded-card text-left text-charcoal" : `flex w-full items-center gap-2 rounded-control border border-input-border bg-surface pr-3 pl-4 text-left text-charcoal aria-expanded:border-green aria-expanded:outline-2 aria-expanded:outline-green aria-invalid:border-danger disabled:bg-surface-muted disabled:text-text-muted ${height} ${className}`}
       >
-        {selected >= 0 && options[selected].photo !== undefined && <Thumb url={options[selected].photo ?? null} size="size-7" />}
-        <span className={`min-w-0 flex-1 truncate ${selected < 0 ? "text-text-muted" : ""}`}>
-          {selected >= 0 ? options[selected].label : (placeholder ?? "")}
-        </span>
-        <ChevronDown size={18} strokeWidth={1.9} aria-hidden="true" className={`shrink-0 text-text-muted transition-transform duration-150 ${open ? "rotate-180" : ""}`} />
+        {face ?? (
+          <>
+            {selected >= 0 && options[selected].photo !== undefined && <Thumb url={options[selected].photo ?? null} size="size-7" />}
+            <span className={`min-w-0 flex-1 truncate ${selected < 0 ? "text-text-muted" : ""}`}>
+              {selected >= 0 ? options[selected].label : (placeholder ?? "")}
+            </span>
+            <ChevronDown size={18} strokeWidth={1.9} aria-hidden="true" className={`shrink-0 text-text-muted transition-transform duration-150 ${open ? "rotate-180" : ""}`} />
+          </>
+        )}
       </button>
       {name && <input type="hidden" name={name} value={chosen} />}
 
