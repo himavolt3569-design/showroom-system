@@ -80,7 +80,7 @@ async function onHand(variantId: string, batchId: string | null = null): Promise
 }
 
 async function fitsThePhone(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 }
 
 /** Starts a count of the test shelf at the Main warehouse; returns its id and code. */

@@ -122,6 +122,7 @@
   "dashboard": {
     "welcome": "फेरि स्वागत छ, {name}!",
     "subtitleAdmin": "सबै ठाउँको तपाईंको व्यापारको झलक।",
+    "subtitlePlace": "{place} को तपाईंको व्यापारको झलक।",
     "subtitleStaff": "तपाईंले हेर्न मिल्ने कुराको झलक।",
     "place": "ठाउँ",
     "allPlaces": "सबै ठाउँ",

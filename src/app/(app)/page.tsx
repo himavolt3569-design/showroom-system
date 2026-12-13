@@ -7,7 +7,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { loadExpiryList, nepalToday } from "@/lib/batches";
 import { canApproveCounts, countWaitingCounts } from "@/lib/counts";
 import { loadProductProfit } from "@/lib/dashboard";
-import { changePct, methodShares, previousRange, trendPoints } from "@/lib/dashboard-rules";
+import { branchRows, changePct, methodShares, namesPlaces, previousRange, trendPoints } from "@/lib/dashboard-rules";
 import { alertOrder, expiryState, parseDay } from "@/lib/expiry";
 import { moneyCard } from "@/lib/format";
 import { fill, messagesFor } from "@/lib/i18n";
@@ -115,14 +115,7 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchPa
   const periodName = messages.sales.periods[period];
   const points = summary ? trendPoints(period, summary.trend, today, now, dates.cal, { weekdays: salesText.weekdays, months: salesText.monthsShort, adMonths: salesText.monthsShortAd }) : [];
   const placeRows = summary
-    ? sellingPlaces
-      .filter((p) => !place || p.id === place.id)
-      .map((p) => {
-        const total = summary.places.find((s) => s.id === p.id)?.total ?? 0;
-        const was = previous?.places.find((s) => s.id === p.id)?.total;
-        return { id: p.id, name: p.name, total, growth: was === undefined ? null : changePct(total, was) };
-      })
-      .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name))
+    ? branchRows(sellingPlaces.filter((p) => !place || p.id === place.id), summary.places, previous?.places ?? [])
     : [];
 
   const stockPlace = place ? `&place=${place.id}` : "";
@@ -154,7 +147,7 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchPa
   ];
 
   const viewAll = (h: string) => ({ href: h, label: text.viewAll });
-  const salesLink = viewAll(salesOf === "all" ? `/sales${period === "month" ? "" : `?period=${period}`}` : "/sales");
+  const salesLink = viewAll(salesOf === "all" ? salesHref : withQ("/sales", placeQ));
   const nothing = !summary && !stock && !expiringRows && waiting.length === 0;
 
   return (
@@ -166,7 +159,7 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchPa
           </span>
           <div>
             <h1 className="text-title">{fill(text.welcome, { name: me.name.split(" ")[0] })}</h1>
-            <p className="text-body-sm text-text-muted">{isAdmin ? text.subtitleAdmin : text.subtitleStaff}</p>
+            <p className="text-body-sm text-text-muted">{!isAdmin ? text.subtitleStaff : place ? fill(text.subtitlePlace, { place: place.name }) : text.subtitleAdmin}</p>
           </div>
         </div>
         <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
@@ -245,8 +238,8 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchPa
                 <RecentSales
                   sales={recent}
                   cancelled={summary.cancelled}
-                  showPlace={!place && sellingPlaces.length > 1}
-                  link={viewAll("/sales/bills")}
+                  showPlace={!place && namesPlaces(sellingPlaces, recent)}
+                  link={viewAll(withQ("/sales/bills", placeQ))}
                   dates={dates}
                   text={salesText}
                   saleText={messages.sales}

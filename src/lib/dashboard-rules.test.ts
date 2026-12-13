@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { axisRs, changePct, donutSlices, niceTop, methodShares, previousRange, shareOf, trendPoints } from "./dashboard-rules";
+import { axisRs, branchRows, changePct, donutSlices, niceTop, methodShares, namesPlaces, previousRange, shareOf, trendPoints } from "./dashboard-rules";
 import { adToBs, bsToAd } from "./nepali-date";
 import { periodStart } from "./receipt-rules";
 
@@ -221,5 +221,28 @@ describe("niceTop", () => {
     expect(niceTop(68000)).toBe(80000);
     expect(niceTop(4875320 * 100)).toBe(600000000);
     expect(niceTop(90000)).toBe(100000);
+  });
+});
+
+describe("branchRows", () => {
+  const company = { id: "c", name: "Company" };
+  const shop = { id: "s", name: "Showroom" };
+  it("lists every selling place, best first, with its growth", () => {
+    expect(branchRows([company, shop], [{ ...shop, total: 300 }], [{ ...shop, total: 200 }])).toEqual([
+      { ...shop, total: 300, growth: 50 }, { ...company, total: 0, growth: null },
+    ]);
+  });
+  it("keeps a switched-off showroom's sales, so the rows add up to the total", () => {
+    const rows = branchRows([company], [{ ...company, total: 500 }, { ...shop, total: 100 }], []);
+    expect(rows.map((r) => [r.name, r.total])).toEqual([["Company", 500], ["Showroom", 100]]);
+  });
+});
+
+describe("namesPlaces", () => {
+  const company = [{ name: "Company" }];
+  it("names the place with several places, or when a bill is from a switched-off one", () => {
+    expect(namesPlaces(company, [{ placeName: "Company" }])).toBe(false);
+    expect(namesPlaces(company, [{ placeName: "Company" }, { placeName: "Showroom" }])).toBe(true);
+    expect(namesPlaces([...company, { name: "Showroom" }], [])).toBe(true);
   });
 });

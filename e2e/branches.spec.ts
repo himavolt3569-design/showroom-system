@@ -566,6 +566,12 @@ test("stock is sent to a new showroom and sold there, and the counter remembers 
     await page.goto("/pos");
     await expect(tile).toContainText("49 left");
     await expect(picker).toHaveCount(0);
+
+    // Its sale still counts, and still names it, with one place left (T31).
+    await page.goto("/");
+    await expect(main.getByRole("region", { name: "Branch Performance" }).getByRole("row").filter({ hasText: showroom })).toContainText("Rs 50");
+    await page.goto("/sales/bills");
+    await expect(main.getByRole("row").filter({ hasText: soap })).toContainText(showroom);
   } finally {
     await clearTestRows(db); // the other tests expect one place
   }

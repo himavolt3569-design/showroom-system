@@ -154,7 +154,7 @@ test("a storekeeper asks for a write-off with a reason and a photo; it waits and
 
   await ask(page, { item: new RegExp(`^${product} · 100g · no batch`), qty: 4, reason: "Damaged", note: "Box  crushed" });
   // Never wider than the screen (a long item name once stretched the form on a phone).
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   if (shots) await page.screenshot({ path: `${shots}/write-off-form-${test.info().project.name}.png`, fullPage: true });
   await main.getByRole("button", { name: "Ask for approval" }).click();
 

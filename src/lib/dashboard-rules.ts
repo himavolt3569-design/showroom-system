@@ -183,3 +183,22 @@ export function niceTop(value: number): number {
   const power = 10 ** Math.floor(Math.log10(step));
   return [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((m) => m * power >= step)! * power * 4;
 }
+
+type PlaceTotal = { id: string; name: string; total: number };
+
+/** Branch Performance: every selling place, and any switched-off one with sales, so the rows add up to the total. */
+export function branchRows(selling: readonly { id: string; name: string }[], now: readonly PlaceTotal[], before: readonly PlaceTotal[]): (PlaceTotal & { growth: number | null })[] {
+  const off = now.filter((s) => !selling.some((p) => p.id === s.id));
+  return [...selling, ...off]
+    .map(({ id, name }) => {
+      const total = now.find((s) => s.id === id)?.total ?? 0;
+      const was = before.find((s) => s.id === id)?.total;
+      return { id, name, total, growth: was === undefined ? null : changePct(total, was) };
+    })
+    .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+}
+
+/** Must a list of bills name each one's place? With several places, or when one is from a switched-off place. */
+export function namesPlaces(places: readonly { name: string }[], sales: readonly { placeName: string }[]): boolean {
+  return places.length > 1 || sales.some((s) => s.placeName !== places[0]?.name);
+}

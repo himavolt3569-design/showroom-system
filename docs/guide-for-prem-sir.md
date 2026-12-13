@@ -11,7 +11,7 @@ you decide what each staff member may see and do. Only you see cost and profit.
 
 ## 1. Opening PasalPal
 
-- **Address:** https://showroomsystem.vercel.app (this moves to your own domain later).
+- **Address:** https://pasalpal.com
 - **On a phone:** open the address in Chrome (Android) or Safari (iPhone), then
   **Add to Home screen**, so it opens like an app.
 - **Log in** with your email and password. If a "Verify you are human" box
@@ -72,6 +72,23 @@ Everything in stock can be sold straight away.
 item to the bill. **Pay Now**, enter the cash received (it shows the change to
 give back), then **Sell**. The receipt prints. Expired stock is refused; someone
 allowed to may still sell it by giving a reason, which is kept with the sale.
+
+### Branches: your showrooms and the shops that buy from you
+Until you add a showroom, everything stays in one stock, **Company**.
+
+- **Add one:** **Branches → Add Branch**. Pick the type: **Own showroom** (yours:
+  you send stock there and sell it there) or **External shop** (someone else's:
+  **Owner** and **Phone** are needed). The type can't be changed later. An
+  external shop is only a name and its details for now; it changes no stock.
+- **Send stock to a showroom:** open the showroom → **Send stock**, pick the
+  item, batch and quantity, then **Send stock**. It leaves **Company** and is in
+  the showroom at once. To undo it, send the goods back on a new slip
+  (**Inventory → Stock Transfer**).
+- **Sell there:** open the showroom → **Open counter**. The counter shows
+  **Selling from** and the place. This phone or computer stays on that place until
+  you tap its name and pick another. Look at it before the first sale.
+- **Close a showroom:** send all its stock back first, then **Switch off** on its
+  page. Its old bills and slips stay, and you can switch it on again.
 
 ### Check how things are going
 - **Dashboard:** sales, stock value, profit (only you), low stock, items

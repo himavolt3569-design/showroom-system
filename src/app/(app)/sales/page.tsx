@@ -7,7 +7,7 @@ import { NumberCard } from "@/components/number-card";
 import { PlacePicker } from "@/components/place-picker";
 import { getCurrentUser } from "@/lib/auth";
 import { nepalToday } from "@/lib/batches";
-import { changePct, donutSlices, methodShares, previousRange, trendPoints } from "@/lib/dashboard-rules";
+import { changePct, donutSlices, methodShares, namesPlaces, previousRange, trendPoints } from "@/lib/dashboard-rules";
 import { moneyCard } from "@/lib/format";
 import { fill, messagesFor } from "@/lib/i18n";
 import { getDates } from "@/lib/i18n-server";
@@ -180,7 +180,7 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/sales">, "sea
         <RecentSales
           sales={recent}
           cancelled={summary.cancelled}
-          showPlace={!place && places.length > 1}
+          showPlace={!place && namesPlaces(places, recent)}
           link={{ href: billsHref, label: text.viewAll }}
           dates={dates}
           text={text}

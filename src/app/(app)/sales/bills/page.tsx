@@ -6,6 +6,7 @@ import { NumberCard } from "@/components/number-card";
 import { PlacePicker } from "@/components/place-picker";
 import { getCurrentUser } from "@/lib/auth";
 import { nepalToday } from "@/lib/batches";
+import { namesPlaces } from "@/lib/dashboard-rules";
 import { dayText, parseDay } from "@/lib/expiry";
 import { moneyCard } from "@/lib/format";
 import { fill, messagesFor } from "@/lib/i18n";
@@ -149,7 +150,7 @@ async function SalesContent({ searchParams }: Pick<PageProps<"/sales/bills">, "s
           <p className="mt-3 text-body-sm text-text-muted">{text.noSales}</p>
         ) : (
           <>
-            <SaleTable sales={sales} showPlace={!place && places.length > 1} dates={dates} text={text} methods={messages.pos.methods} />
+            <SaleTable sales={sales} showPlace={!place && namesPlaces(places, sales)} dates={dates} text={text} methods={messages.pos.methods} />
             {sales.length >= SALES_LIST_MAX && <p className="mt-3 text-caption text-text-muted">{fill(text.tooMany, { count: SALES_LIST_MAX })}</p>}
           </>
         )}
