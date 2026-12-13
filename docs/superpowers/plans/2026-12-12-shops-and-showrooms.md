@@ -107,7 +107,7 @@ await check("shops: a showroom gets a place, an external shop doesn't", async ({
 - [x] **Step 4:** Run the SQL checks. Expected: `0 failed`.
 - [x] **Step 5:** In `permission-rules.ts` set `shops.manage` to `phase: 1`, change the test on line 78 to expect `1`, add `shop_documents` to `RESTORABLE` and `too_many_documents` to its refusals, and add the two tables and their columns to `records.tables` and `records.fields`. Run `pnpm test && pnpm lint`. Expected: all pass.
 - [x] **Step 6:** Show the developer `pnpm supabase db push --dry-run` for the **test** database. With their OK, push it there. The real one waits for T31.
-- [ ] **Step 7:** Commit: `feat: shops and showrooms in the database (T27)`.
+- [x] **Step 7:** Commit: `feat: shops and showrooms in the database (T27)`.
 
 ---
 
