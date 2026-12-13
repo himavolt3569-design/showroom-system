@@ -383,7 +383,9 @@
       "write_offs": "Write-off",
       "stock_counts": "Stock counts",
       "stock_count_lines": "Stock count lines",
-      "price_list_link": "Price list link"
+      "price_list_link": "Price list link",
+      "shops": "Branch",
+      "shop_documents": "Branch paper"
     },
     "manySwitches": "{count} switches",
     "fields": {
@@ -501,7 +503,11 @@
       "removed_by": "Removed by",
       "removed_at": "Removed",
       "count_line_id": "Count line",
-      "token": "Link code"
+      "token": "Link code",
+      "shop_id": "Branch",
+      "lat": "Map, north",
+      "lng": "Map, east",
+      "path": "Photo"
     },
     "on": "On",
     "off": "Off",
@@ -517,6 +523,11 @@
     "nameTaken": "Something live already has this name. Rename that one first, then restore.",
     "failed": "Couldn't restore. Check the internet and try again.",
     "parentDeleted": "What it belongs to is deleted (its category or product). Restore that first.",
+    "tooMany": "This branch already has 10 papers. Remove one first, then restore.",
+    "shopKinds": {
+      "showroom": "Own showroom",
+      "external": "External shop"
+    },
     "setPrice": "{qty} for {price}"
   },
   "catalog": {

@@ -15,8 +15,8 @@ Phase 1's list is [todo.md](todo.md). After each task the developer clicks throu
 
 Design: [shops-and-showrooms-design.md](../docs/superpowers/specs/2026-12-12-shops-and-showrooms-design.md) (approved 2026-12-12). The steps of each task: [the plan](../docs/superpowers/plans/2026-12-12-shops-and-showrooms.md).
 
-- [ ] **T26. Drawings.** The list, the form, both kinds of branch page and the counter's top row. Done when the developer says yes to them. No code before that.
-- [ ] **T27. The database.** Shops, their documents and who may do what. Done when the SQL checks pass and the test database has it.
+- [x] **T26. Drawings.** The list, the form, both kinds of branch page and the counter's top row. **Approved 2026-12-13:** [the drawings](https://claude.ai/artifact/HL8RzfcjgL9BBFC4oj4156).
+- [x] **T27. The database.** Shops, their documents and who may do what. Done 2026-12-13: 854 SQL checks pass and the **test** database has it; the real one waits for T31.
 - [ ] **T28. The Branches list and form.** Done when an external shop can be added on a laptop and a phone, and no stock number changes.
 - [ ] **T29. One branch's page.** Details, map link, papers, switch off and on. Done when a removed paper can be restored and each refusal says why.
 - [ ] **T30. Sending stock, and a counter with two places.** Done when Prem Sir can send 20 Harpic to a showroom, sell 1 there, and the counter remembers its place.

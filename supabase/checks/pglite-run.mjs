@@ -1,4 +1,4 @@
-// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a, T23b, T23c, T24, T25, T14, T18, T19, T20 and T21 add their own). Docker is not
+// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a, T23b, T23c, T24, T25, T14, T18, T19, T20, T21 and T27 add their own). Docker is not
 // running here, so migrations are tested on PGlite instead of `supabase start`.
 //   cd <scratch folder> && npm i @electric-sql/pglite@0.3
 //   cp <repo>/supabase/checks/pglite-run.mjs . && node pglite-run.mjs <repo>/supabase/migrations
@@ -606,7 +606,7 @@ await check("counter permissions are Phase 1; Sell expired stock is nobody's by 
   const rows = await q(null, `select key, phase, sort from public.permissions where group_key = 'sales' order by sort`);
   const phase = Object.fromEntries(rows.map((r) => [r.key, r.phase]));
   ok("Phase 1", phase["sales.create"] === 1 && phase["sales.cancel"] === 1 && phase["discounts.give"] === 1 && phase["sales.expired"] === 1, JSON.stringify(rows));
-  ok("shops still Phase 2", phase["shops.manage"] === 2);
+  ok("shops too, since T27; collecting cash not yet", phase["shops.manage"] === 1 && phase["cash.collect"] === 2, JSON.stringify(rows));
   ok("after Give discounts", rows.map((r) => r.key).join() === "sales.create,sales.view_own,sales.view_all,sales.cancel,discounts.give,sales.expired,shops.manage,cash.collect", rows.map((r) => r.key).join());
   ok("switch row for everyone", (await q(null, `select is_on from public.feature_switches where permission_key = 'sales.expired'`))[0]?.is_on === true);
   const has = async (who, key) => (await q(null, `select public.has_permission_for($1, $2) as v`, [U[who], key]))[0].v;
@@ -2142,6 +2142,221 @@ await check("one company stock: an empty Showroom makes no slip; an open count s
   await oneStock();
   ok("no slip", (await q(null, `select count(*)::int as n from public.stock_transfers`))[0].n === 0);
   ok("the Showroom takes no more stock", /location_deleted/.test((await err("store", `select public.move_stock($1::jsonb)`, [JSON.stringify({ kind: "in", location_id: sr.id, variant_id: S1, qty: 1 })])) ?? ""));
+});
+
+// ---------------------------------------------------------------- T27 shops and showrooms
+
+const saveShop = async (q, who, p) => (await q(who, `select public.save_shop($1::jsonb) as id`, [JSON.stringify(p)]))[0].id;
+const trySave = (err, who, p) => err(who, `select public.save_shop($1::jsonb)`, [JSON.stringify(p)]);
+const switchShop = (q, who, id, on) => q(who, `select public.set_shop_active($1, $2)`, [id, on]);
+const trySwitch = (err, who, id, on) => err(who, `select public.set_shop_active($1, $2)`, [id, on]);
+const shopRow = async (q, id) => (await q(null, `select * from public.shops where id = $1`, [id]))[0];
+const placeOf = async (q, id) => (await q(null, `select l.* from public.locations l join public.shops s on s.location_id = l.id where s.id = $1`, [id]))[0];
+const makeAgent = async (q) => q(null, `update public.profiles set role_id = (select id from public.roles where name = 'Agent') where id = $1`, [U.accountant]);
+const SR = { kind: "showroom", name: "Baneshwor Showroom" };
+const EX = { kind: "external", name: "Sharma Kirana", contact_name: "Hari Sharma", phone: "9841000000" };
+
+await check("shops: a showroom gets a place, an external shop doesn't", async ({ q }) => {
+  const before = (await q(null, `select count(*)::int as n from public.locations`))[0].n;
+  const ex = await saveShop(q, "manager", EX);
+  ok("external: no place", (await shopRow(q, ex)).location_id === null
+    && (await q(null, `select count(*)::int as n from public.locations`))[0].n === before);
+  const sr = await saveShop(q, "admin", SR);
+  const place = await placeOf(q, sr);
+  ok("showroom: a place that sells", place.kind === "showroom" && place.name === SR.name && place.selling_on && !place.is_default);
+  await saveShop(q, "admin", { ...SR, id: sr, name: "Koteshwor Showroom" });
+  ok("renamed in both", (await placeOf(q, sr)).name === "Koteshwor Showroom" && (await shopRow(q, sr)).name === "Koteshwor Showroom");
+  ok("same place", (await placeOf(q, sr)).id === place.id);
+});
+
+await check("shops: every box is saved, tidied, and can be changed or emptied", async ({ q }) => {
+  const id = await saveShop(q, "manager", { ...EX, name: "  Sharma   Kirana ", phone: " 9841000000 ", address: " Koteshwor,  Kathmandu", pan_vat: "600000000", lat: 27.7172, lng: 85.324, note: "Closed Saturdays" });
+  let s = await shopRow(q, id);
+  ok("saved and tidied", s.name === "Sharma Kirana" && s.phone === "9841000000" && s.address === "Koteshwor, Kathmandu" && s.pan_vat === "600000000"
+    && Number(s.lat) === 27.7172 && Number(s.lng) === 85.324 && s.note === "Closed Saturdays" && s.is_active && s.created_by === U.manager, JSON.stringify(s));
+  await saveShop(q, "manager", { ...EX, id, contact_name: "Sita Sharma", address: "" });
+  s = await shopRow(q, id);
+  ok("changed and emptied", s.contact_name === "Sita Sharma" && s.address === null && s.pan_vat === null && s.lat === null && s.note === null, JSON.stringify(s));
+});
+
+await check("shops: an external shop can't reach the stock numbers", async ({ q, err }) => {
+  const { wh } = await places(q);
+  await moveIn(q, "store", { location_id: wh.id, variant_id: S1, qty: 5 });
+  const ex = await saveShop(q, "admin", EX);
+  ok("stock unchanged", (await onHand(q, S1)) === 5);
+  const e = await err("store", `select public.transfer_stock($1::jsonb)`, [JSON.stringify({ from_location_id: wh.id, to_location_id: ex, items: [{ variant_id: S1, qty: 1 }] })]);
+  ok("a slip can't go to it", /location_deleted/.test(e ?? ""), e);
+  ok("not even the owner can give it a place", (await err(null, `update public.shops set location_id = $2 where id = $1`, [ex, wh.id])) !== null);
+});
+
+await check("shops: who may add, change and see them", async ({ q, err }) => {
+  const ex = await saveShop(q, "manager", EX);
+  const sr = await saveShop(q, "admin", SR);
+  ok("storekeeper can't save", /not_allowed/.test((await trySave(err, "store", { ...EX, name: "Other" })) ?? ""));
+  ok("storekeeper reads none", (await q("store", `select id from public.shops`)).length === 0);
+  ok("the public can't save", (await trySave(err, "anon", { ...EX, name: "Other" })) !== null);
+  ok("the public can't read", (await err("anon", `select id from public.shops`)) !== null);
+  ok("manager reads both", (await q("manager", `select id from public.shops`)).length === 2);
+  ok("manager can't add a showroom", /not_allowed/.test((await trySave(err, "manager", { ...SR, name: "Other" })) ?? ""));
+  ok("manager can't change a showroom", /not_allowed/.test((await trySave(err, "manager", { ...SR, id: sr, name: "Other" })) ?? ""));
+  ok("manager changes an external shop", (await saveShop(q, "manager", { ...EX, id: ex, name: "Sharma Store" })) === ex);
+  for (const id of [ex, sr]) ok("manager can't switch off", /not_allowed/.test((await trySwitch(err, "manager", id, false)) ?? ""));
+  ok("the public can't switch", (await trySwitch(err, "anon", ex, false)) !== null);
+  await switchShop(q, "admin", ex, false);
+  ok("manager can't switch on", /not_allowed/.test((await trySwitch(err, "manager", ex, true)) ?? ""));
+  await makeAgent(q);
+  ok("an agent: not until part 5", (await q("accountant", `select public.has_permission('shops.manage') as v`))[0].v === false);
+  ok("the permission is in use now", (await q(null, `select phase from public.permissions where key = 'shops.manage'`))[0].phase === 1);
+  for (const sql of [`insert into public.shops (kind, name) values ('showroom', 'X')`, `update public.shops set is_active = false`, `update public.shops set name = 'X'`, `delete from public.shops`]) {
+    ok(`only through the functions: ${sql}`, /permission denied/.test((await err("admin", sql)) ?? ""));
+  }
+});
+
+await check("shops: bad values", async ({ q, err }) => {
+  const bad = { "no phone": { phone: "" }, "no owner": { contact_name: " " }, "short PAN": { pan_vat: "12345" }, "map numbers the wrong way round": { lat: 85.324, lng: 27.7172 },
+    "half a map spot": { lat: 27.7172 }, "words for a map spot": { lat: "Baneshwor", lng: "x" }, "no name": { name: " " }, "long name": { name: "x".repeat(61) }, "bad phone": { phone: "abc" },
+    "unknown type": { kind: "shop" }, "no type": { kind: null }, "long note": { note: "x".repeat(301) } };
+  for (const [name, over] of Object.entries(bad)) {
+    const e = await trySave(err, "admin", { ...EX, ...over });
+    ok(name, /bad_shop/.test(e ?? ""), e);
+  }
+  ok("a showroom needs only its name", (await trySave(err, "admin", SR)) === null);
+  ok("a shop that isn't there", /shop_gone/.test((await trySave(err, "admin", { ...EX, id: U.admin })) ?? ""));
+  ok("switching one that isn't there", /shop_gone/.test((await trySwitch(err, "admin", U.admin, false)) ?? ""));
+  const ex = await saveShop(q, "admin", EX);
+  ok("the type is fixed", /kind_fixed/.test((await trySave(err, "admin", { ...EX, id: ex, kind: "showroom" })) ?? ""));
+});
+
+await check("shops: names are never used twice", async ({ q, err }) => {
+  const taken = async (name, p) => ok(name, /name_taken/.test((await trySave(err, "admin", p)) ?? ""));
+  await q(null, `update public.locations set name = 'Company' where is_default`);
+  const ex = await saveShop(q, "admin", EX);
+  await taken("company, in any case", { ...EX, name: "comPANY" });
+  await taken("another case", { ...EX, name: "SHARMA kirana" });
+  await taken("as a showroom", { ...SR, name: "Sharma Kirana" });
+  await switchShop(q, "admin", ex, false);
+  await taken("also when the first is off", { ...EX, name: "Sharma Kirana" });
+  const sr = await saveShop(q, "admin", SR);
+  await taken("renaming onto another", { ...SR, id: sr, name: "Sharma Kirana" });
+  ok("saving under its own name", (await trySave(err, "admin", { ...SR, id: sr, phone: "9841000001" })) === null);
+});
+
+await check("shops: a showroom with stock can't be switched off; an empty one can, and on again", async ({ q, err }) => {
+  const { wh } = await places(q);
+  const sr = await saveShop(q, "admin", SR);
+  const place = (await placeOf(q, sr)).id;
+  await moveIn(q, "store", { location_id: wh.id, variant_id: S1, qty: 20 });
+  await transfer(q, "store", { from_location_id: wh.id, to_location_id: place, items: [{ variant_id: S1, qty: 5 }] });
+  let detail = null;
+  await db.exec("savepoint off");
+  await switchShop(q, "admin", sr, false).catch((e) => { detail = `${e.message} ${e.detail}`; });
+  await db.exec("rollback to savepoint off");
+  await db.exec("reset role");
+  ok("has_stock, and how many", detail === "has_stock 5", detail);
+  await transfer(q, "store", { from_location_id: place, to_location_id: wh.id, items: [{ variant_id: S1, qty: 5 }] });
+  await switchShop(q, "admin", sr, false);
+  ok("off in both", (await shopRow(q, sr)).is_active === false && (await placeOf(q, sr)).deleted_at !== null);
+  const e = await err("store", `select public.transfer_stock($1::jsonb)`, [JSON.stringify({ from_location_id: wh.id, to_location_id: place, items: [{ variant_id: S1, qty: 1 }] })]);
+  ok("takes no more stock", /location_deleted/.test(e ?? ""), e);
+  await switchShop(q, "admin", sr, false);
+  await saveShop(q, "admin", { ...SR, id: sr, name: "Koteshwor Showroom" });
+  ok("renaming doesn't switch it on", (await placeOf(q, sr)).deleted_at !== null);
+  await switchShop(q, "admin", sr, true);
+  const back = await placeOf(q, sr);
+  ok("on again: the same place, with its new name", (await shopRow(q, sr)).is_active && back.deleted_at === null && back.id === place && back.name === "Koteshwor Showroom");
+  await transfer(q, "store", { from_location_id: wh.id, to_location_id: place, items: [{ variant_id: S1, qty: 1 }] });
+  ok("takes stock again", (await pile(q, place, S1, null)) === 1);
+});
+
+await check("shops: a waiting write-off or an unfinished count keeps a showroom on", async ({ q, err }) => {
+  const { wh } = await places(q);
+  const sr = await saveShop(q, "admin", SR);
+  const place = (await placeOf(q, sr)).id;
+  const count = await startCount(q, "manager", { location_id: place });
+  ok("an open count", /count_open/.test((await trySwitch(err, "admin", sr, false)) ?? ""));
+  await countIt(q, "manager", { count_id: count.id, variant_id: S1, add: 1 });
+  await sendCount(q, "manager", count.id);
+  ok("a waiting count", (await countRow(q, count.id)).status === "waiting" && /count_open/.test((await trySwitch(err, "admin", sr, false)) ?? ""));
+  await decideCount(q, "admin", count.id, false, "Wrong place");
+  await moveIn(q, "store", { location_id: place, variant_id: S1, qty: 2 });
+  const wo = await askWO(q, "store", { location_id: place, variant_id: S1, qty: 2, reason: "damaged", photo_path: await woPhoto(q) });
+  // The pieces can't leave while they wait to be written off, so the write-off is named first.
+  ok("a waiting write-off", /write_off_waiting/.test((await trySwitch(err, "admin", sr, false)) ?? ""));
+  await decideWO(q, "admin", wo.id, true);
+  ok("then it can go off", (await trySwitch(err, "admin", sr, false)) === null && wh.id !== place);
+});
+
+await check("shops: an old bill keeps its showroom, and cancelling it puts the items in Company", async ({ q }) => {
+  const { wh } = await places(q);
+  await q("admin", `update public.product_variants set price_paisa = 5000, mrp_paisa = 6000 where id = $1`, [S1]);
+  const sr = await saveShop(q, "admin", SR);
+  const place = (await placeOf(q, sr)).id;
+  await moveIn(q, "store", { location_id: wh.id, variant_id: S1, qty: 20 });
+  await transfer(q, "store", { from_location_id: wh.id, to_location_id: place, items: [{ variant_id: S1, qty: 20 }] });
+  const r = await sell(q, "manager", { location_id: place, expected_total_paisa: 5000, lines: [{ variant_id: S1, qty: 1 }], payments: [{ method: "cash", amount_paisa: 5000 }] });
+  ok("19 left at the showroom", (await pile(q, place, S1, null)) === 19 && (await onHand(q, S1)) === 19);
+  await transfer(q, "store", { from_location_id: place, to_location_id: wh.id, items: [{ variant_id: S1, qty: 19 }] });
+  await switchShop(q, "admin", sr, false);
+  await q("manager", `select public.cancel_sale($1, 'Returned')`, [r.id]);
+  ok("back in Company", (await pile(q, wh.id, S1, null)) === 20 && (await pile(q, place, S1, null)) === 0);
+  const s = (await q("manager", `select l.name from public.sales s join public.locations l on l.id = s.location_id where s.id = $1`, [r.id]))[0];
+  ok("the bill still names the showroom", s?.name === SR.name, JSON.stringify(s));
+});
+
+await check("shops: an external shop goes off and on at once; nothing else changes", async ({ q }) => {
+  const ex = await saveShop(q, "admin", EX);
+  const before = await q(null, `select * from public.locations order by id`);
+  await switchShop(q, "admin", ex, false);
+  ok("off", (await shopRow(q, ex)).is_active === false);
+  await switchShop(q, "admin", ex, true);
+  ok("on", (await shopRow(q, ex)).is_active === true);
+  ok("places untouched", JSON.stringify(await q(null, `select * from public.locations order by id`)) === JSON.stringify(before));
+});
+
+await check("shops: photo and papers", async ({ q, err }) => {
+  const ex = await saveShop(q, "admin", EX);
+  const sr = await saveShop(q, "admin", SR);
+  const file = (shop, n = 1) => `${shop}/${n}.webp`;
+  const addDoc = `insert into public.shop_documents (shop_id, name, path) values ($1, $2, $3) returning id, name, created_by`;
+  const photo = `update public.shops set photo_path = $2 where id = $1 returning id`;
+  ok("manager sets a shop's photo", (await q("manager", photo, [ex, file(ex)])).length === 1);
+  ok("manager can't set a showroom's", (await q("manager", photo, [sr, file(sr)])).length === 0);
+  ok("Super Admin sets a showroom's", (await q("admin", photo, [sr, file(sr)])).length === 1);
+  ok("never another shop's file", (await err("admin", photo, [ex, file(sr)])) !== null);
+
+  const doc = (await q("manager", addDoc, [ex, "  PAN   card ", file(ex, 2)]))[0];
+  ok("added, tidied, with who", doc.name === "PAN card" && doc.created_by === U.manager, JSON.stringify(doc));
+  ok("a paper of another shop's file", (await err("admin", addDoc, [ex, "PAN card", file(sr, 2)])) !== null);
+  ok("no name", (await err("admin", addDoc, [ex, " ", file(ex, 3)])) !== null);
+  ok("manager can't add one to a showroom", /row-level security/.test((await err("manager", addDoc, [sr, "Rent", file(sr, 2)])) ?? ""));
+  ok("storekeeper can't add", /row-level security/.test((await err("store", addDoc, [ex, "PAN", file(ex, 3)])) ?? ""));
+  ok("storekeeper reads none", (await q("store", `select id from public.shop_documents`)).length === 0);
+  ok("the public reads none", (await err("anon", `select id from public.shop_documents`)) !== null);
+
+  for (let n = 3; n <= 11; n++) await q("manager", addDoc, [ex, `Paper ${n}`, file(ex, n)]);
+  ok("an 11th is refused", /too_many_documents/.test((await err("manager", addDoc, [ex, "Paper 12", file(ex, 12)])) ?? ""));
+  ok("another shop has its own 10", (await err("admin", addDoc, [sr, "Rent", file(sr, 2)])) === null);
+
+  const remove = `update public.shop_documents set deleted_at = now() where id = $1 returning id`;
+  ok("removed", (await q("manager", remove, [doc.id])).length === 1);
+  const gone = (await q("admin", `select * from public.deleted_items where table_name = 'shop_documents'`))[0];
+  ok("waits in Deleted items", gone?.row_id === doc.id && gone.label === "Sharma Kirana › PAN card" && gone.deleted_by === U.manager, JSON.stringify(gone));
+  await q("manager", addDoc, [ex, "Paper 12", file(ex, 12)]);
+  const restore = `update public.shop_documents set deleted_at = null where id = $1 returning id`;
+  ok("not restored over 10", /too_many_documents/.test((await err("admin", restore, [doc.id])) ?? ""));
+  await q("manager", `update public.shop_documents set deleted_at = now() where name = 'Paper 3'`);
+  ok("restored", (await q("admin", restore, [doc.id])).length === 1);
+  ok("never really deleted", /permission denied/.test((await err("admin", `delete from public.shop_documents`)) ?? ""));
+  const bucket = (await q(null, `select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'shop-files'`))[0];
+  ok("files are private, 1 MB, pictures only", bucket?.public === false && Number(bucket.file_size_limit) === 1048576 && bucket.allowed_mime_types.length === 3, JSON.stringify(bucket));
+});
+
+await check("shops: the change log says who", async ({ q }) => {
+  const sr = await saveShop(q, "admin", SR);
+  await switchShop(q, "admin", sr, false);
+  const log = await q(null, `select actor_id, action, new_values from public.audit_log where table_name = 'shops' order by id`);
+  ok("added and switched off by him", log.length === 2 && log.every((l) => l.actor_id === U.admin) && log[0].action === "insert"
+    && log[1].action === "update" && log[1].new_values.is_active === false, JSON.stringify(log));
 });
 
 console.log(`${passed} passed, ${failed} failed`);

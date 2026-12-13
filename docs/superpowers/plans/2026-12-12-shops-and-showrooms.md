@@ -48,9 +48,9 @@
 
 **Files:** none in the repo. The drawings are shown in the chat.
 
-- [ ] **Step 1:** Draw these in the PasalPal look (tokens from `docs/DESIGN-SYSTEM.md`, cards and tables as on the Suppliers and Expiry pages), laptop and phone width: the Branches list; the Add branch form with "More" closed and open, for each type; an own showroom's page; an external shop's page; the counter's top row with two places.
-- [ ] **Step 2:** Show them to the developer and change them until they say yes. **No code before that.**
-- [ ] **Step 3:** Write what they changed into the spec.
+- [x] **Step 1:** Draw these in the PasalPal look (tokens from `docs/DESIGN-SYSTEM.md`, cards and tables as on the Suppliers and Expiry pages), laptop and phone width: the Branches list; the Add branch form with "More" closed and open, for each type; an own showroom's page; an external shop's page; the counter's top row with two places.
+- [x] **Step 2:** Show them to the developer and change them until they say yes. **No code before that.**
+- [x] **Step 3:** Write what they changed into the spec.
 
 ---
 
@@ -69,7 +69,7 @@
 - Errors: `not_allowed`, `name_taken`, `bad_shop`, `kind_fixed`, `shop_gone`, `has_stock` (detail = pieces), `write_off_waiting`, `count_open`, `too_many_documents`.
 - Private bucket `shop-files`, 1 MB a file, webp / jpeg / png.
 
-- [ ] **Step 1: Write the failing SQL checks** at the end of `pglite-run.mjs`:
+- [x] **Step 1: Write the failing SQL checks** at the end of `pglite-run.mjs`:
 
 ```js
 const saveShop = async (q, who, p) => (await q(who, `select public.save_shop($1::jsonb) as id`, [JSON.stringify(p)]))[0].id;
@@ -97,16 +97,16 @@ await check("shops: a showroom gets a place, an external shop doesn't", async ({
   - **Old bills:** sell at the showroom, send the rest back, switch it off, `cancel_sale()` → the pieces are in the default place and the sale still names the showroom.
   - **Documents:** an 11th live one gives `too_many_documents`; a removed one is in `deleted_items`; `store` reads none; `manager` can't add one to a showroom.
   - **Log:** `audit_log` has the insert and the switch-off with the person who did it.
-- [ ] **Step 2:** Run them (the commands are at the top of the file). Expected: the 769 old checks pass and the new ones fail with `function public.save_shop(jsonb) does not exist`.
-- [ ] **Step 3: Write the migration.** Follow the T9 pattern ("Rules for new tables" in [HANDOFF.md](../../HANDOFF.md) section 6).
+- [x] **Step 2:** Run them (the commands are at the top of the file). Expected: the 769 old checks pass and the new ones fail with `function public.save_shop(jsonb) does not exist`.
+- [x] **Step 3: Write the migration.** Follow the T9 pattern ("Rules for new tables" in [HANDOFF.md](../../HANDOFF.md) section 6).
   - `shops` has no insert grant and only `photo_path` as an update grant (policy `may_edit_shop(id)`). `shop_documents` has insert (`shop_id, name, path`) and update (`deleted_at`), policy `may_edit_shop(shop_id)`; a `before insert or update of deleted_at` trigger counts the live ones.
   - `name_taken` also looks at live `locations` names, so "Company" is refused.
-  - `set_shop_active(…, false)` starts with `lock table public.stock_movements, public.write_offs, public.stock_counts in share row exclusive mode`, then checks, then sets the place's `deleted_at`. That is what makes Review Focus 4 safe: `stock_movement_check()` then sees the place as gone.
+  - `set_shop_active(…, false)` starts with `lock table public.stock_counts, public.write_offs, public.stock_movements in share row exclusive mode`, then checks, then sets the place's `deleted_at`. That is what makes Review Focus 4 safe: `stock_movement_check()` then sees the place as gone.
   - `update public.permissions set phase = 1 where key = 'shops.manage'`, and `allowed = false` for the Agent role on that key.
   - `create or replace view public.deleted_items` = the latest one (`20261209082021_purchases.sql`) plus `shop_documents`, label `shop name › document name`.
-- [ ] **Step 4:** Run the SQL checks. Expected: `0 failed`.
-- [ ] **Step 5:** In `permission-rules.ts` set `shops.manage` to `phase: 1`, change the test on line 78 to expect `1`, add `shop_documents` to `RESTORABLE` and `too_many_documents` to its refusals, and add the two tables and their columns to `records.tables` and `records.fields`. Run `pnpm test && pnpm lint`. Expected: all pass.
-- [ ] **Step 6:** Show the developer `pnpm supabase db push --dry-run` for the **test** database. With their OK, push it there. The real one waits for T31.
+- [x] **Step 4:** Run the SQL checks. Expected: `0 failed`.
+- [x] **Step 5:** In `permission-rules.ts` set `shops.manage` to `phase: 1`, change the test on line 78 to expect `1`, add `shop_documents` to `RESTORABLE` and `too_many_documents` to its refusals, and add the two tables and their columns to `records.tables` and `records.fields`. Run `pnpm test && pnpm lint`. Expected: all pass.
+- [x] **Step 6:** Show the developer `pnpm supabase db push --dry-run` for the **test** database. With their OK, push it there. The real one waits for T31.
 - [ ] **Step 7:** Commit: `feat: shops and showrooms in the database (T27)`.
 
 ---
@@ -221,7 +221,7 @@ it("a remembered place that was switched off falls back to Company", () => {
 ```
 
 - [ ] **Step 2:** Run `pnpm test counter-place` (FAIL), write it, run again (PASS).
-- [ ] **Step 3:** Use it in `/pos`. The counter writes the cookie for the place it shows (one year, `path=/pos`). **Every picker link must carry `?place=`, Company's too:** today Company's link is plain `/pos`, which would open the remembered showroom instead. With two or more places, show the place's name large beside the title.
+- [ ] **Step 3:** Use it in `/pos`. The counter writes the cookie for the place it shows (one year, `path=/pos`). **Every picker link must carry `?place=`, Company's too:** today Company's link is plain `/pos`, which would open the remembered showroom instead. With two or more places, the top row is as in the drawings: the place's name, large, is the picker and replaces the title.
 - [ ] **Step 4:** `transfers/new` reads `?to=<place id>`. Add the `transfers` line to Inventory in `nav.ts` with `permissions: ["places.many"]`, and read the places beside `purchasesOn()` in `menuPermissions()`.
 - [ ] **Step 5:** Un-pause `e2e/transfers.spec.ts`: make its own `E2E Showroom <run>` with `save_shop()` logged in as the test admin, replace "Main warehouse" with "Company" and "Showroom" with its name, and switch it off at the end. Every spec that makes a showroom must do that, because the other specs expect one place.
 - [ ] **Step 6: Add the spec's Success story** to `branches.spec.ts`: add a showroom; **Send stock** opens the slip with Company → it filled in; send 20 of the test product; **Open counter**; sell 1 there. Company has 20 fewer, the showroom 19, and the total is 1 lower. Open `/pos` again with no address: still the showroom. Pick Company: it opens Company. Switch off is refused with "19"; send back 19; switch off works; `/pos` opens Company.

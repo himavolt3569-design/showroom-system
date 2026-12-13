@@ -6,7 +6,7 @@ import { DateInput } from "@/components/date-input";
 import { Select } from "@/components/select";
 import { getCurrentUser } from "@/lib/auth";
 import { addRecordNames, loadDeleted, loadLog, loadNames, LOG_LIMIT, type LogFilter, type Names } from "@/lib/audit";
-import { changesOf, choiceLabel, groupEntries, type AuditRow, type Entry } from "@/lib/audit-rules";
+import { changesOf, choiceLabel, fieldKey, groupEntries, type AuditRow, type Entry } from "@/lib/audit-rules";
 import { formatWhen, type Dates } from "@/lib/dates";
 import { formatRs } from "@/lib/format";
 import { fill, LANG_NAMES, messagesFor, type Messages } from "@/lib/i18n";
@@ -197,7 +197,7 @@ function LogEntry({ entry, names, dates, messages }: { entry: Entry; names: Name
           <ul className="mt-1 flex flex-col gap-0.5">
             {changes.map((c) => (
               <li key={c.field} className="break-words">
-                <span className="text-text-muted">{fieldLabel(c.field, text)}: </span>
+                <span className="text-text-muted">{fieldLabel(fieldKey(row.table, c.field), text)}: </span>
                 {/* A new photo has no readable "before"; just say it changed. */}
                 {row.action === "insert" || (c.field === "photo_path" && c.to) ? (
                   <span>{showValue(c.field, c.to, names, text, stock, shell)}</span>
@@ -261,6 +261,8 @@ function rowLabel(entry: Entry, names: Names, messages: Messages): string {
     case "company_settings":
       return messages.settings.title;
     case "suppliers":
+    case "shops":
+    case "shop_documents":
     case "purchase_bills":
       return names.catalog.get(id(key.id)) ?? String(row.newValues?.name ?? row.oldValues?.name ?? "—");
     case "purchase_bill_items": {
@@ -308,9 +310,10 @@ function showValue(field: string, value: unknown, names: Names, text: Text, stoc
   const choice = choiceLabel(field, value, { langs: LANG_NAMES, cals: { bs: shell.calBs, ad: shell.calAd } });
   if (choice) return choice;
   if (field === "role_id") return names.roles.get(String(value)) ?? "—";
-  if (["category_id", "sub_category_id", "brand_id", "product_id", "variant_id", "batch_id", "location_id", "supplier_id", "bill_id",
+  if (["category_id", "sub_category_id", "brand_id", "product_id", "variant_id", "batch_id", "location_id", "shop_id", "supplier_id", "bill_id",
     "from_location_id", "to_location_id", "transfer_id", "sale_id"].includes(field)) return names.catalog.get(String(value)) ?? "—";
   if (field === "kind" && typeof value === "string" && value in stock.kinds) return stock.kinds[value as keyof Stock["kinds"]];
+  if (field === "kind" && typeof value === "string" && value in text.shopKinds) return text.shopKinds[value as keyof Text["shopKinds"]];
   if (field === "reason" && typeof value === "string" && value in stock.reasonShort) return stock.reasonShort[value as keyof Stock["reasonShort"]];
   if (field.endsWith("_paisa")) return formatRs(Number(value) / 100);
   if (field === "cancelled_by" || field === "created_by" || field === "sold_by") return names.people.get(String(value)) ?? "—";
@@ -319,7 +322,7 @@ function showValue(field: string, value: unknown, names: Names, text: Text, stoc
     const sets = Array.isArray(value) ? (value as { qty: number; price: number }[]) : [];
     return sets.length ? sets.map((s) => fill(text.setPrice, { qty: s.qty, price: formatRs(s.price / 100) })).join(", ") : text.empty;
   }
-  if (field === "photo_path") return text.newPhoto;
+  if (field === "photo_path" || field === "path") return text.newPhoto;
   return String(value);
 }
 

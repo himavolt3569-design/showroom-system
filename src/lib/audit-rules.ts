@@ -61,6 +61,9 @@ export function changesOf(row: AuditRow): Change[] {
     .map((field) => ({ field, from: from[field] ?? null, to: to[field] ?? null }));
 }
 
+/** The name a field goes by in `records.fields`: `is_active` is a person's login, but a branch's status. */
+export const fieldKey = (table: string, field: string) => (table === "shops" && field === "is_active" ? "status" : field);
+
 const isEmptyList = (value: unknown) => Array.isArray(value) && value.length === 0;
 
 export type Entry = { rows: AuditRow[] };

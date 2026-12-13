@@ -75,7 +75,7 @@ describe("the permission list", () => {
       expect(PERMISSIONS.find((p) => p.key === key)?.phase, key).toBe(1);
     }
     expect(keys.indexOf("sales.expired")).toBe(keys.indexOf("discounts.give") + 1);
-    expect(PERMISSIONS.find((p) => p.key === "shops.manage")?.phase).toBe(2);
+    expect(PERMISSIONS.find((p) => p.key === "shops.manage")?.phase).toBe(1); // in use since T27
   });
 
   it("seeing sales (T24): own and everyone's, Phase 1, right after \"Make sales\" (the database's sort)", () => {

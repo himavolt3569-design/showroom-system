@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changesOf, choiceLabel, groupEntries, nepalDayRange, recordIdsIn, type AuditRow } from "./audit-rules";
+import { changesOf, choiceLabel, fieldKey, groupEntries, nepalDayRange, recordIdsIn, type AuditRow } from "./audit-rules";
 
 const base: AuditRow = {
   id: 1,
@@ -97,6 +97,26 @@ describe("choiceLabel", () => {
     expect(choiceLabel("lang", "fr", names)).toBeNull();
     expect(choiceLabel("lang", "toString", names)).toBeNull();
     expect(choiceLabel("lang", null, names)).toBeNull();
+  });
+});
+
+describe("branches in the log (T27)", async () => {
+  const { messagesFor } = await import("./i18n");
+
+  it("a branch is on or off; only a person has a login", () => {
+    expect(fieldKey("shops", "is_active")).toBe("status");
+    expect(fieldKey("profiles", "is_active")).toBe("is_active");
+    expect(fieldKey("shops", "phone")).toBe("phone");
+  });
+
+  it("both tables and every field shown have words in both languages", () => {
+    for (const lang of ["en", "ne"] as const) {
+      const { tables, fields, shopKinds } = messagesFor(lang).records;
+      expect(tables.shops && tables.shop_documents && shopKinds.showroom && shopKinds.external, lang).toBeTruthy();
+      for (const field of ["kind", "name", "contact_name", "phone", "address", "pan_vat", "lat", "lng", "note", "photo_path", "location_id", "shop_id", "path"]) {
+        expect(fields, `${lang} ${field}`).toHaveProperty(field);
+      }
+    }
   });
 });
 

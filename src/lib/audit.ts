@@ -26,12 +26,12 @@ type LogDbRow = {
   new_values: Record<string, unknown> | null;
 };
 
-/** id → name, for people, roles and the catalog: categories, brands, products, sizes, batches, places, suppliers (deleted ones too). Bills, slips and sales: addRecordNames(). */
+/** id → name, for people, roles and the catalog: categories, brands, products, sizes, batches, places, suppliers, branches and their papers (deleted ones too). Bills, slips and sales: addRecordNames(). */
 export type Names = { people: Map<string, string>; roles: Map<string, string>; catalog: Map<string, string> };
 
 export async function loadNames(): Promise<Names> {
   const admin = createAdminClient();
-  const [people, roles, categories, subs, brands, products, sizes, batches, locations, suppliers] = await Promise.all([
+  const [people, roles, categories, subs, brands, products, sizes, batches, locations, suppliers, shops, papers] = await Promise.all([
     admin.from("profiles").select("id, full_name"),
     admin.from("roles").select("id, name"),
     admin.from("categories").select("id, name"),
@@ -42,8 +42,10 @@ export async function loadNames(): Promise<Names> {
     admin.from("product_batches").select("id, batch_no, variant_id"),
     admin.from("locations").select("id, name"),
     admin.from("suppliers").select("id, name"),
+    admin.from("shops").select("id, name"),
+    admin.from("shop_documents").select("id, name, shop_id"),
   ]);
-  for (const result of [people, roles, categories, subs, brands, products, sizes, batches, locations, suppliers]) {
+  for (const result of [people, roles, categories, subs, brands, products, sizes, batches, locations, suppliers, shops, papers]) {
     if (result.error) throw new Error(`Couldn't read names for the log: ${result.error.message}`);
     warnIfCut("log names", result.data);
   }
@@ -66,6 +68,8 @@ export async function loadNames(): Promise<Names> {
   }
   for (const l of locations.data as { id: string; name: string }[]) catalog.set(l.id, l.name);
   for (const s of suppliers.data as { id: string; name: string }[]) catalog.set(s.id, s.name);
+  for (const s of shops.data as { id: string; name: string }[]) catalog.set(s.id, s.name);
+  for (const d of papers.data as { id: string; name: string; shop_id: string }[]) catalog.set(d.id, `${catalog.get(d.shop_id) ?? "—"} › ${d.name}`);
   return {
     people: new Map((people.data as { id: string; full_name: string }[]).map((p) => [p.id, p.full_name])),
     roles: new Map((roles.data as { id: string; name: string }[]).map((r) => [r.id, r.name])),

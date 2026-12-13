@@ -1,6 +1,7 @@
 # Shops and showrooms (Phase 2, part 1): design
 
-- **Date:** 2026-12-12. **Status:** approved by the developer, 2026-12-12. Not built yet.
+- **Date:** 2026-12-12. **Status:** approved by the developer, 2026-12-12. Being built (tasks/todo-phase-2.md).
+- **Drawings:** [PasalPal Branches drawings](https://claude.ai/artifact/HL8RzfcjgL9BBFC4oj4156), approved 2026-12-13. They are the mockup for these screens.
 - **Rules it follows:** [SPEC-draft.md](../../SPEC-draft.md) sections 1–3 and 7; Prem Sir's answers 47, 48 and 54 in [client-answers-2026-12-04.md](../../client-answers-2026-12-04.md).
 
 ## Why
@@ -54,7 +55,7 @@ photo  Sharma Kirana        External shop   98…   On
 
 | In front | Under "More" |
 |---|---|
-| Type: Own showroom or External shop (can't change after saving) | Photo |
+| Type: two big boxes, Own showroom or External shop (can't change after saving) | Photo |
 | Name | PAN / VAT number (9 digits) |
 | Owner (external) or Manager (showroom) | Map location: "Use my location", or paste the two numbers from Google Maps |
 | Phone | Note |
@@ -70,7 +71,7 @@ photo  Sharma Kirana        External shop   98…   On
 
 **Stock Transfer** returns to the Inventory menu when there are two or more places. "Send stock" opens the form with Company → this showroom filled in. Only the company's own places are offered.
 
-**Counter:** with two places, the place name is shown large at the top, and **the device remembers the last place used**, so a showroom's laptop opens on its own showroom. The printed receipt stays as it is.
+**Counter:** with two places, the place name is shown large at the top ("Selling from Baneshwor Showroom"). The name is itself the picker, and it takes the place of the page title (drawings, 2026-12-13). **The device remembers the last place used**, so a showroom's laptop opens on its own showroom. The printed receipt stays as it is.
 
 **Other pages:** the place pickers on Stock, Dashboard, Sales, Write-offs and Counts come back by themselves with two places, and so do the Places switches in Settings. The Dashboard's "More branches come in Phase 2" line goes.
 
@@ -109,6 +110,6 @@ photo  Sharma Kirana        External shop   98…   On
 
 ## Left to the builder
 
-- First step: draw the Branches list, form and showroom page in the PasalPal look and show them to the developer. The mockups have no such screens. Code starts after that OK.
+- On an own showroom's page, **Send stock** is the one orange button and **Open counter** the plain one; Switch off has its own card at the bottom (drawings, 2026-12-13).
 - Reuse the Suppliers pages, the transfer form (add `?to=`), the photo shrinker and the Product form's "More" fold.
 - Nepali for every new word; both guides get a short "Branches" part.
