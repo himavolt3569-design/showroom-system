@@ -229,7 +229,16 @@ export function Counter({ places, placeId, remember, startItems, startCode, toda
     <div className="pb-24 lg:pb-0">
       <div className="mt-2 mb-3 flex flex-wrap items-center justify-between gap-3">
         <h1 className={places.length > 1 ? "sr-only" : "text-title"}>{t.title}</h1>
-        {places.length > 1 && <PlacePicker places={places} value={placeId} label={t.place} big={{ from: t.sellingFrom, change: t.changePlace }} />}
+        {places.length > 1 && (
+          <PlacePicker
+            places={places} value={placeId} label={t.place}
+            big={{
+              from: t.sellingFrom, change: t.changePlace,
+              // Each place has its own bill: leaving one with items empties it.
+              ask: lines.length > 0 ? { title: t.leaveTitle, body: t.leaveBody, confirm: t.leaveConfirm, cancel: t.leaveCancel } : undefined,
+            }}
+          />
+        )}
         <Link href={places.length > 1 ? `/sales/bills?place=${placeId}` : "/sales/bills"} className={secondaryButton}>
           <ReceiptText size={18} strokeWidth={1.9} aria-hidden="true" />
           {t.salesLink}

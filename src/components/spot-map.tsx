@@ -68,8 +68,14 @@ export function SpotMap({ spot, onPick, label }: {
     const icon = L.divIcon({ html: PIN, className: "text-green", iconSize: [36, 36], iconAnchor: [18, 34] });
     const pin = L.marker([lat, lng], { icon, interactive: false, keyboard: false }).addTo(map);
     // Go to a place that was typed, pasted or found; a tapped one is already in view.
-    if (tapped.current?.lat !== lat || tapped.current.lng !== lng) map.setView([lat, lng], 16);
+    const go = () => map.setView([lat, lng], 16);
+    if (tapped.current?.lat !== lat || tapped.current.lng !== lng) {
+      go();
+      // Leaflet ignores the move while a zoom is still running: go when it ends.
+      if (!map.getBounds().contains([lat, lng])) map.once("zoomend", go);
+    }
     return () => {
+      map.off("zoomend", go);
       pin.remove();
     };
   }, [ready, lat, lng]);

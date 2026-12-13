@@ -2,7 +2,9 @@
 
 import { CalendarDays, ChevronDown, Store, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useTransition } from "react";
+import { useId, useRef, useState, useTransition } from "react";
+import { ConfirmDialog } from "@/app/(app)/inventory/categories/catalog-ui";
+import { fill } from "@/lib/i18n";
 import { Select } from "./select";
 
 const ICONS = { place: Store, period: CalendarDays, person: UserRound } as const;
@@ -21,15 +23,25 @@ export function PlacePicker({ places, value, label, icon = "place", big }: {
   label: string;
   /** A name, not a component: server pages can't send functions to the browser. */
   icon?: keyof typeof ICONS;
-  big?: { from: string; change: string };
+  big?: {
+    from: string; change: string;
+    /** Asked before opening another place (a bill would be lost); `{place}` in the body is its name. */
+    ask?: { title: string; body: string; confirm: string; cancel: string };
+  };
 }) {
   const Icon = ICONS[icon];
   const router = useRouter();
   const id = useId();
   const [pending, start] = useTransition();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [asked, setAsked] = useState<(typeof places)[number] | null>(null);
+  const go = (place: (typeof places)[number]) => start(() => router.push(place.href));
   const open = (placeId: string) => {
     const place = places.find((p) => p.id === placeId);
-    if (place) start(() => router.push(place.href));
+    if (!place) return;
+    if (!big?.ask) return go(place);
+    setAsked(place);
+    dialog.current?.showModal();
   };
   const options = places.map((p) => ({ value: p.id, label: p.name }));
   if (big) {
@@ -57,6 +69,20 @@ export function PlacePicker({ places, value, label, icon = "place", big }: {
             </span>
           }
         />
+        {big.ask && (
+          <ConfirmDialog
+            dialog={dialog}
+            title={big.ask.title}
+            body={fill(big.ask.body, { place: asked?.name ?? "" })}
+            confirm={big.ask.confirm}
+            cancel={big.ask.cancel}
+            pending={pending}
+            onConfirm={() => {
+              dialog.current?.close();
+              if (asked) go(asked);
+            }}
+          />
+        )}
       </div>
     );
   }

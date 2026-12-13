@@ -519,6 +519,29 @@ test("stock is sent to a new showroom and sold there, and the counter remembers 
     await page.getByRole("option", { name: showroom, exact: true }).click();
     await expect(tile).toContainText("19 left");
 
+    // With something on the bill it asks first. A scanner's Enter keeps the bill.
+    await tile.click();
+    const bill = main.getByRole("heading", { name: "Current Bill (1)" });
+    const leaving = page.getByRole("dialog", { name: "Change the place?" });
+    const pickCompany = async () => {
+      await picker.click();
+      await page.getByRole("option", { name: "Company", exact: true }).click();
+      await expect(leaving).toContainText("Changing to Company empties it.");
+    };
+    await pickCompany();
+    await shot("counter-leave-bill");
+    await page.keyboard.press("Enter");
+    await expect(leaving).toBeHidden();
+    await expect(bill).toBeVisible();
+    await expect(picker).toContainText(showroom);
+    await pickCompany();
+    await leaving.getByRole("button", { name: "Empty and change" }).click();
+    await expect(picker).toContainText("Company");
+    await expect(main.getByRole("heading", { name: "Current Bill (0)" })).toBeVisible();
+    await picker.click(); // an empty bill: no question
+    await page.getByRole("option", { name: showroom, exact: true }).click();
+    await expect(tile).toContainText("19 left");
+
     // The top row fits a small phone.
     const desktop = page.viewportSize()!;
     await page.setViewportSize({ width: 360, height: 780 });
