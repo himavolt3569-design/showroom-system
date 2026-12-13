@@ -1,15 +1,15 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-13, in Phase 2 part 1, **after T29, before T30**. The long version, with the session notes of T12–T21, is in git at `e30d859`.
+- **Written:** 2026-12-13, in Phase 2 part 1, **after T30, before T31**. The long version, with the session notes of T12–T21, is in git at `e30d859`.
 - **State right now:**
   - **Phase 1 (T1–T25) is built and live** on https://showroomsystem.vercel.app. No Phase 1 building is left; what remains is the developer's and Prem Sir's (section 6, part A).
-  - **Phase 2 (agents and shops): part 1, shops and showrooms, is being built** on the branch `phase-2-shops`. Done: T26 (drawings, approved), T27 (the database, on the **test** database only, `932474b`), T28 (the Branches list and form, `fc54656`) and T29 (a page for each branch, `62b7b24`). Left: T30 and T31 in [todo-phase-2.md](../tasks/todo-phase-2.md). `/branches` works on this branch; the live site still says "Coming soon". The later parts still need a design and have open money questions.
+  - **Phase 2 (agents and shops): part 1, shops and showrooms, is being built** on the branch `phase-2-shops`. Done: T26 (drawings, approved), T27 (the database, on the **test** database only, `932474b`), T28 (the Branches list and form, `fc54656`), T29 (a page for each branch, `62b7b24`) and T30 (sending stock, and a counter with two places, `5eb20b1`). Left: T31, check everything and go live, in [todo-phase-2.md](../tasks/todo-phase-2.md). `/branches` works on this branch; the live site still says "Coming soon". The later parts still need a design and have open money questions.
   - **The real system is empty and ready for Prem Sir:** his login (Super Admin) is the only one, and there are no products, sales or stock. His first product will be P0001 and his first bill S0001. It has **one stock, "Company"**: what is added can be sold at the counter at once.
   - **Two databases.** The live site uses the **real** one. `pnpm dev` and `pnpm test:e2e` use the **test** one. **Never put test data in the real one:** sales and stock lines can't be deleted.
-  - **Checks (2026-12-13, after T29):** lint and `tsc` clean, **544 unit tests**, 27 migrations (**the real database has 26**, without `…_shops.sql`). T29 changed no SQL; the **854 PGlite checks** passed after T27. E2e after T29: Branches, Write-offs, Stock, Products, Records, Staff and both dashboards pass. The whole e2e set was last run in one go on 2026-12-12 (one time limit failed, since fixed); T31 runs it again.
-  - **Next step: T30, sending stock and a counter with two places** (section 6, "Start here"). The Phase 1 handover (section 6, part A) goes on beside it; it is the developer's.
-  - **Before you start:** run `git branch --show-current` and `git status`. You should be on **`phase-2-shops`** with nothing uncommitted. The branch is on GitHub too (since T29); `main` has none of T27–T29.
-- **For:** the next session, human or AI, starting with no memory of this one. Read this first. **For T30, then look at** the [drawings](https://claude.ai/artifact/HL8RzfcjgL9BBFC4oj4156) and read the [design](superpowers/specs/2026-12-12-shops-and-showrooms-design.md) and the [plan](superpowers/plans/2026-12-12-shops-and-showrooms.md). The rest, when you need it:
+  - **Checks (2026-12-13, after T30):** lint and `tsc` clean, **547 unit tests**, 27 migrations (**the real database has 26**, without `…_shops.sql`). T30 changed no SQL; the **854 PGlite checks** passed after T27. E2e after T30: Branches, Stock Transfer, Counter, Stock, Dashboard and Sales pass. The whole e2e set was last run in one go on 2026-12-12; **T31 runs it again**.
+  - **Next step: T31, check everything and go live** (section 6, "Start here"). The Phase 1 handover (section 6, part A) goes on beside it; it is the developer's.
+  - **Before you start:** run `git branch --show-current` and `git status`. You should be on **`phase-2-shops`** with nothing uncommitted. The branch is on GitHub too, up to T29; **T30's commits are only on this laptop until the developer says push**. `main` has none of T27–T30.
+- **For:** the next session, human or AI, starting with no memory of this one. Read this first. **For T31, then look at** the [drawings](https://claude.ai/artifact/HL8RzfcjgL9BBFC4oj4156) and read the [design](superpowers/specs/2026-12-12-shops-and-showrooms-design.md) and the [plan](superpowers/plans/2026-12-12-shops-and-showrooms.md). The rest, when you need it:
   1. [tasks/todo.md](../tasks/todo.md): the **Phase 1** tasks, with the build order at its top (Phase 2 is in [todo-phase-2.md](../tasks/todo-phase-2.md)). The "T19 built", "T18 built" and "T14 built" notes say how the price list, counts and write-offs work. For T22, **section 6 here is the up-to-date list**.
   2. [tasks/plan.md](../tasks/plan.md): why it's built that way.
   3. [docs/SPEC-draft.md](SPEC-draft.md): the business rules (the dashboard: stock value, low stock, expiring soon, profit for Prem Sir only).
@@ -26,7 +26,7 @@
 
 **Right now:** build Phase 2 part 1, **shops and showrooms**: a Branches page with every own showroom and external shop, where Prem Sir can send stock to an own showroom and sell it there. **It works when** he adds a showroom, sends it 20 Harpic and sells one at its counter: Company has 20 fewer, the showroom has 19, and his total stock value is right. An external shop can be added too, and changes no stock number.
 
-**How far it is:** branches of both kinds can be added and changed (T28), and each has its own page with its papers, map, stock and Switch off / on (T29). Still to come: a proper counter for two places and the tested path from sending stock to selling it (T30), then going live (T31).
+**How far it is:** all of it is built and tested on the test database: branches of both kinds (T28), a page for each (T29), and sending stock to a showroom and selling it at its own counter (T30). Still to come: the last check, the guides and going live (T31).
 
 **The whole project:**
 
@@ -116,11 +116,12 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 | What | State |
 |---|---|
-| T26, drawings | Approved 2026-12-13: [the drawings](https://claude.ai/artifact/HL8RzfcjgL9BBFC4oj4156) (private to the developer; read the pictures with the artifact tools). They are the mockup for T30 too |
+| T26, drawings | Approved 2026-12-13: [the drawings](https://claude.ai/artifact/HL8RzfcjgL9BBFC4oj4156) (private to the developer; read the pictures with the artifact tools). T30 followed them too |
 | T27, the database | `932474b`. Migration `20261213062010_shops.sql`, on the **test** database only (details under "Branches (T27)" below). Records shows branches by name |
 | T28, the list and the form | `fc54656`, 2026-12-13. `/branches`, `/branches/new`, `/branches/<id>/edit` (details under "Branches pages (T28)" below) |
 | T29, one branch's page | `62b7b24`, 2026-12-13. `/branches/<id>` (details under "A branch's page (T29)" below) |
-| T30–T31: counter with two places, go live | Not started |
+| T30, sending stock and a counter with two places | `5eb20b1`, 2026-12-13 (details under "The counter with two places (T30)" below) |
+| T31: check everything, go live | Not started |
 | Parts 2–6 (selling to external shops, shop money, shop logins, agents, returns and offline) | Only the spec's rules. No design, no tasks |
 
 **Agreed with the developer for part 1:**
@@ -155,13 +156,19 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   - **The place search** above the form's map: `src/components/place-search.tsx` and `src/lib/place-search.ts`. It asks **Photon** (`photon.komoot.io`: free, no key, "be fair", no promise), only on Find or Enter, never while typing, and keeps only places in Nepal. It knows what OpenStreetMap knows: malls, streets and areas, but not every small shop; then search the street and tap the exact spot. OpenStreetMap's own search (Nominatim) has stricter rules and refused our test call.
   - Tests must not load the map or the search: `branches.spec.ts` blocks one and answers for the other.
   - **Shared now:** the fold is `src/components/more.tsx`; the photo box `product-photo.tsx` no longer draws its own white card, and tells the form while a photo is being made small (`onBusy`).
-- **A branch's page (T29), for T30:** `src/app/(app)/branches/[id]/`
+- **A branch's page (T29):** `src/app/(app)/branches/[id]/`
   - `page.tsx`: the details, the map, papers; an external shop says "Bills and credit come next."; a showroom also has its stock (items, pieces, low, out), its last 5 slips, **Send stock** (`/inventory/transfers/new?to=<place>`, which the form already reads) and **Open counter** (`/pos?place=<place>`). Each button shows only to people who may use it, and only while the showroom is on and sells.
   - `documents.tsx`: papers. Tap, name it, save. Made 1600px wide (1200 if still too big), at most 1,000,000 bytes, because Next stops a form at 1 MB. Removed ones go to Deleted items and can be restored.
   - `switch-shop.tsx`: Switch off (asks first) and on, Super Admin only. A refusal says why and links to the stock, write-offs or counts.
   - Staff with "Add and edit shops" can look at a showroom, but have no Edit, papers or Switch off there.
   - **"Out of stock" at a showroom counts only sizes that ever came in there** (`loadSeenAt()` in `src/lib/stock.ts`), also on the Stock page and the Dashboard with that showroom picked. Company is as before.
   - `shrinkPhoto(file, maxWidth = 800)` now makes a **JPEG** where the browser can't make WebP (Safari). Before, it made a PNG, which would often be too big. Not tried on a real iPhone.
+- **The counter with two places (T30):**
+  - **Which place it opens on:** `counterPlace(places, asked, remembered)` in `src/lib/counter-place.ts`: `?place=` in the address, else the cookie `counter_place` (this device, one year, only sent to `/pos`), else the first (Company). A place that is off or doesn't sell is skipped.
+  - **Only a picked place is remembered** (one that is in the address). Falling back to Company doesn't overwrite the cookie, so a showroom that stops selling for a day gets its laptop back. Every picker link carries `?place=`, Company's too.
+  - **Its top row** (only with two or more selling places): `PlacePicker` with `big`, drawn through `Select`'s new `face`; the page title stays for screen readers. Long names wrap, never cut off: two showrooms could start the same.
+  - **Picking another place starts a new, empty bill** without asking (it was so before T30).
+  - **Stock Transfer in the menu:** the key `places.many`, not a real permission; `menuPermissions()` in `app-shell.tsx` adds it when there are two or more live places and the person sees or moves stock. It costs one small read of the places on every page.
 - **Products (T9):** `products` (code **P0001…**, name, category, optional sub-category and brand, description, `commission_pct` = default agent commission % of MRP, `photo_path`, `photo_credit`, `expiry_warn_days`) and `product_variants` = **sizes** (code **P0001-1…**, `size` text or null for "one size", `unit` such as bottle/carton, `pack_size`, `mrp_paisa`, `price_paisa`, `qty_prices` jsonb, maker's `barcode`, `sort`). **Money is whole paisa** (Rs 150 = 15000).
   - Selling price ≤ MRP; set prices 2–1000 pieces, ≤ MRP × qty; size names unique per product; barcodes unique among live sizes; a dozen is 12.
   - **`save_product(p jsonb)`** saves a product and all its sizes in one go, as the logged-in person; sizes left off the form go to Deleted items. **Latest version is in `20261209064741_stock.sql`** (copy that one if you change it again). First stock of a new size is added after it by `saveProduct()` with `move_stock()`, not inside it.
@@ -194,7 +201,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   - `src/lib/scan-rules.ts`: `tidyScan`, `isOurCode`, `acceptScan`, `cardExpiry`.
   - The scan card's buttons: **Stock in / Stock out**, and **Sell** for people with "Make sales".
   - The Stock page starts its form from `?move=in|out&size=<id>&batch=<id>`.
-- **One company stock (2026-12-12), instead of Main warehouse + Showroom.** The client: products belong to the company, which sends goods to shops and showrooms; he has none yet. Migration `20261212100000_one_company_stock.sql`: the default place is now **"Company"** (sells at the counter), the Showroom's stock moved there on a slip, the Showroom is soft-deleted (old bills keep its name; cancelling one puts the stock into Company). With one place the app shows no place pickers, no Places switches and no Stock Transfer in the menu. **These come back by themselves when an own showroom is added**, except Stock Transfer in the menu and the paused `e2e/transfers.spec.ts` (both T30). Design: [one-company-stock](superpowers/specs/2026-12-12-one-company-stock-design.md). Where older notes below say "Main warehouse" or "Showroom", read "Company".
+- **One company stock (2026-12-12), instead of Main warehouse + Showroom.** The client: products belong to the company, which sends goods to shops and showrooms; he has none yet. Migration `20261212100000_one_company_stock.sql`: the default place is now **"Company"** (sells at the counter), the Showroom's stock moved there on a slip, the Showroom is soft-deleted (old bills keep its name; cancelling one puts the stock into Company). With one place the app shows no place pickers, no Places switches and no Stock Transfer in the menu. **These come back by themselves when an own showroom is added**, Stock Transfer in the menu too (since T30). Design: [one-company-stock](superpowers/specs/2026-12-12-one-company-stock-design.md). Where older notes below say "Main warehouse" or "Showroom", read "Company".
 - **Places and transfers (T23a):**
   - **`locations`** now has **`selling_on`** (it sells at the counter; on for Company) and **`vat_on`** (default on). **Anyone logged in reads places** (RLS `is_active_user()`); **only Super Admin updates** the two switches (column grants). Live ids: read them, don't hard-code (Company is `is_default`).
   - **`company_settings.sales_vat_on`** (default off): VAT only where **company switch AND place `vat_on`** are both on. `salesVatOn()` in `src/lib/sales.ts` reads it.
@@ -258,7 +265,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   - **Printer switches:** `company_settings.print_a4_on` (default on), `print_80_on` (on), `print_58_on` (off); Super Admin changes them on Settings → General; they only hide choices. Receipts read the same switches (`loadPrinterSwitches()`, `printersOn()`).
   - **Printing pattern** (receipts and the price list use it too): on `beforeprint` the page puts the printout in `<body>` as `#label-print` (React portal + `flushSync`), with an `@page` rule; `globals.css` hides everything else in print; removed on `afterprint`.
 
-**Tests:** unit tests `pnpm test` (542), SQL checks in `supabase/checks/pglite-run.mjs` (854; add each new migration's checks there), e2e `pnpm test:e2e` (24 spec files, about 20 minutes, on the test database). `clearTestRows()` removes anything named "E2E …" there.
+**Tests:** unit tests `pnpm test` (547), SQL checks in `supabase/checks/pglite-run.mjs` (854; add each new migration's checks there), e2e `pnpm test:e2e` (24 spec files, about 20 minutes, on the test database). `clearTestRows()` removes anything named "E2E …" there.
 
 **Vercel:** https://showroomsystem.vercel.app, project `showroomsystem`, Pro plan, server in Mumbai (`bom1`), Fluid compute on. **Decided 2026-12-11:** hand over on this address and account; pasalpal.com is not bought yet (steps are at the end of the guide).
 
@@ -318,7 +325,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | Drawings | [Branches drawings](https://claude.ai/artifact/HL8RzfcjgL9BBFC4oj4156) for part 1 (approved 2026-12-13). The canvas's `project/DashboardBranches.dc.html` is a dashboard (map, ranking) and not in part 1. Nothing for agents, deliveries, shop money or the shop's own login |
 | Branches in the database (T27) | `…_shops.sql`; section 2 "Branches (T27)" |
 | Places that hold stock | `locations` in `…_stock.sql`, `…_showroom.sql`. `save_shop()` adds one for a showroom, from the Add branch form |
-| Moving stock between places on a slip, with "Send back" | `transfer_stock()`, `src/app/(app)/inventory/transfers/*`, `src/lib/transfers.ts`; hidden from the menu; `e2e/transfers.spec.ts` is paused. It moves stock only: **no price, bill, signature or "I received it"** |
+| Moving stock between places on a slip, with "Send back" | `transfer_stock()`, `src/app/(app)/inventory/transfers/*`, `src/lib/transfers.ts`; in the menu when there are two places. It moves stock only: **no price, bill, signature or "I received it"** |
 | Role "Agent"; the keys `shops.manage` (in use since T27, off for agents) and `cash.collect` (still marked Phase 2) | `…_permissions.sql`, `src/lib/permission-rules.ts` |
 | Branches list, form and pages (T28, T29) | `src/app/(app)/branches/*`, `src/lib/shops.ts`, `src/lib/validation/shop.ts`, `e2e/branches.spec.ts`; test branches are switched off by `clearTestShops()` in `e2e/test-rows.ts` |
 | Suppliers pages: list, form, one page each, private photos. The branch pages copy them | `src/app/(app)/suppliers/*`, `src/lib/purchases.ts`, `src/lib/validation/purchase.ts` |
@@ -387,8 +394,9 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | **`src/app/(app)/inventory/barcodes/*`** | T16 Barcodes page: `page.tsx` (access, printers, items chosen from `?code=`, `?size=`, `?bill=`), `label-workspace.tsx` (cards, pick list, counts, printer `Select`, preview, print portal), `label-sheet.tsx` (`BarcodeSvg`, `A4Sheets`, `RollLabels`, `pageStyle`). |
 | `src/app/(app)/settings/settings-ui.ts` | `printerRows()`: the printer rows, shared by the switches (client) and the read-only view (server) |
 | **`src/app/(app)/purchase/*`, `src/app/(app)/suppliers/*`** | T15 pages: bills list, `new/bill-form.tsx` (item rows, live totals), `[id]` (cancel, "Use as my cost"); suppliers list, form, `[id]` (payments, delete). Shared bits: `suppliers/supplier-ui.tsx` (`rs`, `dayLabel`, `BalanceText`, `PurchaseCards`, `BackLink`…), `purchase/bill-ui.tsx`, `purchase/reason-dialog.tsx` |
-| **`src/app/(app)/inventory/transfers/*`** | T23a Stock Transfer, **not in the menu until Phase 2** (one place now): `page.tsx` (list), `transfer-ui.tsx` (`TransferTable`, `Route` "A → B"), `new/page.tsx` + `new/transfer-form.tsx` (from, to, item boxes with size → pile → qty; copies the purchase bill form; `?from=&to=&size=` start it), `[id]/page.tsx` (slip, expiry badges, "Send back"), `actions.ts` (`saveTransfer`) |
-| **`src/components/place-picker.tsx`** | T23a: the place dropdown (like the mockups' "Main Store" box); takes each place's address, made on the server. Used on the counter too |
+| **`src/app/(app)/inventory/transfers/*`** | T23a Stock Transfer, in the menu when there are two or more places (T30): `page.tsx` (list), `transfer-ui.tsx` (`TransferTable`, `Route` "A → B"), `new/page.tsx` + `new/transfer-form.tsx` (from, to, item boxes with size → pile → qty; copies the purchase bill form; `?from=&to=&size=` start it), `[id]/page.tsx` (slip, expiry badges, "Send back"), `actions.ts` (`saveTransfer`) |
+| **`src/components/place-picker.tsx`** | T23a: the place dropdown (like the mockups' "Main Store" box); takes each place's address, made on the server. `big` is the counter's large one (T30) |
+| **`src/lib/counter-place.ts`** (+ `.test.ts`) | T30: which place the counter opens on, and the cookie's name |
 | **`src/lib/transfers.ts`, `src/lib/sales.ts`, `src/lib/pictures.ts`** | T23a slip loaders (`loadTransfers()` also fills each slip's `items`); `salesVatOn()`, **`loadCounterItems(place)`** T23c's `loadCompany()`, `loadSales()`, `loadSale()`, `receiptOf()`; pictures for every product list, plus **`loadItemPreviews()`** (a list's items with names and pictures; the item rows are read as the person, so RLS decides) |
 | **`src/app/(app)/pos/*`** | T23b counter: `page.tsx` (access, selling places, `?place=`, `?code=` from the scan card's Sell), `counter.tsx` (grid, search box that USB scanners type into, `CameraView`, `BillPanel`, `BillLineRow`, `PayDialog`, `ExpiredDialog`, phone bottom bar), `actions.ts` (`sell()`, `refreshCounter()`, error names → `pos.errors`) |
 | **`src/lib/sale-rules.ts`** (+ `.test.ts`) | The counter's rules, the same as `save_sale()` (see section 2 "Sales"); `parsePct()` since T23c |
@@ -439,12 +447,12 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | `src/lib/format.ts`, `nepali-date.ts` | Rs lakh/crore, `moneyCard()`; BS/AD, fiscal year, `formatWhen()` ("23 Mangsir 2083, 12:50" in Nepal time) |
 | `src/lib/i18n*.ts`, `src/messages/en.json`, `ne.json` | Labels in both languages (`fill()` for `{blanks}`); a test checks both files have the same keys |
 | `src/lib/supabase/*`, `src/proxy.ts` | Supabase clients (`createClient`, `createAdminClient(actorId)`), session refresh |
-| `e2e/*.spec.ts`, **`e2e/test-rows.ts`** | Playwright: login, staff, permissions, records, catalog, products, product-list, costs, batches, stock, **purchases** (+ list row names), **barcodes**, scan, **branches** (T28: add on laptop and phone, edit with a photo, used name, the phone's location, the map, showroom only by Super Admin), **transfers** (**paused until T30**; T23a: slip there and back, place picker, no "Sold" at the Showroom, phone width; + list row names), **counter** (T23b: USB-style scan + Enter twice, 5 Harpic = Rs 680 with "10 days left", unknown code, expired asks for a reason, cash Rs 1,000 → Rs 320, Sell, stock −5 FEFO, "Sale · S…" lines; maker's barcode in lower case, tile tap, **10% discount**, mixed cash + eSewa with change, customer; phone bottom bar and sheet; `SHOTS_DIR` saves `counter-laptop/pay/phone/phone-pay.png`), **sales** (T23c: Sell prints at once (`window.print` replaced by a counter), receipt text and QR, Print receipt, Open sale; sale page batches and COPY; list row; Scan sheet opens the sale; cancel puts stock back and "Sale cancelled" lines; company details on the receipt (restored after); phone width; `SHOTS_DIR` saves `receipt-80mm.pdf` and screenshots) (with `SHOTS_DIR` it also saves screenshots and the printouts as `labels-a4.pdf` / `labels-80mm.pdf`). `clearTestRows()` **empties test stock first** and **settles and deletes "E2E …" suppliers** (a product with stock can't be deleted). `logInAsStaff()` (one-time link) and `setStaffSwitch()` are copied in `costs.spec.ts` and `batches.spec.ts`; `costs.spec.ts` also logs staff in through the API to prove RLS. `test-rows.ts` has the shared `clearTestRows(db)` (since T14 it also **withdraws waiting write-offs on test products**; since T18 it **cancels or refuses test counts** left open or waiting). **`counts.spec.ts`** (T18): start a count of the test shelf, USB-style scans (maker's barcode in lower case, typing with no box focused), typed number, "Which batch?", batch-label scans, blind (no "Books"), unknown code, review vs books and "Not counted", send → stock unchanged, the bell, Prem Sir's value at cost, approve → stock corrected and "Count · SC…" on the Stock page, take back + send again + refuse, Prem Sir's own all-match count, phone width + cancel. **`write-offs.spec.ts`** (T14): ask with a photo (drawn on a canvas in the page), the bell, approve, loss Rs 200 at a Rs 50 cost, refuse, withdraw (accepts the `confirm()`), the Expiry page button, closed without permission, phone width. **`alerts.spec.ts`** (T25) writes ledger lines with the secret key, opens the bell, checks one alert / clears / click / Mark all read / staff without stock permissions / the Settings time (put back afterwards) / `?day=`. |
+| `e2e/*.spec.ts`, **`e2e/test-rows.ts`** | Playwright: login, staff, permissions, records, catalog, products, product-list, costs, batches, stock, **purchases** (+ list row names), **barcodes**, scan, **branches** (T28: add on laptop and phone, edit with a photo, used name, the phone's location, the map, showroom only by Super Admin), **transfers** (T23a, with its own showroom since T30: slip there and back, place picker, no "Sold" at the showroom, phone width with a long name, the menu line with two places and with one; + list row names), **counter** (T23b: USB-style scan + Enter twice, 5 Harpic = Rs 680 with "10 days left", unknown code, expired asks for a reason, cash Rs 1,000 → Rs 320, Sell, stock −5 FEFO, "Sale · S…" lines; maker's barcode in lower case, tile tap, **10% discount**, mixed cash + eSewa with change, customer; phone bottom bar and sheet; `SHOTS_DIR` saves `counter-laptop/pay/phone/phone-pay.png`), **sales** (T23c: Sell prints at once (`window.print` replaced by a counter), receipt text and QR, Print receipt, Open sale; sale page batches and COPY; list row; Scan sheet opens the sale; cancel puts stock back and "Sale cancelled" lines; company details on the receipt (restored after); phone width; `SHOTS_DIR` saves `receipt-80mm.pdf` and screenshots) (with `SHOTS_DIR` it also saves screenshots and the printouts as `labels-a4.pdf` / `labels-80mm.pdf`). `clearTestRows()` **empties test stock first** and **settles and deletes "E2E …" suppliers** (a product with stock can't be deleted). `logInAsStaff()` (one-time link) and `setStaffSwitch()` are copied in `costs.spec.ts` and `batches.spec.ts`; `costs.spec.ts` also logs staff in through the API to prove RLS. `test-rows.ts` has the shared `clearTestRows(db)` (since T14 it also **withdraws waiting write-offs on test products**; since T18 it **cancels or refuses test counts** left open or waiting). **`counts.spec.ts`** (T18): start a count of the test shelf, USB-style scans (maker's barcode in lower case, typing with no box focused), typed number, "Which batch?", batch-label scans, blind (no "Books"), unknown code, review vs books and "Not counted", send → stock unchanged, the bell, Prem Sir's value at cost, approve → stock corrected and "Count · SC…" on the Stock page, take back + send again + refuse, Prem Sir's own all-match count, phone width + cancel. **`write-offs.spec.ts`** (T14): ask with a photo (drawn on a canvas in the page), the bell, approve, loss Rs 200 at a Rs 50 cost, refuse, withdraw (accepts the `confirm()`), the Expiry page button, closed without permission, phone width. **`alerts.spec.ts`** (T25) writes ledger lines with the secret key, opens the bell, checks one alert / clears / click / Mark all read / staff without stock permissions / the Settings time (put back afterwards) / `?day=`. |
 
 **Outside the repo:**
 - **Approved mockups:** [PasalPal screen mockups](https://claude.ai/artifact/Koubg8e8NmMQWxavVC8teR). Files `project/Inventory.dc.html` (T10; has "Recent Stock Movements", "Stock Alerts", "Inventory Stock Overview"), `ProductCategories.dc.html` (T8), `Main.dc.html` (Dashboard), `SalesDashboard.dc.html`, `DashboardBranches.dc.html`, `BrandBoard.dc.html`. Read them with the artifact tools (`list_files`, `read_file`). **There is no Stock page mockup:** check the mockups first, then copy the nearest look (the Expiry page did this with the Products page's cards and table).
 - **Branches drawings (T26, approved):** [PasalPal Branches drawings](https://claude.ai/artifact/HL8RzfcjgL9BBFC4oj4156), private to the developer. Read its pictures with `read_file`: `img/<screen>-laptop.webp` and `img/<screen>-phone.webp`, where the screen is `list`, `form-own`, `form-own-more`, `form-ext`, `form-ext-more`, `own`, `ext` or `pos`.
-- **GitHub:** `himavolt3569-design/showroom-system`, branches `main` and `legacy-v0`. `phase-2-shops` is only on this laptop.
+- **GitHub:** `himavolt3569-design/showroom-system`, branches `main` and `legacy-v0`. `phase-2-shops` is there up to T29.
 - **Supabase dashboard:** project `pasalpal`, Mumbai.
 - **AI memory notes:** `~/.claude/projects/-home-praashon-Projects-showroom-system/memory/`.
 
@@ -486,6 +494,11 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   2. `?to=` on the transfer form came forward from T30, or "Send stock" could have started with the wrong showroom.
   3. **Made without asking (easy to change):** a paper opens in a new tab; Switch on doesn't ask first; a showroom that is off hides its numbers but keeps its last slips; "Last slips" looks through the newest 100 slips of all places.
   4. No database change.
+- **T30, 2026-12-13 (`5eb20b1`):** as planned, and the counter's top row as drawn. The whole story is an e2e test: add a showroom, send 20, sell 1 there, Company has 20 fewer and the showroom 19, the counter remembers it, Switch off is refused with 19, send them back, off. The developer has not clicked through it yet (as far as this session knows).
+  1. **One change from the plan:** the device remembers only a place somebody picked, not the one it fell back to.
+  2. **Found by looking at the pages with a long showroom name on a 360px phone:** the Stock page (372px) and New transfer (501px) were too wide. Fixed in the place dropdown and both forms.
+  3. The Stock Transfer subtitle said "from the warehouse to the showroom"; it says Company now. The Dashboard's "More branches come in Phase 2" line is gone.
+  4. No database change.
 
 **Earlier tasks (T1–T21, T23–T25):** what each gave is in section 2, the developer's answers are in [todo.md](../tasks/todo.md), and the full session notes are in git at `e30d859`.
 
@@ -506,6 +519,8 @@ These are also the **rules** for new work.
 
 | What failed | Why, and the rule now |
 |---|---|
+| **T30: pages too wide for a phone, only with a long place name** | A flex child holding a dropdown had no `min-w-0`, and stacked form grids had no `grid-cols-1` (the T16 rule again). Short names hid it. **Rule:** check phones at 360px with a long name; `transfers.spec.ts` does now. |
+| **T30: "Send stock" seemed stuck on "Saving…" in one e2e run** | It was saved; the answer took 14 s because the test database (Sydney) was slow that minute, and the test waited 15. **Rule:** look at the request times in the trace before blaming the code; a save that redraws a page gets 45 s. |
 | **T29: the map felt stuck** (the developer found it) | The mouse wheel was switched off, dragging was off on the branch's page, and on the form the drag limit was exactly the first view, so a drag snapped back. **Rule:** try a map by hand (drag, wheel, buttons), and give `maxBounds` room around the first view. |
 | **T29: a button ran off a 360px phone in Nepali, and the width check said all was well** | On a test phone `window.innerWidth` grows with a page that is too wide, so `scrollWidth <= innerWidth` is always true. **Rule:** compare with `document.documentElement.clientWidth`, and look at the Nepali phone picture. `branches.spec.ts` is right now; **`counts.spec.ts` and `write-offs.spec.ts` still have the old check** (fix in T31). |
 | **T29: a photo of a paper could be too big to send** | Next stops a form at 1 MB in all, the same as the bucket's limit for the file alone. **Rule:** keep a file sent through an action at or under 1,000,000 bytes and check it in the browser first. |
@@ -519,7 +534,7 @@ These are also the **rules** for new work.
 | **T27: I wrote that a plain `supabase db push` changes the real database. It doesn't** | With no `--remote` it looks for a local database and fails. **`--remote` alone is the real one.** **Rule:** for the test database always give the address (`--remote="$SUPABASE_DB_URL"`), check it first, and read the CLI's "Target:" line in the dry run. |
 | **T27: a check passed without proving anything** | "The file is private" was checked after the upload had failed, so there was no file. **Rule:** first show the thing exists and the right person can read it, then that others can't. |
 | **Found in T27, not fixed: the change log shows write-offs and stock counts as `{"id": …}`** | They were never given a name in `rowLabel()` (`settings/records/page.tsx`). **Rule:** a new logged table needs a name there and in `loadNames()` (`src/lib/audit.ts`), besides its words. |
-| **Found while planning part 1: a showroom's cashier could sell Company's stock** | `/pos` always opens on the first place, and Company's link in the picker is plain `/pos`. Not a problem with one place. **Rule (T30):** the device remembers its last place, and every picker link carries `?place=`. |
+| **Found while planning part 1: a showroom's cashier could sell Company's stock** | `/pos` always opened on the first place. **Done in T30:** the device remembers the place picked, and every picker link carries `?place=`. **Rule:** any new link to a showroom's counter carries `?place=` too. |
 | **Found while planning part 1: the Agent role can add shops** | It has "Add and edit shops" and "Make sales" by default, but nothing limits an agent to their own shops yet. **Done in T27:** "Add and edit shops" is off for that role until agents are built (on the real database from T31). Give nobody the Agent role before then. |
 | **A failed e2e run was reported as "exit code 0"** | The command ended with `echo`, so the shell gave the echo's result. **Rule:** read the "passed / failed" lines in the log, never only the exit code. |
 | **T22: every live page was slow** | The server ran in Washington and the database in Mumbai. **Rule:** keep `"regions": ["bom1"]` in `vercel.json`. |
@@ -644,18 +659,23 @@ These are also the **rules** for new work.
 
 ## 6. Next step
 
-### Start here: T30, sending stock, and a counter with two places
+### Start here: T31, check everything and go live
 
-**What:** Stock Transfer comes back to the menu, and the counter knows which place it sells from. **Done when** Prem Sir can send 20 Harpic to a showroom, sell 1 there, and the counter remembers its place. The steps are in the [plan](superpowers/plans/2026-12-12-shops-and-showrooms.md) (T30).
+**What:** the last look at part 1, the guides, then the real database and the live site. **Done when** all tests pass, both guides have a "Branches" part, and the live site has it. The steps are in the [plan](superpowers/plans/2026-12-12-shops-and-showrooms.md) (T31).
 
-- **The danger to fix first:** `/pos` with no address opens Company. A showroom's cashier could sell Company's stock without noticing. The device must remember its last place, and **every link in the counter's place picker must carry `?place=`**, Company's too.
-- **Look:** the [drawings](https://claude.ai/artifact/HL8RzfcjgL9BBFC4oj4156), "The counter, with two places": the place's name, large, is itself the picker and takes the title's place. Only that top row is new.
-- **Already done in T29:** Send stock and Open counter on the showroom's page, and `?to=` on the transfer form. Skip that part of step 4.
-- **Still to do:** `src/lib/counter-place.ts` with its test, the cookie, the menu line (`places.many` in `nav.ts`), the Dashboard's "More branches come in Phase 2" line goes, `e2e/transfers.spec.ts` is un-paused, and the whole story as an e2e test.
-- **Every e2e test that makes a showroom must switch it off at the end** (`clearTestRows(db)` does). Names are never freed, so give each run its own.
-- **Waiting on the developer:** the new Nepali words in Records (such as शाखाको कागज, "Branch paper") and on the Branches pages (such as साहु, "Owner"; कागजपत्र, "Documents"; नक्सामा ठाउँ खोज्नुहोस्, "Find a place on the map") haven't been read yet. Also worth one try on a real iPhone: adding a paper with the camera.
+1. **Look at the pages with two places** (add a test showroom, switch it off after): Counter, Stock, Dashboard, Sales, Write-offs and Counts, in English and Nepali, laptop and 360px phone. Look for a wrong total or a missing place name. T30 only checked that nothing is too wide there (nothing is) and looked closely at the Counter, Stock, Dashboard and Stock Transfer.
+2. **Run everything:** `pnpm lint && pnpm test && pnpm build`, the SQL checks and the whole `pnpm test:e2e`. Also fix the phone-width check in `counts.spec.ts` and `write-offs.spec.ts` (section 5, T29).
+3. **Guides:** a short "Branches" part in both, with the exact words on screen. Say how to send stock and how the counter picks its place.
+4. **Go live, each step with the developer's OK:** back up the real database; show the migration's dry run; push the migration; merge `phase-2-shops` into `main` and push. Then check `/api/health`, and the developer opens Branches on the live site. **The migration goes first:** the pages need its tables.
+- **Waiting on the developer:**
+  - **Try T30** (`pnpm dev`): add a showroom, Send stock, Open counter, sell one. Switch it off afterwards, or the tests fail.
+  - **Push T30's commits** to `phase-2-shops`.
+  - **Read the new Nepali words:** in Records (शाखाको कागज, "Branch paper"), on the Branches pages (साहु, "Owner"; कागजपत्र, "Documents"; नक्सामा ठाउँ खोज्नुहोस्, "Find a place on the map"), and on the counter (यहाँबाट बेच्दै, "Selling from"; बदल्नुहोस्, "Change").
+  - **One question:** picking another place on the counter empties a bill in progress without asking. Should it ask first? If unsure: yes, only when the bill has items.
+  - Worth one try on a real iPhone: adding a paper with the camera.
 - **A small extra, only if the developer wants it:** names for write-offs and stock counts in the change log (section 5).
-- **How we work:** one task at a time; the developer checks each one, then we commit. Commit and push only on `phase-2-shops`; **nothing to `main` before T31**.
+- **Every e2e test that makes a showroom must switch it off at the end** (`clearTestRows(db)` does). Names are never freed, so give each run its own.
+- **How we work:** one task at a time; the developer checks each one, then we commit. **Nothing to `main` before T31's step 4.**
 
 ### A. Finish the Phase 1 handover (the developer and Prem Sir)
 
@@ -698,7 +718,7 @@ The details, in the order to do them:
 
 **For each part: design and plan first, code after.** In order:
 
-1. **Part 1 is picked (developer, 2026-12-12): shops and showrooms, with sending stock to an own showroom.** Design: [shops-and-showrooms](superpowers/specs/2026-12-12-shops-and-showrooms-design.md), approved; T26–T29 are done. Tasks: [todo-phase-2.md](../tasks/todo-phase-2.md). The order of the later parts is a suggestion:
+1. **Part 1 is picked (developer, 2026-12-12): shops and showrooms, with sending stock to an own showroom.** Design: [shops-and-showrooms](superpowers/specs/2026-12-12-shops-and-showrooms-design.md), approved; T26–T30 are done. Tasks: [todo-phase-2.md](../tasks/todo-phase-2.md). The order of the later parts is a suggestion:
    1. **Shops and showrooms:** add a place with its owner, phone, address, PAN and photo.
    2. **Sending goods to an external shop:** a sale at the shop's price, with a Bill + Delivery slip.
    3. **Shop money:** cash or baki, credit limit, due days, part payments, what each shop owes.
@@ -711,13 +731,13 @@ The details, in the order to do them:
    - **C1b:** does the agent keep his commission from the cash he collects? If unsure: yes.
    - **Question 14:** what "the showroom sees the shop's sales" means. If unsure: a report; each place keeps its own stock.
    - Which shop, showroom and agent come first, and when? The pilot is 1 agent and 2–3 shops (spec Q73).
-3. **Build part 1 task by task** (T30 and T31 are left) on the branch `phase-2-shops`; nothing goes to `main` before T31.
+3. **Build part 1 task by task** (T31 is left) on the branch `phase-2-shops`; nothing goes to `main` before T31.
 4. **Then design part 2** the same way: questions one at a time, a short design, a plan.
 
 **Take care:** the live site is about to hold real sales.
 - A push to `main` goes live by itself. Keep unfinished Phase 2 pages out of the menu and behind a permission.
 - Build and test on the test database. Take a backup before any migration goes to the real one, and get the developer's OK.
-- Adding a second place brings back the place pickers and Stock Transfer. Check the counter, the Stock page, counts and the dashboard with two places, and un-pause `e2e/transfers.spec.ts`.
+- Adding a second place brings back the place pickers and Stock Transfer. Check the counter, the Stock page, counts and the dashboard with two places (T31).
 
 ### Rules for new tables
 
