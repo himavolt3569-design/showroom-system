@@ -1,14 +1,14 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-13, in Phase 2 part 1, **in T31: everything is checked, going live is left**. The long version, with the session notes of T12–T21, is in git at `e30d859`.
+- **Written:** 2026-12-13, in Phase 2 part 1, **part 1 is finished and live, before part 2**. The long version, with the session notes of T12–T21, is in git at `e30d859`.
 - **State right now:**
   - **Phase 1 (T1–T25) is built and live** on https://pasalpal.com (connected on 2026-12-13 or just before; https://showroomsystem.vercel.app still works). No Phase 1 building is left; what remains is the developer's and Prem Sir's (section 6, part A).
-  - **Phase 2 (agents and shops): part 1, shops and showrooms, is being built** on the branch `phase-2-shops`. Done: T26 (drawings, approved), T27 (the database, `932474b`; on the real one since 2026-12-13), T28 (the Branches list and form, `fc54656`), T29 (a page for each branch, `62b7b24`) and T30 (sending stock, and a counter with two places, `5eb20b1` and `24c4b6c`). Left: T31, check everything and go live, in [todo-phase-2.md](../tasks/todo-phase-2.md). `/branches` works on this branch; the live site says "Coming soon". **The live site runs `main` (`9f71ee8`), put back on 2026-12-13** after a preview of this branch had been promoted to it (section 5, first row). The later parts still need a design and have open money questions.
+  - **Phase 2 (agents and shops): part 1, shops and showrooms, is live since 2026-12-13** (`cf7149a`, `main` = `phase-2-shops`). Done: T26 (drawings, approved), T27 (the database, `932474b`; on the real one since 2026-12-13), T28 (the Branches list and form, `fc54656`), T29 (a page for each branch, `62b7b24`) and T30 (sending stock, and a counter with two places, `5eb20b1` and `24c4b6c`). T31: live, and the developer opened Branches there ([todo-phase-2.md](../tasks/todo-phase-2.md)). **To go back:** promote the old production build `showroomsystem-28878w1qn-…` (`9f71ee8`); it works with the new tables. The later parts still need a design and have open money questions.
   - **The real system was empty and ready for Prem Sir on 2026-12-12** (the developer may have started filling it; look before T31): his login (Super Admin) is the only one, and there are no products, sales or stock. His first product will be P0001 and his first bill S0001. It has **one stock, "Company"**: what is added can be sold at the counter at once.
   - **Two databases.** The live site uses the **real** one. `pnpm dev` and `pnpm test:e2e` use the **test** one. **Never put test data in the real one:** sales and stock lines can't be deleted.
   - **Checks (2026-12-13, in T31):** lint and `tsc` clean, **550 unit tests**, 27 migrations (**on both databases** since 2026-12-13). No SQL changed since T27; the **854 PGlite checks** pass. The whole e2e set in one go: **108 passed, 0 failed**, 84 skipped on purpose (tests that run on one screen size only), 32 minutes. The test database is back to one place, Company.
-  - **Next step: T31's last step, going live** (section 6, "Start here"). The Phase 1 handover (section 6, part A) goes on beside it; it is the developer's.
-  - **Before you start:** run `git branch --show-current` and `git status`. You should be on **`phase-2-shops`** with nothing uncommitted. The branch is on GitHub too (pushed after T30). `main` has none of T27–T30.
+  - **Next step:** part 2, selling to external shops: the questions for Prem Sir are written ([client-questions-2026-12-13.md](client-questions-2026-12-13.md)); next are his answers (or the defaults), then a design (section 6, part B, steps 2 and 4). The Phase 1 handover (section 6, part A) goes on beside it; it is the developer's.
+  - **Before you start:** run `git branch --show-current` and `git status`. You should be on **`phase-2-shops`** with nothing uncommitted. The branch is on GitHub too (pushed after T30). `main` has the same code.
 - **For:** the next session, human or AI, starting with no memory of this one. Read this first. **For T31, then look at** the [drawings](https://claude.ai/artifact/HL8RzfcjgL9BBFC4oj4156) and read the [design](superpowers/specs/2026-12-12-shops-and-showrooms-design.md) and the [plan](superpowers/plans/2026-12-12-shops-and-showrooms.md). The rest, when you need it:
   1. [tasks/todo.md](../tasks/todo.md): the **Phase 1** tasks, with the build order at its top (Phase 2 is in [todo-phase-2.md](../tasks/todo-phase-2.md)). The "T19 built", "T18 built" and "T14 built" notes say how the price list, counts and write-offs work. For T22, **section 6 here is the up-to-date list**.
   2. [tasks/plan.md](../tasks/plan.md): why it's built that way.
@@ -26,7 +26,7 @@
 
 **Right now:** build Phase 2 part 1, **shops and showrooms**: a Branches page with every own showroom and external shop, where Prem Sir can send stock to an own showroom and sell it there. **It works when** he adds a showroom, sends it 20 Harpic and sells one at its counter: Company has 20 fewer, the showroom has 19, and his total stock value is right. An external shop can be added too, and changes no stock number.
 
-**How far it is:** all of it is built and tested on the test database: branches of both kinds (T28), a page for each (T29), and sending stock to a showroom and selling it at its own counter (T30). The last check and the guides are done too. Still to come: going live (T31).
+**How far it is:** all of it is built and tested on the test database: branches of both kinds (T28), a page for each (T29), and sending stock to a showroom and selling it at its own counter (T30). The last check and the guides are done too. It is live since 2026-12-13.
 
 **The whole project:**
 
@@ -121,7 +121,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | T28, the list and the form | `fc54656`, 2026-12-13. `/branches`, `/branches/new`, `/branches/<id>/edit` (details under "Branches pages (T28)" below) |
 | T29, one branch's page | `62b7b24`, 2026-12-13. `/branches/<id>` (details under "A branch's page (T29)" below) |
 | T30, sending stock and a counter with two places | `5eb20b1`, and `24c4b6c` (the counter asks before it empties a bill; a map fix), 2026-12-13 (details under "The counter with two places (T30)" below) |
-| T31: check everything, go live | Checks, fixes and guides done; going live is left |
+| T31: check everything, go live | Done: live 2026-12-13 (`cf7149a`), opened by the developer |
 | Parts 2–6 (selling to external shops, shop money, shop logins, agents, returns and offline) | Only the spec's rules. No design, no tasks |
 
 **Agreed with the developer for part 1:**
@@ -670,7 +670,7 @@ These are also the **rules** for new work.
 
 ## 6. Next step
 
-### Start here: T31, go live (steps 1–3 are done, step 4 is left)
+### Start here: T31 is done; go on with part 2 (part B, steps 2 and 4)
 
 **What:** the last look at part 1, the guides, then the real database and the live site. **Done when** all tests pass, both guides have a "Branches" part and the address pasalpal.com, and the live site has it. The steps are in the [plan](superpowers/plans/2026-12-12-shops-and-showrooms.md) (T31).
 
@@ -679,16 +679,16 @@ These are also the **rules** for new work.
 3. **Guides:** a short "Branches" part in both, with the exact words on screen. Say how to add a branch, send stock, how the counter picks its place, and that a showroom must be empty before Switch off. The developer reads the Nepali.
 4. **Go live, each step with the developer's OK, in this order** (the pages need the migration's tables):
    1. ~~Back up the real database~~ **Done 2026-12-13:** `~/Backups/pasalpal-real-2026-12-13T1251-before-shops` (every table as JSON, logins without passwords, photos; row counts checked). The real system already has a first product and sale, so **take a new one if the migration waits or more is entered.** There is no script for it in the repo.
-   2. ~~Push the migration~~ **Done 2026-12-13** on the real database: every old row matches the backup except "Add and edit shops" (now in use, off for the Agent role), and `/api/health` is fine. The live site still runs the old `main`.
-   3. Merge `phase-2-shops` into `main` and push. **Then promote that `main` version in Vercel**: since the rollback of 2026-12-13 a push doesn't go live by itself. Check that later pushes do again.
-   4. Check `/api/health`; the developer opens Branches on the live site. **Don't add a test branch there:** names are never freed.
+   2. ~~Push the migration~~ **Done 2026-12-13** on the real database: every old row matches the backup except "Add and edit shops" (now in use, off for the Agent role), and `/api/health` is fine.
+   3. ~~Merge into `main`, push, promote~~ **Done 2026-12-13** (`cf7149a`). The push was built but stayed "staged", so it was promoted by hand. **Check that the next push to `main` goes live by itself.**
+   4. `/api/health` and the login page are fine and the logs had no errors. The developer opened Branches on the live site: it works. Don't add a test branch there: names are never freed.
 - **Waiting on the developer:**
   - **Try T30** (`pnpm dev`): add a showroom, Send stock, Open counter, sell one. Switch it off afterwards, or the tests fail.
   - **Read the new Nepali words:** in Records (शाखाको कागज, "Branch paper"), on the Branches pages (साहु, "Owner"; कागजपत्र, "Documents"; नक्सामा ठाउँ खोज्नुहोस्, "Find a place on the map"), and on the counter (यहाँबाट बेच्दै, "Selling from"; बदल्नुहोस्, "Change"; and the question ठाउँ बदल्ने?, "Change the place?", with its text and two buttons: `leaveTitle` to `leaveCancel` in `ne.json`. Nobody has looked at that question on screen in Nepali).
   - Worth one try on a real iPhone: adding a paper with the camera.
 - **A small extra, only if the developer wants it:** names for write-offs and stock counts in the change log (section 5).
 - **Every e2e test that makes a showroom must switch it off at the end** (`clearTestRows(db)` does). Names are never freed, so give each run its own.
-- **How we work:** one task at a time; the developer checks each one, then we commit. **Nothing to `main` before T31's step 4.**
+- **How we work:** one task at a time; the developer checks each one, then we commit. Part 2 gets its own branch; nothing unfinished goes to `main`.
 
 ### A. Finish the Phase 1 handover (the developer and Prem Sir)
 
@@ -740,11 +740,11 @@ The details, in the order to do them:
    6. **Returns, then the agent and shop dashboards, then offline for agents.**
 
    Why this order: the office can use parts 1–3 by itself, and Prem Sir has no agents or external shops yet (2026-12-12).
-2. **Before part 2, write the questions for Prem Sir** in a new numbered list in `docs/`, each with an "if unsure" default (part 1 needs none). Already known to be open:
+2. **The questions for part 2 are written:** [client-questions-2026-12-13.md](client-questions-2026-12-13.md), 12 questions with defaults; 1, 4, 7 and 10 decide the design. The developer takes them to Prem Sir. Also open, and listed at its end:
    - **C1b:** does the agent keep his commission from the cash he collects? If unsure: yes.
    - **Question 14:** what "the showroom sees the shop's sales" means. If unsure: a report; each place keeps its own stock.
    - Which shop, showroom and agent come first, and when? The pilot is 1 agent and 2–3 shops (spec Q73).
-3. **Build part 1 task by task** (T31 is left) on the branch `phase-2-shops`; nothing goes to `main` before T31.
+3. **Part 1 is built and live** (T26–T31).
 4. **Then design part 2** the same way: questions one at a time, a short design, a plan.
 
 **Take care:** the live site is about to hold real sales.

@@ -237,5 +237,5 @@ it("a remembered place that was switched off falls back to Company", () => {
 - [x] **Step 1:** With two places on the test database, click through Counter, Stock, Dashboard, Sales, Write-offs and Counts, in English and Nepali, laptop and phone (360px). Look for a wrong total, a missing place name and sideways scrolling.
 - [x] **Step 2:** Run everything: `pnpm lint && pnpm test && pnpm build`, the SQL checks, and the whole `pnpm test:e2e`. Expected: no failures.
 - [x] **Step 3:** Add a short "Branches" part to both guides, with the exact words on screen. The developer reads the Nepali.
-- [ ] **Step 4:** Go live, each step with the developer's OK: back up the real database; show the migration's dry run; push the migration; merge `phase-2-shops` into `main` and push. Afterwards check `/api/health`. The developer opens Branches on the live site.
+- [x] **Step 4:** Go live, each step with the developer's OK: back up the real database; show the migration's dry run; push the migration; merge `phase-2-shops` into `main` and push. Afterwards check `/api/health`. The developer opens Branches on the live site.
 - [ ] **Step 5:** Update the handoff's six sections, then start part 2 (selling to external shops).
