@@ -24,6 +24,8 @@ The four marked ★ change how we build it, so ask those first.
    - **(b) A price in rupees** typed for each product.
 
    *If unsure:* (a), one percentage for everything, and you can change it for any one product. A product with no MRP needs (b).
+   **Answer (2026-12-13, through the developer):** both options must be there; either one will be used.
+   *Our reading:* a percentage works out the price, and a price typed in rupees for a product is used instead of it.
 2. **If (a): what percentage do shops normally get?**
    *If unsure:* 25%, the middle of the 20–30% you told us. You can change it at any time; old bills stay as they were.
 3. **Does a shop pay less for each piece when it buys a lot, such as a full carton?**
@@ -33,6 +35,8 @@ The four marked ★ change how we build it, so ask those first.
 
 4. ★ **Until you have agents, who sells to the shops and takes the goods there?** You, someone in the office, or a driver?
    *If unsure:* you, or anyone you allow, makes the bill in the office. The name of the person who takes the goods is written on the delivery slip.
+   **Answer (2026-12-13, through the developer):** he needs agents as soon as possible.
+   *Our reading:* agents move forward in the build order, ahead of logins for shops.
 5. **Do the goods for shops always go out of the company's stock, or sometimes from one of your showrooms?**
    *If unsure:* always from the company's stock.
 6. **If the shop says "I got 10, not 12", or sends something back at the door, what should happen to the bill?**
@@ -42,6 +46,8 @@ The four marked ★ change how we build it, so ask those first.
 
 7. ★ **When a shop takes goods on credit, what limit and how many days should a new shop start with?**
    *If unsure:* 30 days, and no credit until you type a limit for that shop. So nobody gets credit by accident.
+   **Answer (2026-12-13, through the developer):** credit is given shop by shop, so it must be an option on each shop.
+   *Our reading:* each shop has credit on or off, its own limit and its own days. The default stays: off until he sets it.
 8. **If a new bill takes the shop over its limit, should the system stop it, or only warn?**
    *If unsure:* stop it. Only you, or someone you allow, can let it through, and the system writes down who did.
 9. **Can a shop pay part when the goods arrive and the rest later?** (Bill Rs 5,000: Rs 2,000 now, Rs 3,000 baki.)
@@ -51,6 +57,8 @@ The four marked ★ change how we build it, so ask those first.
 
 10. ★ **Can you send us a photo of a bill you give to a shop now, and of a delivery slip if you have one?** Please also ask your accountant what must be written on the bill while you are not VAT registered.
     *If unsure:* the **Bill** shows your company's name, address, phone and PAN, the shop's name and PAN, and for each item the MRP, the shop's price, the quantity and the total, then paid and baki. The **Delivery Slip** shows only the items and quantities, no prices. The accountant should still check the bill before the first real one.
+    **Answer (2026-12-13, through the developer):** he has no bill today.
+    *Our reading:* we design the bill and slip as in the default. What the law needs on the bill is still to be checked with an accountant.
 11. **How many copies: one for the shop and one signed copy for you?**
     *If unsure:* yes, two of each, on A4 paper.
 
