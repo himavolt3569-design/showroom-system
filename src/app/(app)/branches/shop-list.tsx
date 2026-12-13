@@ -12,8 +12,7 @@ import { KindLabel, ShopStatus } from "./shop-ui";
 // The Branches page's list (T28), searched here in the browser. A table on a
 // laptop, rows on a phone, as the Suppliers page.
 
-// T29 opens the branch's own page instead.
-const shopHref = (id: string) => `/branches/${id}/edit`;
+const shopHref = (id: string) => `/branches/${id}`;
 
 export function ShopList({ shops, title, empty, text }: { shops: Shop[]; title: string; empty: string; text: Messages["branches"] }) {
   const [query, setQuery] = useState("");

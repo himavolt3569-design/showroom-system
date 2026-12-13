@@ -183,16 +183,16 @@ it("branches that are off come last", () => {
 - Consumes: `loadShop`, `uploadShopFile`, `set_shop_active`, `shop_documents`; `loadStockSizes(placeId)`, `loadTransfers()`, `canSeeStock()` (already in the app).
 - Produces: `shrinkPhoto(file: File, maxWidth = 800): Promise<File>`; `checkDocName(text: string): string | null` (tidied, 1–60 characters); `loadShopDocuments(shopId: string): Promise<{ id: string; name: string; url: string }[]>`; actions `addShopDocument(shopId, formData)`, `removeShopDocument(id)`, `switchShop(id, on)`, each returning `{ ok: true } | { ok: false; reason: ShopFail; detail?: string }`.
 
-- [ ] **Step 1:** Write the failing unit test: `checkDocName("  PAN   card ")` is `"PAN card"`; `""` and 61 letters give `null`. Run `pnpm test shop` (FAIL), write it, run again (PASS).
-- [ ] **Step 2:** Write the page: details, **Open in Google Maps** (`mapsUrl`, a new tab), Edit, and an "Off" badge. An external shop says "Bills and credit come next." An own showroom shows items, pieces, low and out, its last 5 slips (`loadTransfers()` kept to this place), and **Send stock** (`/inventory/transfers/new?to=<place>`) and **Open counter** (`/pos?place=<place>`), each only for people allowed to use it.
-- [ ] **Step 3:** Write the documents card. It is on this page, not in the Add form, because a paper needs a saved branch to belong to. One photo at a time with a name, made smaller to 1600px; a picture the browser can't read shows `branches.fails.badPhoto` and sends nothing. Remove asks first.
-- [ ] **Step 4:** Write Switch off / on (Super Admin) with `ConfirmDialog` from `catalog-ui.tsx`. Each refusal says why and links to the fix: `has_stock` → Stock at that place, `write_off_waiting` → Write-offs, `count_open` → Stock count.
-- [ ] **Step 5: Add the e2e:**
+- [x] **Step 1:** Write the failing unit test: `checkDocName("  PAN   card ")` is `"PAN card"`; `""` and 61 letters give `null`. Run `pnpm test shop` (FAIL), write it, run again (PASS).
+- [x] **Step 2:** Write the page: details, **Open in Google Maps** (`mapsUrl`, a new tab), Edit, and an "Off" badge. An external shop says "Bills and credit come next." An own showroom shows items, pieces, low and out, its last 5 slips (`loadTransfers()` kept to this place), and **Send stock** (`/inventory/transfers/new?to=<place>`) and **Open counter** (`/pos?place=<place>`), each only for people allowed to use it.
+- [x] **Step 3:** Write the documents card. It is on this page, not in the Add form, because a paper needs a saved branch to belong to. One photo at a time with a name, made smaller to 1600px; a picture the browser can't read shows `branches.fails.badPhoto` and sends nothing. Remove asks first.
+- [x] **Step 4:** Write Switch off / on (Super Admin) with `ConfirmDialog` from `catalog-ui.tsx`. Each refusal says why and links to the fix: `has_stock` → Stock at that place, `write_off_waiting` → Write-offs, `count_open` → Stock count.
+- [x] **Step 5: Add the e2e:**
   - `a paper is added and removed`: it shows with its name; after Remove it is in Settings → Records → Deleted items, and Restore brings it back.
   - `a file that isn't a picture`: the message shows and no row is added.
   - `an external shop is switched off and on`: last in the list with "Off", then back.
-- [ ] **Step 6:** Run `pnpm lint && pnpm test && pnpm test:e2e branches.spec records.spec --project=laptop`. Expected: all pass.
-- [ ] **Step 7:** Screenshots, the developer's OK, commit: `feat: a page for each branch (T29)`.
+- [x] **Step 6:** Run `pnpm lint && pnpm test && pnpm test:e2e branches.spec records.spec --project=laptop`. Expected: all pass.
+- [x] **Step 7:** Screenshots, the developer's OK, commit: `feat: a page for each branch (T29)`.
 
 ---
 
@@ -222,7 +222,7 @@ it("a remembered place that was switched off falls back to Company", () => {
 
 - [ ] **Step 2:** Run `pnpm test counter-place` (FAIL), write it, run again (PASS).
 - [ ] **Step 3:** Use it in `/pos`. The counter writes the cookie for the place it shows (one year, `path=/pos`). **Every picker link must carry `?place=`, Company's too:** today Company's link is plain `/pos`, which would open the remembered showroom instead. With two or more places, the top row is as in the drawings: the place's name, large, is the picker and replaces the title.
-- [ ] **Step 4:** `transfers/new` reads `?to=<place id>`. Add the `transfers` line to Inventory in `nav.ts` with `permissions: ["places.many"]`, and read the places beside `purchasesOn()` in `menuPermissions()`.
+- [ ] **Step 4:** `transfers/new` reads `?to=<place id>` (done in T29). Add the `transfers` line to Inventory in `nav.ts` with `permissions: ["places.many"]`, and read the places beside `purchasesOn()` in `menuPermissions()`.
 - [ ] **Step 5:** Un-pause `e2e/transfers.spec.ts`: make its own `E2E Showroom <run>` with `save_shop()` logged in as the test admin, replace "Main warehouse" with "Company" and "Showroom" with its name, and switch it off at the end. Every spec that makes a showroom must do that, because the other specs expect one place.
 - [ ] **Step 6: Add the spec's Success story** to `branches.spec.ts`: add a showroom; **Send stock** opens the slip with Company → it filled in; send 20 of the test product; **Open counter**; sell 1 there. Company has 20 fewer, the showroom 19, and the total is 1 lower. Open `/pos` again with no address: still the showroom. Pick Company: it opens Company. Switch off is refused with "19"; send back 19; switch off works; `/pos` opens Company.
 - [ ] **Step 7:** Run `pnpm lint && pnpm test && pnpm test:e2e branches.spec transfers.spec counter.spec stock.spec dashboard.spec`. Expected: all pass, laptop and phone.

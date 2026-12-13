@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkShop, mapsUrl, parseSpot, sortShops, spotText, type ShopForm } from "./shop";
+import { checkDocName, checkShop, mapsUrl, parseSpot, sortShops, spotText, type ShopForm } from "./shop";
 
 const shop = (over: Partial<ShopForm> = {}): ShopForm => ({
   kind: "external", name: "Sharma Kirana", contactName: "Hari Sharma", phone: "9841000000",
@@ -52,4 +52,13 @@ describe("parseSpot", () => {
 it("branches that are off come last", () => {
   const list = [{ name: "B", active: false }, { name: "c", active: true }, { name: "A", active: true }];
   expect(sortShops(list).map((s) => s.name)).toEqual(["A", "c", "B"]);
+});
+
+describe("checkDocName", () => {
+  it("tidies a paper's name, and refuses none or more than 60 letters", () => {
+    expect(checkDocName("  PAN   card ")).toBe("PAN card");
+    expect(checkDocName("   ")).toBeNull();
+    expect(checkDocName("a".repeat(60))).toHaveLength(60);
+    expect(checkDocName("a".repeat(61))).toBeNull();
+  });
 });

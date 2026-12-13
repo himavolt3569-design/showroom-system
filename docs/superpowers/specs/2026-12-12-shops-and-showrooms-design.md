@@ -61,7 +61,7 @@ photo  Sharma Kirana        External shop   98…   On
 | Phone | Note |
 | Address | |
 
-- **A small map (developer, 2026-12-13), under "More":** tap it to place the shop; it shows the pin for typed or found numbers too. Leaflet with OpenStreetMap's free map, colours softened. It is for placing one shop; the mockup's map of Nepal with all branches is still "Not now".
+- **A small map (developer, 2026-12-13), under "More":** tap it to place the shop; it shows the pin for typed or found numbers too. Leaflet with OpenStreetMap's free map, colours softened. It is for placing one shop; the mockup's map of Nepal with all branches is still "Not now". **Since T29 (developer, 2026-12-13):** it drags and zooms, also with the mouse wheel; a search box above it finds a place by name (Photon, free, OpenStreetMap's names); and a branch's own page shows the same map, only to look at.
 
 - **Must be filled in:** the name; for an external shop the owner and phone too (the phone will be its login in part 4).
 - Names are unique among all branches, on or off, and can't be "Company".

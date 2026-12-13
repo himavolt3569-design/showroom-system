@@ -69,6 +69,28 @@ export async function loadShop(id: string): Promise<Shop | null> {
   return data ? (await withPhotos([data as ShopRow]))[0] : null;
 }
 
+/** "Add and edit shops"; for an own showroom only Super Admin (the database's own rule). */
+export async function mayEditShop(id: string): Promise<boolean> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("may_edit_shop", { p_shop: id });
+  if (error) throw new Error(`Couldn't check the branch: ${error.message}`);
+  return data as boolean;
+}
+
+export type ShopDocument = { id: string; name: string; url: string | null };
+
+/** A branch's papers, oldest first, with links that work for an hour. */
+export async function loadShopDocuments(shopId: string): Promise<ShopDocument[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("shop_documents").select("id, name, path").eq("shop_id", shopId).is("deleted_at", null).order("created_at");
+  if (error) throw new Error(`Couldn't read the papers: ${error.message}`);
+  if (!data.length) return [];
+  const { data: links } = await createAdminClient().storage.from(SHOP_BUCKET).createSignedUrls(data.map((d) => d.path as string), 60 * 60);
+  const urls = new Map((links ?? []).map((item) => [item.path, item.signedUrl]));
+  return data.map((d) => ({ id: d.id, name: d.name, url: urls.get(d.path) || null }));
+}
+
 /** Uploads a picture (already made small in the browser) into the shop's own folder and returns its path. */
 export async function uploadShopFile(shopId: string, file: File): Promise<string> {
   const ext = file.type === "image/png" ? "png" : file.type === "image/jpeg" ? "jpg" : "webp";

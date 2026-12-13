@@ -35,5 +35,7 @@ describe("isAcceptablePhoto", () => {
     expect(isAcceptablePhoto({ type: "image/jpeg", size: 600_000 })).toBe(false);
     expect(isAcceptablePhoto({ type: "image/gif", size: 1_000 })).toBe(false);
     expect(isAcceptablePhoto({ type: "image/png", size: 0 })).toBe(false);
+    // A branch's paper may be bigger than a photo.
+    expect(isAcceptablePhoto({ type: "image/jpeg", size: 600_000 }, 1_000_000)).toBe(true);
   });
 });

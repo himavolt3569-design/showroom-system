@@ -208,6 +208,21 @@ export async function canSeeStock(): Promise<boolean> {
   return view || move;
 }
 
+/**
+ * The sizes that ever came into a branch: the others aren't "out of stock"
+ * there, they were never sent (the bell has the same rule). Null for Company
+ * and for every place together, where every size counts.
+ */
+async function loadSeenAt(place: PlaceChoice): Promise<Set<string> | null> {
+  if (place === "all" || (await loadPlaces()).some((p) => p.id === place && p.isDefault)) return null;
+  const supabase = await createClient();
+  // shortcut: reads every line that came in here, fine up to 10,000 lines at one branch; then make it a database function.
+  const { data, error } = await supabase.from("stock_movements").select("variant_id").eq("location_id", place).gt("qty", 0);
+  if (error) throw new Error(`Couldn't read stock: ${error.message}`);
+  warnIfCut("loadSeenAt", data);
+  return new Set(data.map((r) => r.variant_id as string));
+}
+
 export type StockSummary = {
   sizes: StockSize[];
   /** Total stock value in paisa: at cost for Prem Sir, at selling price for everyone else. */
@@ -225,11 +240,11 @@ export type StockSummary = {
  */
 export async function loadStockSummary(place: PlaceChoice = "all"): Promise<StockSummary | null> {
   if (!(await canSeeStock())) return null;
-  const [sizes, atCost, allCosts] = await Promise.all([loadStockSizes(place), canSeeCosts(), loadAllCosts()]);
+  const [sizes, atCost, allCosts, seen] = await Promise.all([loadStockSizes(place), canSeeCosts(), loadAllCosts(), loadSeenAt(place)]);
   const costs = atCost ? allCosts : null;
   const value = stockValue(sizes.map((s) => ({ onHand: s.onHand, unitPaisa: costs ? (costs.get(s.variantId) ?? null) : s.price })));
   return {
     sizes, value: value.paisa, atCost, unpriced: value.unpriced,
-    low: sizes.filter((s) => s.state === "low"), out: sizes.filter((s) => s.state === "out"),
+    low: sizes.filter((s) => s.state === "low"), out: sizes.filter((s) => s.state === "out" && (!seen || seen.has(s.variantId))),
   };
 }

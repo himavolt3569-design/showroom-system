@@ -6,6 +6,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { NEPAL, type Spot } from "@/lib/validation/shop";
 
 // A small map to place a branch on (T28): tap it and the pin goes there.
+// Without `onPick` it only shows the pin (a branch's own page, T29).
 // Leaflet itself is loaded only once the map is on screen, so the form stays
 // fast for everyone who never opens "More".
 
@@ -16,7 +17,12 @@ const CREDIT = '© <a href="https://www.openstreetmap.org/copyright" target="_bl
 
 const PIN = `<svg viewBox="0 0 24 24" width="36" height="36" fill="currentColor" stroke="white" stroke-width="1.5" aria-hidden="true"><path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3" fill="white" stroke="none"/></svg>`;
 
-export function SpotMap({ spot, onPick, label }: { spot: Spot | null; onPick: (spot: Spot) => void; label: string }) {
+export function SpotMap({ spot, onPick, label }: {
+  spot: Spot | null;
+  /** Left out: only to look at. */
+  onPick?: (spot: Spot) => void;
+  label: string;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const tapped = useRef<Spot | null>(null);
   const [ready, setReady] = useState<{ L: typeof Leaflet; map: Leaflet.Map } | null>(null);
@@ -24,7 +30,7 @@ export function SpotMap({ spot, onPick, label }: { spot: Spot | null; onPick: (s
   const tap = useEffectEvent(({ lat, lng }: Spot) => {
     const at = { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
     tapped.current = at;
-    onPick(at);
+    onPick?.(at);
   });
 
   useEffect(() => {
@@ -36,8 +42,8 @@ export function SpotMap({ spot, onPick, label }: { spot: Spot | null; onPick: (s
       const L = await import("leaflet");
       if (gone || !box.current) return;
       const nepal = L.latLngBounds([NEPAL.south, NEPAL.west], [NEPAL.north, NEPAL.east]);
-      // No wheel zoom: scrolling the form must not get stuck on the map.
-      map = L.map(box.current, { scrollWheelZoom: false, minZoom: 5, maxBounds: nepal }).fitBounds(nepal);
+      // Room around Nepal, or the first view would fill the limit and a drag would snap back.
+      map = L.map(box.current, { minZoom: 5, maxBounds: nepal.pad(0.5) }).fitBounds(nepal);
       map.attributionControl.setPrefix(false);
       L.tileLayer(TILES, { maxZoom: 19, attribution: CREDIT }).addTo(map);
       map.on("click", (event) => {

@@ -8,7 +8,8 @@ import { BackLink } from "../../../suppliers/supplier-ui";
 import { TransferForm } from "./transfer-form";
 
 // New transfer slip (T23): from one place to another, one or more piles.
-// Needs "Move stock". `?from=<place id>&size=<size id>` starts the form there.
+// Needs "Move stock". `?from=<place id>&size=<size id>` starts the form there;
+// `?to=<place id>` says where it goes (a branch's "Send stock", T29).
 
 export default function NewTransferPage({ searchParams }: PageProps<"/inventory/transfers/new">) {
   return (
@@ -55,7 +56,8 @@ async function NewTransfer({ searchParams }: Pick<PageProps<"/inventory/transfer
   }
 
   const from = places.find((p) => p.id === one(params.from)) ?? places.find((p) => p.isDefault) ?? places[0];
-  const to = places.find((p) => p.id !== from.id && p.kind === "showroom") ?? places.find((p) => p.id !== from.id)!;
+  const to = places.find((p) => p.id !== from.id && p.id === one(params.to))
+    ?? places.find((p) => p.id !== from.id && p.kind === "showroom") ?? places.find((p) => p.id !== from.id)!;
   const size = sizes.find((s) => s.variantId === one(params.size));
 
   return (

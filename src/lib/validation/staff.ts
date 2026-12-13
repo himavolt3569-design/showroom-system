@@ -28,6 +28,6 @@ export function checkStaff(form: { fullName?: unknown; email?: unknown; phone?: 
 export const PHOTO_TYPES = ["image/webp", "image/jpeg", "image/png"] as const;
 export const MAX_PHOTO_BYTES = 512 * 1024;
 
-export function isAcceptablePhoto(file: { type: string; size: number }): boolean {
-  return (PHOTO_TYPES as readonly string[]).includes(file.type) && file.size > 0 && file.size <= MAX_PHOTO_BYTES;
+export function isAcceptablePhoto(file: { type: string; size: number }, maxBytes = MAX_PHOTO_BYTES): boolean {
+  return (PHOTO_TYPES as readonly string[]).includes(file.type) && file.size > 0 && file.size <= maxBytes;
 }

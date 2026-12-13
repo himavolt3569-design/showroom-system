@@ -26,7 +26,7 @@ async function NewBranch() {
     <>
       <BackLink href="/branches" text={text.back} />
       <h1 className="mt-1 mb-4 text-title">{text.newTitle}</h1>
-      {allowed ? <ShopForm isAdmin={me.role === "super_admin"} text={text} catalogText={messages.catalog} /> : <ShopClosed why={text.noAccess} />}
+      {allowed ? <ShopForm isAdmin={me.role === "super_admin"} lang={lang} text={text} catalogText={messages.catalog} /> : <ShopClosed why={text.noAccess} />}
     </>
   );
 }

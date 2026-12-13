@@ -22,12 +22,13 @@ const PROBLEM: Record<PhotoProblem, keyof Text> = {
   failed: "photoFailed",
 };
 
-/** Photos are made at most 800px wide (WebP) before they are sent: fast on slow data, under the 1 MB limit. */
-const MAX_WIDTH = 800;
-
-export async function shrinkPhoto(file: File): Promise<File> {
+/**
+ * Photos are made at most 800px wide (WebP) before they are sent: fast on slow
+ * data, under the size limits. Papers stay wider, so they can be read (T29).
+ */
+export async function shrinkPhoto(file: File, maxWidth = 800): Promise<File> {
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, MAX_WIDTH / bitmap.width);
+  const scale = Math.min(1, maxWidth / bitmap.width);
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(bitmap.width * scale);
   canvas.height = Math.round(bitmap.height * scale);
@@ -35,9 +36,17 @@ export async function shrinkPhoto(file: File): Promise<File> {
   if (!context) throw new Error("no canvas");
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.82));
+  const toBlob = (type: string) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.82));
+  let blob = await toBlob("image/webp");
+  if (blob && blob.type !== "image/webp") {
+    // Safari can't write WebP and gives a PNG, far over the limit for a photo. JPEG has no see-through parts: make them white.
+    context.globalCompositeOperation = "destination-over";
+    context.fillStyle = "white";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    blob = await toBlob("image/jpeg");
+  }
   if (!blob) throw new Error("no image");
-  return new File([blob], blob.type === "image/webp" ? "photo.webp" : "photo.png", { type: blob.type });
+  return new File([blob], blob.type === "image/webp" ? "photo.webp" : "photo.jpg", { type: blob.type });
 }
 
 /** Each returns null when it worked, or what went wrong. */

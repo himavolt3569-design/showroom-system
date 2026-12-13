@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
 import { getCurrentUser } from "@/lib/auth";
-import { messagesFor } from "@/lib/i18n";
+import { fill, messagesFor } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { canSeeShops, loadShop } from "@/lib/shops";
 import { isUuid } from "@/lib/staff";
@@ -34,10 +34,10 @@ async function EditBranch({ params, searchParams }: Pick<Props, "params" | "sear
 
   return (
     <>
-      <BackLink href="/branches" text={text.back} />
+      {shop ? <BackLink href={`/branches/${shop.id}`} text={fill(text.backTo, { name: shop.name })} /> : <BackLink href="/branches" text={text.back} />}
       <h1 className="mt-1 mb-4 text-title">{text.editTitle}</h1>
       {mayEdit ? (
-        <ShopForm key={shop.id} shop={shop} isAdmin={isAdmin} photoFailed={photo === "failed"} text={text} catalogText={messages.catalog} />
+        <ShopForm key={shop.id} shop={shop} isAdmin={isAdmin} photoFailed={photo === "failed"} lang={lang} text={text} catalogText={messages.catalog} />
       ) : (
         <ShopClosed why={allowed ? text.adminOnly : text.noAccess} />
       )}

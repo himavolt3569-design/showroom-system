@@ -22,6 +22,11 @@ const PHONE = /^\+?[0-9][0-9 -]{5,18}[0-9]$/;
 const PAN_VAT = /^[0-9]{9}$/;
 const SPOT = /^(\d{1,2}(?:\.\d+)?)\s*,\s*(\d{1,2}(?:\.\d+)?)$/;
 
+/** The most live papers a branch has; the database checks it too. */
+export const MAX_PAPERS = 10;
+/** A paper may be bigger than a photo, to stay readable. Just under Next's 1 MB for a whole form (and the bucket's 1 MB). */
+export const MAX_PAPER_BYTES = 1_000_000;
+
 const tidy = (text: string) => text.trim().replace(/\s+/g, " ");
 
 /** "27.7172, 85.3240", as Google Maps copies it. Null outside Nepal, so numbers the wrong way round are refused. */
@@ -68,6 +73,12 @@ export function checkShop(form: ShopForm): { ok: true; payload: ShopPayload } | 
       pan_vat: panVat || null, lat: spot?.lat ?? null, lng: spot?.lng ?? null, note: note || null,
     },
   };
+}
+
+/** A paper's name, tidied; null when empty or over 60 letters. */
+export function checkDocName(text: string): string | null {
+  const name = tidy(text);
+  return name && name.length <= 60 ? name : null;
 }
 
 /** On first, then A to Z. */

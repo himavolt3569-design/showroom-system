@@ -4,8 +4,9 @@ import { Check, CircleAlert, CircleCheck, LocateFixed } from "lucide-react";
 import Link from "next/link";
 import { startTransition, useActionState, useId, useState } from "react";
 import { More } from "@/components/more";
+import { PlaceSearch } from "@/components/place-search";
 import { SpotMap } from "@/components/spot-map";
-import type { Messages } from "@/lib/i18n";
+import type { Lang, Messages } from "@/lib/i18n";
 import type { Shop } from "@/lib/shops";
 import { parseSpot, spotText, type ShopKind } from "@/lib/validation/shop";
 import { ProductPhoto } from "../inventory/products/product-photo";
@@ -20,13 +21,13 @@ import { KIND_ICON, KindLabel } from "./shop-ui";
 const input =
   "h-12 w-full rounded-control border border-input-border bg-surface px-4 text-body text-charcoal aria-invalid:border-danger md:h-11";
 
-export function ShopForm({ shop, isAdmin, photoFailed = false, text, catalogText }: {
+export function ShopForm({ shop, isAdmin, photoFailed = false, lang, text, catalogText }: {
   /** Left out: add a new one. */
   shop?: Shop;
   isAdmin: boolean;
   /** The branch was just added, but its photo wasn't saved. */
   photoFailed?: boolean;
-  text: Messages["branches"]; catalogText: Messages["catalog"];
+  lang: Lang; text: Messages["branches"]; catalogText: Messages["catalog"];
 }) {
   const [picked, setPicked] = useState<{ file: File; url: string } | null>(null);
   const [preparing, setPreparing] = useState(false);
@@ -188,7 +189,8 @@ export function ShopForm({ shop, isAdmin, photoFailed = false, text, catalogText
             <p id={`${id}-spotHint`} className="text-caption text-text-muted">{text.spotHint}</p>
             {noLocation && <p role="alert" className="text-body-sm text-danger">{text.noLocation}</p>}
           </div>
-          <div className="sm:col-span-2">
+          <div className="flex flex-col gap-2 sm:col-span-2">
+            <PlaceSearch onPick={(at) => setSpot(spotText(at))} lang={lang} text={text} />
             <SpotMap spot={parseSpot(spot)} onPick={(at) => setSpot(spotText(at))} label={text.map} />
           </div>
           <div className="flex flex-col gap-1.5 sm:col-span-2">
@@ -216,7 +218,7 @@ export function ShopForm({ shop, isAdmin, photoFailed = false, text, catalogText
         <button type="submit" disabled={pending || preparing} className={primaryButton}>
           {shop ? (pending ? text.saving : text.save) : pending ? text.creating : text.create}
         </button>
-        <Link href="/branches" className={secondaryButton}>{text.cancel}</Link>
+        <Link href={shop ? `/branches/${shop.id}` : "/branches"} className={secondaryButton}>{text.cancel}</Link>
       </div>
     </form>
   );
