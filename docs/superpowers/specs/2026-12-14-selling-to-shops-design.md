@@ -1,7 +1,7 @@
 # Selling to shops (Phase 2, step A): design
 
 - **Date:** 2026-12-14. **Status:** approved by the developer, 2026-12-14.
-- **Drawings:** not made yet. They come next, before any code.
+- **Drawings:** [PasalPal Selling to shops drawings](https://claude.ai/artifact/VFPwBxBC2MvpRYmNRF25rP), approved 2026-12-14. They are the mockup for these screens.
 - **Rules it follows:** [SPEC-draft.md](../../SPEC-draft.md) section 3; Prem Sir's answers in [client-questions-2026-12-13.md](../../client-questions-2026-12-13.md), with the "if unsure" default where he hasn't answered.
 - **How to read it:** a point marked **(D)** was decided by the developer. One marked **(my call)** was not asked about one by one; it was listed for the developer, who approved the whole design.
 
@@ -135,7 +135,7 @@ Sales and profit count on the day the goods go out. Money counts on the day it c
 | Page | Change |
 |---|---|
 | Dashboard `/` | Total Sales and Profit include shop bills. The Customers card ("Coming in Phase 2") becomes **Shops owe us**, with the late part |
-| Sales `/sales` | New **Received** beside Total Sales. **Payment Methods adds up money received**, so it matches Received and not Total Sales, and gains Cheque |
+| Sales `/sales` | The four cards are Total Sales, **Received**, **Shops owe us** and Profit; the Bills and Pieces counts move to the Bills page (drawings). **Payment Methods adds up money received**, so it matches Received and not Total Sales, and gains Cheque |
 | Bills `/sales/bills` | Shop bills show the shop's name and their state. A filter: All / Counter / Shops |
 | One bill `/sales/S0001` | What is still owed, the two papers to print again, who allowed it over the limit |
 | Bell, daily summary | "Sold Rs 5,000 · Received Rs 2,000". A day with payments but no sales gets one too |

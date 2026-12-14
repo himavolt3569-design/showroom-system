@@ -15,7 +15,7 @@ Each step gets its own design, drawings and plan, and goes live by itself. What 
 ## A. Selling to shops
 
 - [x] **Design** [approved by the developer, 2026-12-14](../docs/superpowers/specs/2026-12-14-selling-to-shops-design.md)
-- [ ] **Drawings** approved (laptop and phone)
+- [x] **Drawings** [approved 2026-12-14](https://claude.ai/artifact/VFPwBxBC2MvpRYmNRF25rP)
 - [ ] **Plan**, with tasks from T32 on, listed here
 
 No code before these three.
