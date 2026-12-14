@@ -159,13 +159,14 @@ Sales and profit count on the day the goods go out. Money counts on the day it c
 - The **Agent** role loses "Collect cash" and gets neither new permission until step B.
 - Every rule is checked in the database, not only on the screen.
 
-## Database (one migration)
+## Database (three migrations, one for each task that can be tested alone)
 
-- **`sales`** gains `shop_id`, `agent_id` (always empty until step B), `credit_days`, `due_on`, `over_limit_by`, `delivered_by`, and the shop's address and PAN as they were. The shop's name and phone go in `customer_name` and `customer_phone`. All are empty on a counter sale.
+- **`sales`** gains `shop_id`, `agent_id` (always empty until step B), `credit_days`, `due_on`, `over_limit_by`, `delivered_by`, `from_account_paisa` (money already on the shop's account that this bill used, so a reprint matches the signed paper), and the shop's address and PAN as they were. The shop's name and phone go in `customer_name` and `customer_phone`. All are empty on a counter sale.
 - **`sale_items`** gains `mrp_paisa` and `price_from` (`typed` | `shop` | `normal`), for shop bills only.
 - **`shop_payments`** (new): shop, kind (`payment` | `given_back`), the bill it was made with (if any), date, amount, method, reference, note, who and when, and one cancel with a reason. Records, so never edited or deleted, like `supplier_payments`.
 - **`sale_payments`** stays for the counter only.
 - **`shops`** gains `price_pct`, `credit_on`, `credit_limit_paisa`, `credit_days`. **`product_variants`** gains `shop_price_paisa` (never above MRP; needs "Change prices"). **`company_settings`** gains `shop_pct`, default 25.
+- **Saving twice makes one:** the screen gives each bill and payment its id, so pressing Save again after the internet drops finds the first one.
 - **`save_shop_bill(p)`** works out every price, total, batch and limit itself, and refuses with `price_changed` when the screen was out of date. It locks the shop first, so two bills at once can't both fit under the limit. **`save_sale()` is not touched.**
 - Functions to take and cancel a payment, give money back, set a shop's credit, set its percentage, and set the normal percentage. `cancel_sale()` also locks the shop.
 - One function gives each shop's and each bill's balance, and every page uses it.

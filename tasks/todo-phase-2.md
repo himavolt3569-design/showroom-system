@@ -16,9 +16,17 @@ Each step gets its own design, drawings and plan, and goes live by itself. What 
 
 - [x] **Design** [approved by the developer, 2026-12-14](../docs/superpowers/specs/2026-12-14-selling-to-shops-design.md)
 - [x] **Drawings** [approved 2026-12-14](https://claude.ai/artifact/VFPwBxBC2MvpRYmNRF25rP)
-- [ ] **Plan**, with tasks from T32 on, listed here
+- [ ] **Plan** approved by the developer: [written 2026-12-14](../docs/superpowers/plans/2026-12-14-selling-to-shops.md), waiting for the yes
+- [ ] **T32. Prices and credit in the database.** Done when every price rule and permission passes its SQL check.
+- [ ] **T33. Bills, payments and balances in the database.** Done when oldest-first, a cancelled bill's money and the limit pass their SQL checks, and the counter's own checks still pass.
+- [ ] **T34. Setting prices and credit.** Done when Prem Sir can set the normal percentage, a shop's own, a product's price for shops, and a shop's credit.
+- [ ] **T35. Making a bill for a shop.** Done when the office sells 10 Harpic, part cash and part baki, on a laptop and a phone, and a bill over the limit is stopped.
+- [ ] **T36. The two papers, and one bill's page.** Done when both print on A4 and the developer has the Bill for the accountant.
+- [ ] **T37. What a shop owes.** Done when a later payment lowers it, oldest bill first, and a wrong payment can be cancelled.
+- [ ] **T38. Sold and received.** Done when every money page shows both, and they differ by the baki.
+- [ ] **T39. Check everything and go live.** Done when all tests pass, both guides have a "Selling to shops" part, and the live site has it.
 
-No code before these three.
+No code before the design, the drawings and the plan are approved.
 
 ## Part 1: Shops and showrooms
 
