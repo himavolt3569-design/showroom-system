@@ -14,7 +14,7 @@ Each step gets its own design, drawings and plan, and goes live by itself. What 
 
 ## A. Selling to shops
 
-- [ ] **Design** approved by the developer
+- [x] **Design** [approved by the developer, 2026-12-14](../docs/superpowers/specs/2026-12-14-selling-to-shops-design.md)
 - [ ] **Drawings** approved (laptop and phone)
 - [ ] **Plan**, with tasks from T32 on, listed here
 

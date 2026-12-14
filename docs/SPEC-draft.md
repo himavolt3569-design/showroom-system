@@ -73,7 +73,7 @@ His example for one item with **MRP Rs 200** (all percentages editable). **All p
   Example: bought at Rs 50, sold at Rs 70 → Rs 20 profit, **40%**.
 - **Overall:** Overall profit % = total profit ÷ total cost × 100 (weighted across all products sold). Shown with the total Rs profit.
 - **Labelled "profit on cost"** everywhere, so it's never confused with the "% of MRP" used for commissions. (40% on cost = 28.6% of the selling price.)
-- **Company profit** = money received − product cost − agent commission. **Super Admin only.**
+- **Company profit** = sales − product cost − agent commission, counted on the day the goods are sold, also when the shop pays later. Money received, and what shops still owe, are shown separately. **Super Admin only.** (Changed 2026-12-14, developer; it said "money received" before.)
 - **Shops see their own profit.** For items they bought from us, their cost is the price they paid. For other companies' items, it's the cost they enter.
 
 ### Selling and payment
