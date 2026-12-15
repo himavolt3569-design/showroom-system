@@ -3,7 +3,7 @@ import { clearTestRows } from "./test-rows";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 // T9 checks: Super Admin adds a product with 2 sizes and quantity prices
-// (Harpic: 2 for Rs 280, 3 for Rs 400); the form refuses a price above MRP;
+// (Harpic: 2 for Rs 280, 3 for Rs 400); the form refuses a discount of 100% or more;
 // removing a size on the edit page deletes it; deleting a product moves it to
 // Deleted items; staff who may only see products get a read-only page, and
 // staff who may edit but not change prices get locked price fields.
@@ -87,14 +87,16 @@ test("Super Admin adds a product with 2 sizes and quantity prices", async ({ pag
   await page.getByRole("option", { name: "Bottle" }).click();
   await expect(first.getByRole("combobox", { name: "Sold by" })).toHaveText("Bottle");
   await first.getByLabel("MRP (Rs)").fill("160");
-  await first.getByLabel("Selling price (Rs)").fill("150");
-  await expect(first.getByText("6.3% off MRP")).toBeVisible();
+  // No discount: the counter sells at MRP.
+  await expect(first.getByText("Customer pays Rs 160")).toBeVisible();
+  await first.getByLabel("Discount % (off MRP)").fill("6.25");
+  await expect(first.getByText("Customer pays Rs 150")).toBeVisible();
 
-  // Wrong first: a price above MRP is refused, and nothing is saved.
-  await first.getByLabel("Selling price (Rs)").fill("170");
+  // Wrong first: a discount of 100% or more is refused, and nothing is saved.
+  await first.getByLabel("Discount % (off MRP)").fill("120");
   await page.getByRole("button", { name: "Save product" }).click();
-  await expect(first.getByText("The selling price can't be above the MRP.")).toBeVisible();
-  await first.getByLabel("Selling price (Rs)").fill("150");
+  await expect(first.getByText("Type the discount as a %, from 0 to 99.99.")).toBeVisible();
+  await first.getByLabel("Discount % (off MRP)").fill("6.25");
 
   await more(first);
   await first.getByRole("button", { name: "Add a quantity price" }).click();
@@ -118,8 +120,8 @@ test("Super Admin adds a product with 2 sizes and quantity prices", async ({ pag
   await expect(second.getByLabel("Size (optional)", { exact: true })).toHaveValue("1L");
   // Picking a size also sets how it is sold: "1L" → Litre.
   await expect(second.getByRole("combobox", { name: "Sold by" })).toHaveText("Litre");
-  await second.getByLabel("MRP (Rs)").fill("300");
-  await second.getByLabel("Selling price (Rs)").fill("280");
+  await second.getByLabel("MRP (Rs)").fill("320");
+  await second.getByLabel("Discount % (off MRP)").fill("12.5");
 
   // A photo of his own product from the device: previewed now, saved with the product.
   const png = await page.evaluate(() => {
@@ -155,7 +157,7 @@ test("Super Admin adds a product with 2 sizes and quantity prices", async ({ pag
   expect(data!.photo_credit).toBeNull();
   expect(sizes.map((s) => s.code)).toEqual([`${data!.code}-1`, `${data!.code}-2`]);
   expect(sizes[0]).toMatchObject({ size: "500ml", unit: "bottle", mrp_paisa: 16000, price_paisa: 15000, qty_prices: [{ qty: 2, price: 28000 }, { qty: 3, price: 40000 }] });
-  expect(sizes[1]).toMatchObject({ size: "1L", unit: "litre", mrp_paisa: 30000, price_paisa: 28000, qty_prices: [] });
+  expect(sizes[1]).toMatchObject({ size: "1L", unit: "litre", mrp_paisa: 32000, price_paisa: 28000, qty_prices: [] });
 
   // It shows in the list with its price range, and the category counts it.
   await page.goto("/inventory/products?view=list");
@@ -256,7 +258,7 @@ test("stock typed on the product form can be sold at once; saving again doesn't 
   const first = sizeCard(page, 0);
   await first.getByLabel("Size (optional)", { exact: true }).fill("Small");
   await first.getByLabel("MRP (Rs)").fill("25");
-  await first.getByLabel("Selling price (Rs)").fill("20");
+  await first.getByLabel("Discount % (off MRP)").fill("20");
 
   // An expiry date needs a batch number; nothing is saved until it is right.
   await first.getByLabel("Stock now (Piece)").fill("45");

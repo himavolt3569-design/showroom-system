@@ -14,7 +14,7 @@ import { formatRs } from "@/lib/format";
 import type { PhotoCredit } from "@/lib/photo-search";
 import { fill, type Messages } from "@/lib/i18n";
 import { profitOnCost } from "@/lib/profit";
-import { bestPrice, compareSizes, discountPct, PACK_UNITS, paisaToRs, rsToPaisa, UNITS, unitFromSize, type Unit } from "@/lib/product-rules";
+import { bestPrice, compareSizes, discountText, PACK_UNITS, paisaToRs, paisaToText, priceAfterDiscount, rsToPaisa, UNITS, unitFromSize, type Unit } from "@/lib/product-rules";
 import { emptySize, type ProductForm as Form, type ProductProblem, type SizeForm, type SizeProblem } from "@/lib/validation/product";
 import { pickOrAddBrand, pickOrAddCategory, pickOrAddSubCategory, type PickResult } from "../categories/actions";
 import { primaryButton, secondaryButton } from "../../settings/staff/staff-ui";
@@ -431,7 +431,14 @@ function SizeCard({ index, size, code, problems, canPrice, showCost, canStock, d
   const unit = size.unit as Unit;
   const mrp = rsToPaisa(size.mrp);
   const price = rsToPaisa(size.price);
-  const off = discountPct(Number.isFinite(mrp) ? mrp : null, Number.isFinite(price) ? price : null);
+  // The counter sells at MRP minus the discount (developer, 2026-12-15). The
+  // price is worked out only when MRP or the discount is typed, so a saved one stays to the paisa.
+  const discount = size.discount ?? discountText(mrp, price);
+  const priceFor = (mrpText: string, discountText: string) => {
+    const paisa = rsToPaisa(mrpText);
+    const p = priceAfterDiscount(paisa !== null && Number.isFinite(paisa) ? paisa : null, discountText);
+    return p === null ? "" : Number.isNaN(p) ? "?" : paisaToText(p); // "?": the form then says the discount is wrong
+  };
   const profit = showCost ? profitOnCost(rsToPaisa(size.cost ?? ""), price) : null;
   const sets = size.qtyPrices
     .map((q) => ({ qty: Number(q.qty), price: rsToPaisa(q.price) ?? NaN }))
@@ -575,22 +582,28 @@ function SizeCard({ index, size, code, problems, canPrice, showCost, canStock, d
             autoComplete="off"
             value={size.mrp}
             disabled={!canPrice}
-            onChange={(e) => onChange({ mrp: e.target.value })}
+            onChange={(e) => onChange({ mrp: e.target.value, price: priceFor(e.target.value, discount) })}
             aria-invalid={has("badMrp", "priceNeedsMrp")}
             className={input}
           />
         </Field>
-        <Field id={field("price")} label={text.price} hint={off ? fill(text.off, { pct: off }) : undefined}>
+        <Field id={field("discount")} label={text.discount}>
           <input
-            id={field("price")}
+            id={field("discount")}
             inputMode="decimal"
             autoComplete="off"
-            value={size.price}
+            placeholder="0"
+            value={discount}
             disabled={!canPrice}
-            onChange={(e) => onChange({ price: e.target.value })}
+            onChange={(e) => onChange({ discount: e.target.value, price: priceFor(size.mrp, e.target.value) })}
             aria-invalid={has("badPrice", "priceAboveMrp")}
             className={input}
           />
+          {price !== null && price > 0 && (
+            <p className="text-caption font-semibold text-charcoal">{fill(text.customerPays, { rs: formatRs(paisaToRs(price)) })}</p>
+          )}
+          {/* Saved before discounts: an MRP but no price. Typing a discount (0 too) gives it one. */}
+          {price === null && mrp !== null && mrp > 0 && <p className="text-caption text-text-muted">{text.noPrice}</p>}
           {/* Profit on cost (spec: "Profit"), never "% of MRP". Only on Prem Sir's form. */}
           {profit && (
             <p className={`text-caption font-semibold ${profit.profit < 0 ? "text-danger" : "text-good"}`}>
