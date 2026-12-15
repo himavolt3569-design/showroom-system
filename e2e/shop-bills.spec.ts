@@ -22,6 +22,11 @@ import { clearTestRows } from "./test-rows";
 //   - Two bills at once, each inside the limit but not both: one saves, the
 //     other is over the limit (Review Focus 2).
 //   - Someone with only "Make sales" has no New bill and no access.
+// T36: the two papers (window.print is counted, not opened).
+//   - Saving prints 2 Bills and 2 Slips once, not COPY; the slip has no price.
+//   - A reload doesn't print again.
+//   - A reprint says COPY and keeps the old baki after a later payment.
+//   - 40 items make a PDF of more than one page (laptop).
 // Shops are never deleted and names never freed: each run has its own names,
 // and clearTestRows() switches them off.
 
@@ -242,7 +247,7 @@ test("the office sells 10 to a shop, part cash, part baki", async ({ page }) => 
 
   const before = await stockLeft();
   await saveButton(page).click();
-  await expect(page).toHaveURL(/\/sales\/S\d{4,}\?print=1$/, { timeout: 45_000 });
+  await expect(page).toHaveURL(/\/sales\/S\d{4,}(\?print=1)?$/, { timeout: 45_000 });
   expect(await stockLeft()).toBe(before - 10);
   expect(await owes()).toBe(100000);
   const code = page.url().match(/S\d+/)![0];
@@ -260,7 +265,7 @@ test("over the limit", async ({ page, browser, isMobile }) => {
   await expect(saveButton(page)).toBeDisabled();
   await page.getByRole("checkbox", { name: /Allow over the limit/ }).check();
   await saveButton(page).click();
-  await expect(page).toHaveURL(/\/sales\/S\d{4,}\?print=1$/, { timeout: 45_000 });
+  await expect(page).toHaveURL(/\/sales\/S\d{4,}(\?print=1)?$/, { timeout: 45_000 });
   const { data } = await db.from("sales").select("over_limit_by").eq("code", page.url().match(/S\d+/)![0]).single<{ over_limit_by: string | null }>();
   expect(data?.over_limit_by).not.toBeNull();
 
@@ -292,7 +297,7 @@ test("a late shop", async ({ page, isMobile }) => {
   await expect(page.getByRole("note").filter({ hasText: `bill ${old!.code}` })).toContainText("You can still make this bill.");
   const bills = await liveBills();
   await saveButton(page).click();
-  await expect(page).toHaveURL(/\/sales\/S\d{4,}\?print=1$/, { timeout: 45_000 });
+  await expect(page).toHaveURL(/\/sales\/S\d{4,}(\?print=1)?$/, { timeout: 45_000 });
   expect(await liveBills()).toBe(bills + 1);
 });
 
@@ -310,7 +315,7 @@ test("the price changes while the bill is open", async ({ page, isMobile }) => {
   await expect(page.getByRole("textbox", { name: `Pieces of ${billItem}` })).toHaveValue("1");
   await expect(page.getByText("28% off MRP").filter({ visible: true }).first()).toBeVisible();
   await saveButton(page).click();
-  await expect(page).toHaveURL(/\/sales\/S\d{4,}\?print=1$/, { timeout: 45_000 });
+  await expect(page).toHaveURL(/\/sales\/S\d{4,}(\?print=1)?$/, { timeout: 45_000 });
   const { data } = await db.from("sales").select("total_paisa").eq("code", page.url().match(/S\d+/)![0]).single();
   expect(data).toEqual({ total_paisa: 14400 });
   await setShop({ price_pct: 25 });
@@ -334,7 +339,7 @@ test("saved twice", async ({ page, isMobile }) => {
 
   await page.unrouteAll({ behavior: "wait" });
   await saveButton(page).click();
-  await expect(page).toHaveURL(/\/sales\/S\d{4,}\?print=1$/, { timeout: 45_000 });
+  await expect(page).toHaveURL(/\/sales\/S\d{4,}(\?print=1)?$/, { timeout: 45_000 });
   expect(await liveBills()).toBe(bills + 1);
 });
 
@@ -378,4 +383,128 @@ test("a salesman can't make a shop bill", async ({ browser, isMobile }) => {
   await expect(staff.getByText("You can't make bills for shops.", { exact: false })).toBeVisible();
   await staff.context().close();
   await setStaffSwitch("sales.create", null);
+});
+
+// ---------------------------------------------------------------- T36: the two papers
+
+/** Counts window.print() instead of opening the print window. Runs again on each load. */
+async function stubPrint(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __prints: number; print: () => void };
+    w.__prints = 0;
+    w.print = () => void w.__prints++;
+  });
+}
+const prints = (page: Page) => page.evaluate(() => (window as unknown as { __prints: number }).__prints);
+const papers = (page: Page) => page.locator("#shop-print [data-paper]");
+let paperCode = "";
+
+test("both papers", async ({ page }) => {
+  await setShop({ price_pct: 25, credit_limit_paisa: 2000000 });
+  await stubPrint(page);
+  await logInAsAdmin(page);
+  await startBill(page, 10);
+  await page.getByRole("region", { name: "Bill (1 items, 10 pieces)" }).getByRole("textbox", { name: "Amount (Rs)" }).fill("500");
+  await page.getByRole("textbox", { name: "Goods taken by (optional)" }).fill("Ram Thapa, driver");
+  await saveButton(page).click();
+
+  // Saving prints once, 2 Bills and 2 Slips, not COPY; then `print` leaves the address.
+  await expect(page).toHaveURL(/\/sales\/S\d{4,}$/, { timeout: 45_000 });
+  paperCode = page.url().match(/S\d+/)![0];
+  await expect.poll(() => prints(page)).toBe(1);
+  expect(await papers(page).evaluateAll((list) => list.map((p) => p.getAttribute("data-paper")))).toEqual(["bill", "bill", "slip", "slip"]);
+  const bill = (await papers(page).first().textContent()) ?? "";
+  const slip = (await papers(page).last().textContent()) ?? "";
+  for (const text of [bill, slip]) {
+    expect(text).not.toContain("COPY");
+    expect(text).toContain(billShop);
+    expect(text).toContain("Ram Thapa, driver");
+  }
+  expect(bill).toContain(`No. ${paperCode}`);
+  expect(bill).toMatch(/MRP.*Shop's price/);
+  expect(bill).toContain("200.00"); // MRP
+  expect(bill).toContain("1,500.00"); // total
+  expect(bill).toMatch(/Paid now500\.00/);
+  expect(bill).toMatch(/Baki \(still to pay\)1,000\.00/);
+  expect(bill).toContain("Pay by");
+  expect(slip).toContain(`For bill ${paperCode}`);
+  expect(slip).toMatch(/Total pieces10/);
+  for (const word of ["Rs", "MRP", "150.00", "1,500", "Baki", "Paid"]) expect(slip).not.toContain(word);
+
+  // The page: the shop as a link, MRP beside the price, what it still owes.
+  await expect(page.getByRole("main").getByRole("link", { name: billShop })).toHaveAttribute("href", `/branches/${billShopId}`);
+  await expect(page.getByText("MRP Rs 200").filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText("Baki on the bill")).toBeVisible();
+  await expect(page.getByText("Still owed today")).toBeVisible();
+});
+
+test("a reload doesn't print again", async ({ page }) => {
+  await stubPrint(page);
+  await logInAsAdmin(page);
+  await page.goto(`/sales/${paperCode}`);
+  await expect(page.getByRole("heading", { name: "Papers", level: 2 })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  expect(await prints(page)).toBe(0);
+});
+
+test("a reprint says COPY and keeps the old baki after a later payment", async ({ page }) => {
+  await owes(); // logs adminApi in
+  const today = new Date(Date.now() + (5 * 60 + 45) * 60_000).toISOString().slice(0, 10);
+  const { error } = await adminApi!.rpc("save_shop_payment", {
+    p: { id: crypto.randomUUID(), shop_id: billShopId, paid_on: today, amount_paisa: 30000, method: "cash" },
+  });
+  if (error) throw new Error(error.message);
+
+  await stubPrint(page);
+  await logInAsAdmin(page);
+  await page.goto(`/sales/${paperCode}`);
+  await page.getByRole("button", { name: "Print bill" }).click();
+  await expect.poll(() => prints(page)).toBe(1);
+  await expect(papers(page)).toHaveCount(1);
+  const bill = (await papers(page).first().textContent()) ?? "";
+  expect(bill).toContain("COPY");
+  expect(bill).toMatch(/Baki \(still to pay\)1,000\.00/);
+
+  await page.getByRole("button", { name: "Print delivery slip" }).click();
+  await expect.poll(() => prints(page)).toBe(2);
+  await expect(papers(page)).toHaveAttribute("data-paper", "slip");
+  await expect(papers(page)).toContainText("COPY");
+});
+
+test("40 items print over several pages", async ({ page, isMobile }) => {
+  test.skip(isMobile, "The PDF is made once, on the laptop.");
+  // 40 sizes, one of each at Company, billed through the database (the screen is T35's).
+  const { data: cat } = await db.rpc("pick_or_add_category", { p_name: "E2E Shop Shelf" });
+  const { data: made } = await db.from("products").insert({ name: `E2E Long ${run}`, category_id: (cat as { id: string }).id }).select("id").single<{ id: string }>();
+  const { data: sizes } = await db.from("product_variants")
+    .insert(Array.from({ length: 40 }, (_, i) => ({ product_id: made!.id, size: `${i + 1} pack`, unit: "piece", sort: i, mrp_paisa: 20000, price_paisa: 20000 })))
+    .select("id");
+  const ids = (sizes as { id: string }[]).map((s) => s.id);
+  await db.from("stock_movements").insert(ids.map((id) => ({ location_id: companyId, variant_id: id, qty: 1, kind: "in" })));
+  await owes();
+  const { data: money } = await adminApi!.rpc("shop_balances", { p_shop: billShopId });
+  const account = Number((money as { account_paisa: number }[])[0].account_paisa);
+  const total = 40 * 15000;
+  const { data: saved, error } = await adminApi!.rpc("save_shop_bill", {
+    p: {
+      id: crypto.randomUUID(), shop_id: billShopId, lines: ids.map((id) => ({ variant_id: id, qty: 1 })),
+      payments: [{ method: "cash", amount_paisa: total - Math.min(account, total) }],
+      expected_total_paisa: total, expected_account_paisa: account,
+    },
+  });
+  if (error) throw new Error(error.message);
+
+  await logInAsAdmin(page);
+  await page.goto(`/sales/${(saved as { code: string }).code}`);
+  await expect(papers(page)).toHaveCount(1);
+  // The signature box and each row can't be cut in two; the column names repeat.
+  expect(await page.locator("#shop-print [data-sign]").evaluate((el) => getComputedStyle(el).breakInside)).toBe("avoid");
+  expect(await page.locator("#shop-print tbody tr").first().evaluate((el) => getComputedStyle(el).breakInside)).toBe("avoid");
+  await expect(page.locator("#shop-print thead")).toHaveCount(1);
+  const pdf = await page.pdf({ format: "A4" });
+  const pages = pdf.toString("latin1").match(/\/Type\s*\/Page\b/g) ?? [];
+  expect(pages.length).toBeGreaterThan(1);
+  if (process.env.E2E_PDF_DIR) (await import("node:fs")).writeFileSync(`${process.env.E2E_PDF_DIR}/long-bill.pdf`, pdf);
 });

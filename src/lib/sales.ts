@@ -8,6 +8,7 @@ import { loadPeopleNames } from "./purchases";
 import type { ReceiptData, SetPart } from "./receipt-rules";
 import type { TrendRow } from "./dashboard-rules";
 import { PAY_METHODS, type CounterItem, type PayMethod } from "./sale-rules";
+import { SHOP_METHODS, type PriceFrom, type ShopMethod } from "./shop-bill-rules";
 import { loadPlaceNames } from "./stock";
 import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
@@ -181,6 +182,18 @@ export type SaleLine = {
   line: number;
   expiredReason: string | null;
   batches: { batchNo: string | null; expiresOn: string | null; qty: number }[];
+  /** Shop bills (T33): the MRP when it was sold, and where the shop's price came from. Null on counter sales. */
+  mrp: number | null;
+  priceFrom: PriceFrom | null;
+};
+
+/** A shop bill's own part (T36). The paper's numbers are as they were when it was made. */
+export type SaleShop = {
+  id: string; address: string | null; pan: string | null; owner: string | null; deliveredBy: string | null; dueOn: string;
+  /** As on the signed paper: payments made with the bill count even if cancelled since. */
+  fromAccount: number; paidNow: { method: ShopMethod; amount: number }[]; bakiThen: number;
+  /** Today. Null: cancelled, or the person may not see shops' money. */
+  stillOwed: number | null; lateDays: number; allowedByName: string | null;
 };
 
 export type SaleDetail = {
@@ -207,6 +220,8 @@ export type SaleDetail = {
   cancelReason: string | null;
   payments: { method: PayMethod; amount: number }[];
   lines: SaleLine[];
+  /** Null: a counter sale. */
+  shop: SaleShop | null;
 };
 
 type SaleFull = {
@@ -215,10 +230,13 @@ type SaleFull = {
   vat_charged: boolean; vat_paisa: number | string; cash_received_paisa: number | string | null; change_paisa: number | string;
   customer_name: string | null; customer_phone: string | null; note: string | null; sold_by: string | null;
   cancelled_at: string | null; cancelled_by: string | null; cancel_reason: string | null;
+  shop_id: string | null; due_on: string | null; over_limit_by: string | null; delivered_by: string | null;
+  from_account_paisa: number | string | null; customer_address: string | null; customer_pan: string | null;
   sale_payments: { method: PayMethod; amount_paisa: number | string }[];
   sale_items: {
     id: string; variant_id: string; qty: number; price_paisa: number | string; typed_price_paisa: number | string | null;
     sets_used: SetPart[]; line_paisa: number | string; expired_reason: string | null; sort: number;
+    mrp_paisa: number | string | null; price_from: PriceFrom | null;
   }[];
 };
 
@@ -230,7 +248,7 @@ type SaleFull = {
 export async function loadSale(by: { id: string } | { code: string }): Promise<SaleDetail | null> {
   const supabase = await createClient();
   const query = supabase.from("sales").select(
-    "id, code, created_at, location_id, subtotal_paisa, discount_paisa, discount_pct, total_paisa, vat_charged, vat_paisa, cash_received_paisa, change_paisa, customer_name, customer_phone, note, sold_by, cancelled_at, cancelled_by, cancel_reason, sale_payments(method, amount_paisa), sale_items(id, variant_id, qty, price_paisa, typed_price_paisa, sets_used, line_paisa, expired_reason, sort)",
+    "id, code, created_at, location_id, subtotal_paisa, discount_paisa, discount_pct, total_paisa, vat_charged, vat_paisa, cash_received_paisa, change_paisa, customer_name, customer_phone, note, sold_by, cancelled_at, cancelled_by, cancel_reason, shop_id, due_on, over_limit_by, delivered_by, from_account_paisa, customer_address, customer_pan, sale_payments(method, amount_paisa), sale_items(id, variant_id, qty, price_paisa, typed_price_paisa, sets_used, line_paisa, expired_reason, sort, mrp_paisa, price_from)",
   );
   const { data, error } = await ("id" in by ? query.eq("id", by.id) : query.eq("code", by.code)).maybeSingle();
   if (error) throw new Error(`Couldn't read the sale: ${error.message}`);
@@ -242,7 +260,7 @@ export async function loadSale(by: { id: string } | { code: string }): Promise<S
   // its own ledger lines are read with the secret key: sellers may not see
   // the stock ledger, but they may see what they sold.
   const admin = createAdminClient();
-  const [ledger, places, people, names, picture] = await Promise.all([
+  const [ledger, places, people, names, picture, shop] = await Promise.all([
     items.length
       ? admin.from("stock_movements").select("sale_item_id, qty, product_batches(batch_no, expires_on)").in("sale_item_id", items.map((i) => i.id)).lt("qty", 0)
       : Promise.resolve({ data: [], error: null }),
@@ -250,6 +268,7 @@ export async function loadSale(by: { id: string } | { code: string }): Promise<S
     loadPeopleNames([s.sold_by, s.cancelled_by]),
     loadSizeNames(),
     loadPictures(),
+    s.shop_id ? loadSaleShop(s, s.shop_id) : Promise.resolve(null),
   ]);
   if (ledger.error) throw new Error(`Couldn't read the sale's batches: ${ledger.error.message}`);
   const batches = new Map<string, SaleLine["batches"]>();
@@ -300,8 +319,48 @@ export async function loadSale(by: { id: string } | { code: string }): Promise<S
         line: Number(i.line_paisa),
         expiredReason: i.expired_reason,
         batches: batches.get(i.id) ?? [],
+        mrp: i.mrp_paisa === null ? null : Number(i.mrp_paisa),
+        priceFrom: i.price_from,
       };
     }),
+    shop,
+  };
+}
+
+/** A shop bill's part of loadSale(). Its own payments and the shop's owner are read with the secret key, as its ledger lines are. */
+async function loadSaleShop(s: SaleFull, shopId: string): Promise<SaleShop> {
+  const admin = createAdminClient();
+  const supabase = await createClient();
+  const [paid, owner, people, balance] = await Promise.all([
+    admin.from("shop_payments").select("method, amount_paisa").eq("sale_id", s.id).eq("kind", "payment"),
+    admin.from("shops").select("contact_name").eq("id", shopId).maybeSingle<{ contact_name: string | null }>(),
+    loadPeopleNames([s.over_limit_by]),
+    // Empty for a cancelled bill, and for someone who may not see shops' money.
+    supabase.rpc("shop_bill_balances", { p_shop: shopId }),
+  ]);
+  if (paid.error) throw new Error(`Couldn't read the bill's payments: ${paid.error.message}`);
+  if (owner.error) throw new Error(`Couldn't read the shop: ${owner.error.message}`);
+  if (balance.error) throw new Error(`Couldn't read what the bill still owes: ${balance.error.message}`);
+  const rows = paid.data as { method: ShopMethod; amount_paisa: number | string }[];
+  const paidNow = SHOP_METHODS.flatMap((m) => {
+    const sum = rows.filter((p) => p.method === m).reduce((t, p) => t + Number(p.amount_paisa), 0);
+    return sum > 0 ? [{ method: m, amount: sum }] : [];
+  });
+  const fromAccount = Number(s.from_account_paisa ?? 0);
+  const mine = (balance.data as { sale_id: string; still_owed_paisa: number | string; late_days: number }[]).find((b) => b.sale_id === s.id);
+  return {
+    id: shopId,
+    address: s.customer_address,
+    pan: s.customer_pan,
+    owner: owner.data?.contact_name ?? null,
+    deliveredBy: s.delivered_by,
+    dueOn: s.due_on ?? "",
+    fromAccount,
+    paidNow,
+    bakiThen: Number(s.total_paisa) - fromAccount - paidNow.reduce((t, p) => t + p.amount, 0),
+    stillOwed: mine ? Number(mine.still_owed_paisa) : null,
+    lateDays: mine?.late_days ?? 0,
+    allowedByName: s.over_limit_by ? (people.get(s.over_limit_by) ?? null) : null,
   };
 }
 

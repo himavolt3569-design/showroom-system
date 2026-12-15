@@ -3,9 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
+import { ShopPapers } from "@/components/shop-papers";
 import { formatDay, formatWhen } from "@/lib/dates";
 import { parseDay } from "@/lib/expiry";
-import { fill, messagesFor } from "@/lib/i18n";
+import { fill, messagesFor, type Messages } from "@/lib/i18n";
 import { getDates } from "@/lib/i18n-server";
 import { loadPrinterSwitches } from "@/lib/labels";
 import { can } from "@/lib/permissions";
@@ -24,17 +25,20 @@ import { PrintAgain } from "./print-again";
 // from the sales list, the counter, or a receipt's QR (`/sales/S0001`).
 // Readable by whoever may read the sale (RLS): its seller, "Cancel sales"
 // and Super Admin; anyone else gets "not found".
+// A shop bill (T36) shows its shop, what it still owes, its "pay by" date
+// and who allowed it over the limit, MRP beside each price, and the Bill and
+// Delivery Slip instead of the receipt. After Save it opens with ?print=1.
 
-export default function SalePage({ params }: PageProps<"/sales/[id]">) {
+export default function SalePage({ params, searchParams }: PageProps<"/sales/[id]">) {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <SaleContent params={params} />
+      <SaleContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function SaleContent({ params }: Pick<PageProps<"/sales/[id]">, "params">) {
-  const [{ id }, dates, canCancel] = await Promise.all([params, getDates(), can("sales.cancel")]);
+async function SaleContent({ params, searchParams }: Pick<PageProps<"/sales/[id]">, "params" | "searchParams">) {
+  const [{ id }, query, dates, canCancel] = await Promise.all([params, searchParams, getDates(), can("sales.cancel")]);
   const messages = messagesFor(dates.lang);
   const text = messages.sales;
   const code = decodeURIComponent(id).toUpperCase();
@@ -45,6 +49,8 @@ async function SaleContent({ params }: Pick<PageProps<"/sales/[id]">, "params">)
   if (!sale) notFound();
   const [receipt, printers] = await Promise.all([receiptOf(sale, messages.stock.oneSize), loadPrinterSwitches()]);
   const cancelled = sale.cancelledAt !== null;
+  const shop = sale.shop;
+  const shopText = messages.shopSale;
 
   const sizeName = (l: SaleLine) => `${l.productName} · ${l.size ?? messages.stock.oneSize}`;
   // Each batch the line was sold from, on its own line: "B12 · Exp 19 Jan 2027 (3)".
@@ -65,6 +71,7 @@ async function SaleContent({ params }: Pick<PageProps<"/sales/[id]">, "params">)
     <>
       {l.typedPrice !== null && <span className="block text-caption text-text-muted">{fill(text.typedFrom, { price: rs(l.price) })}</span>}
       {l.expiredReason && <span className="block text-caption text-danger">{fill(text.expiredSold, { reason: l.expiredReason })}</span>}
+      {l.mrp !== null && <span className="block text-caption text-text-muted">{fill(messages.shopBill.mrp, { amount: rs(l.mrp) })}</span>}
     </>
   );
 
@@ -74,9 +81,17 @@ async function SaleContent({ params }: Pick<PageProps<"/sales/[id]">, "params">)
       <div className="mt-1 mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-title">{fill(text.saleTitle, { code: sale.code })}</h1>
-          <p className="text-body-sm text-text-muted">{fill(text.soldAt, { place: sale.placeName, when: formatWhen(sale.createdAt, dates) })}</p>
+          <p className="text-body-sm text-text-muted">
+            {shop && (
+              <>
+                <Link href={`/branches/${shop.id}`} className="font-semibold text-green hover:underline">{sale.customerName}</Link>
+                {" · "}
+              </>
+            )}
+            {fill(text.soldAt, { place: sale.placeName, when: formatWhen(sale.createdAt, dates) })}
+          </p>
         </div>
-        <SaleStatus cancelled={cancelled} text={text} />
+        {shop && !cancelled && shop.stillOwed !== null ? <ShopStatus owed={shop.stillOwed} late={shop.lateDays > 0} text={shopText} /> : <SaleStatus cancelled={cancelled} text={text} />}
       </div>
 
       {cancelled && (
@@ -166,6 +181,38 @@ async function SaleContent({ params }: Pick<PageProps<"/sales/[id]">, "params">)
             </dl>
           </section>
 
+          {shop ? (
+            <section aria-labelledby="sale-money" className="mt-4 rounded-card bg-surface p-4 shadow-card md:p-5">
+              <h2 id="sale-money" className="text-heading">{shopText.moneyTitle}</h2>
+              <dl className="mt-2 grid max-w-md gap-2 text-body-sm">
+                {shop.fromAccount > 0 && <div className="flex justify-between gap-3"><dt className="text-text-muted">{messages.shopPaper.fromAccount}</dt><dd>{rs(shop.fromAccount)}</dd></div>}
+                {shop.paidNow.map((p) => (
+                  <div key={p.method} className="flex justify-between gap-3">
+                    <dt className="text-text-muted">{messages.shopPaper.paidNow} · {messages.shopBill.methods[p.method]}</dt>
+                    <dd className="font-semibold">{rs(p.amount)}</dd>
+                  </div>
+                ))}
+                <div className="flex justify-between gap-3"><dt className="text-text-muted">{shopText.bakiThen}</dt><dd className="font-semibold">{rs(shop.bakiThen)}</dd></div>
+                {shop.bakiThen > 0 && parseDay(shop.dueOn) && (
+                  <div className="flex justify-between gap-3"><dt className="text-text-muted">{messages.shopPaper.payBy}</dt><dd>{formatDay(parseDay(shop.dueOn)!, dates)}</dd></div>
+                )}
+                {!cancelled && shop.stillOwed !== null && (
+                  <div className="flex justify-between gap-3 border-t border-divider pt-2 text-body font-semibold">
+                    <dt>{shopText.stillOwed}</dt>
+                    <dd className={`text-right ${shop.lateDays > 0 ? "text-danger" : ""}`}>
+                      {shop.stillOwed > 0 ? rs(shop.stillOwed) : shopText.paidInFull}
+                      {shop.lateDays > 0 && <span className="block text-caption">{fill(shopText.lateDays, { days: shop.lateDays })}</span>}
+                    </dd>
+                  </div>
+                )}
+                {shop.deliveredBy && <div className="flex justify-between gap-3"><dt className="text-text-muted">{shopText.deliveredBy}</dt><dd className="text-right">{shop.deliveredBy}</dd></div>}
+              </dl>
+              {shop.allowedByName && <p className="mt-3 text-body-sm font-semibold text-warning">{fill(shopText.allowedBy, { name: shop.allowedByName })}</p>}
+              {sale.note && <p className="mt-3 text-body-sm"><span className="text-text-muted">{text.note}: </span>{sale.note}</p>}
+              <p className="mt-3 text-caption text-text-muted">{shopText.laterNote}</p>
+              <p className="mt-1 text-caption text-text-muted">{fill(text.soldBy, { name: sale.sellerName ?? "—", when: formatWhen(sale.createdAt, dates) })}</p>
+            </section>
+          ) : (
           <section aria-labelledby="sale-payment" className="mt-4 rounded-card bg-surface p-4 shadow-card md:p-5">
             <h2 id="sale-payment" className="text-heading">{text.paymentTitle}</h2>
             <dl className="mt-2 grid max-w-md gap-2 text-body-sm">
@@ -186,10 +233,22 @@ async function SaleContent({ params }: Pick<PageProps<"/sales/[id]">, "params">)
             {sale.note && <p className="mt-3 text-body-sm"><span className="text-text-muted">{text.note}: </span>{sale.note}</p>}
             <p className="mt-3 text-caption text-text-muted">{fill(text.soldBy, { name: sale.sellerName ?? "—", when: formatWhen(sale.createdAt, dates) })}</p>
           </section>
+          )}
 
-          {!cancelled && canCancel && <CancelSale id={sale.id} text={text} />}
+          {!cancelled && canCancel && <CancelSale id={sale.id} text={shop ? { ...text, cancelText: shopText.cancelText } : text} />}
         </div>
 
+        {shop ? (
+          <ShopPapers
+            sale={{ ...sale, shop }}
+            company={receipt.company}
+            qrSvg={receipt.qrSvg}
+            printFirst={query.print === "1"}
+            lang={dates.lang}
+            text={{ ...messages.shopPaper, methods: messages.shopBill.methods, oneSize: messages.stock.oneSize }}
+            pageText={shopText}
+          />
+        ) : (
         <PrintAgain
           data={receipt}
           printers={receiptPrinters(printers)}
@@ -197,7 +256,16 @@ async function SaleContent({ params }: Pick<PageProps<"/sales/[id]">, "params">)
           text={text}
           receiptText={{ ...text.receipt, methods: messages.pos.methods, oneSize: messages.stock.oneSize }}
         />
+        )}
       </div>
     </>
   );
+}
+
+/** A live shop bill's state: paid, owes, or late (past its "pay by" date). */
+function ShopStatus({ owed, late, text }: { owed: number; late: boolean; text: Messages["shopSale"] }) {
+  const [label, tone] = owed === 0 ? [text.statusPaid, "bg-good-bg text-good"]
+    : late ? [text.statusLate, "bg-danger-bg text-danger"]
+    : [fill(text.statusOwes, { amount: rs(owed) }), "bg-warning-bg text-warning"];
+  return <span className={`inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-caption whitespace-nowrap ${tone}`}>{label}</span>;
 }
