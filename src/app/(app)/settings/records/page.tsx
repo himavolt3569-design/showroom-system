@@ -270,6 +270,11 @@ function rowLabel(entry: Entry, names: Names, messages: Messages): string {
       const v = row.newValues ?? row.oldValues;
       return `${names.catalog.get(id(v?.bill_id)) ?? "—"} · ${names.catalog.get(id(v?.variant_id)) ?? "—"} × ${Number(v?.qty ?? 0)}`;
     }
+    case "shop_payments": {
+      // A shop's payment or money given back (T33): "Sharma Kirana · Rs 500".
+      const v = row.newValues ?? row.oldValues;
+      return `${names.catalog.get(id(v?.shop_id)) ?? "—"}${v?.amount_paisa ? ` · ${formatRs(Number(v.amount_paisa) / 100)}` : ""}`;
+    }
     case "supplier_payments": {
       const v = row.newValues ?? row.oldValues;
       return `${names.catalog.get(id(v?.supplier_id)) ?? "—"}${v?.amount_paisa ? ` · ${formatRs(Number(v.amount_paisa) / 100)}` : ""}`;
@@ -316,7 +321,7 @@ function showValue(field: string, value: unknown, names: Names, text: Text, stoc
   if (field === "kind" && typeof value === "string" && value in text.shopKinds) return text.shopKinds[value as keyof Text["shopKinds"]];
   if (field === "reason" && typeof value === "string" && value in stock.reasonShort) return stock.reasonShort[value as keyof Stock["reasonShort"]];
   if (field.endsWith("_paisa")) return formatRs(Number(value) / 100);
-  if (field === "cancelled_by" || field === "created_by" || field === "sold_by") return names.people.get(String(value)) ?? "—";
+  if (["cancelled_by", "created_by", "sold_by", "over_limit_by", "agent_id"].includes(field)) return names.people.get(String(value)) ?? "—";
   if (["commission_pct", "shop_pct", "price_pct"].includes(field)) return `${value}%`;
   if (field === "qty_prices") {
     const sets = Array.isArray(value) ? (value as { qty: number; price: number }[]) : [];

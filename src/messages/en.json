@@ -387,7 +387,8 @@
       "stock_count_lines": "Stock count lines",
       "price_list_link": "Price list link",
       "shops": "Branch",
-      "shop_documents": "Branch paper"
+      "shop_documents": "Branch paper",
+      "shop_payments": "Shop payment"
     },
     "manySwitches": "{count} switches",
     "fields": {
@@ -437,6 +438,14 @@
       "suppliers_on": "Suppliers and purchase bills",
       "address": "Address",
       "pan_vat": "PAN / VAT",
+      "agent_id": "Agent",
+      "due_on": "Pay by",
+      "over_limit_by": "Allowed over the limit by",
+      "delivered_by": "Goods taken by",
+      "from_account_paisa": "From the shop's account",
+      "customer_address": "Shop's address",
+      "customer_pan": "Shop's PAN / VAT",
+      "price_from": "Price from",
       "contact_name": "Contact person",
       "supplier_id": "Supplier",
       "bill_no": "Bill number",

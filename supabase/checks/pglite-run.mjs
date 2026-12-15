@@ -1,4 +1,4 @@
-// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a, T23b, T23c, T24, T25, T14, T18, T19, T20, T21, T27 and T32 add their own). Docker is not
+// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a, T23b, T23c, T24, T25, T14, T18, T19, T20, T21, T27, T32 and T33 add their own). Docker is not
 // running here, so migrations are tested on PGlite instead of `supabase start`.
 //   cd <scratch folder> && npm i @electric-sql/pglite@0.3
 //   cp <repo>/supabase/checks/pglite-run.mjs . && node pglite-run.mjs <repo>/supabase/migrations
@@ -2504,6 +2504,320 @@ await check("shop prices: the change log says who", async ({ q }) => {
   ok("with the values", Number(log[0]?.new_values.shop_pct) === 22 && Number(log[1]?.new_values.price_pct) === 28
     && log[2]?.new_values.credit_on === true && Number(log[2]?.new_values.credit_limit_paisa) === 2000000 && log[2]?.new_values.credit_days === 30
     && Number(log[3]?.new_values.shop_price_paisa) === 9000, JSON.stringify(log));
+});
+
+// ---------------------------------------------------------------- T33 shop bills, payments and balances
+
+const newId = () => globalThis.crypto.randomUUID();
+const todayIs = async (q) => (await q(null, `select public.nepal_today()::text as d`))[0].d;
+/** "Sharma Kirana" with credit (Rs 20,000, 30 days); S2 with MRP Rs 200; 40 pieces in the default place. */
+const shopSetup = async (q, over = {}) => {
+  const shop = await saveShop(q, "admin", { ...EX, ...over });
+  await q("admin", setCredit, [shop, true, 2000000, 30]);
+  await q("admin", `update public.product_variants set mrp_paisa = 20000 where id = $1`, [S2]);
+  const place = (await q(null, `select public.default_location() as id`))[0].id;
+  await moveIn(q, "store", { location_id: place, variant_id: S2, batch_id: B2, qty: 40 });
+  return { shop, place };
+};
+const billJson = (shop, { qty, total, pay = [], account = 0, variant = S2, ...rest }) => ({
+  id: newId(), shop_id: shop, lines: [{ variant_id: variant, qty }], payments: pay,
+  expected_total_paisa: total, expected_account_paisa: account, ...rest,
+});
+const saveBillSql = `select public.save_shop_bill($1::jsonb) as r`;
+const shopBill = async (q, who, shop, o) => (await q(who, saveBillSql, [JSON.stringify(billJson(shop, o))]))[0].r;
+const tryBill = (err, who, shop, o) => err(who, saveBillSql, [JSON.stringify(billJson(shop, o))]);
+const payJson = async (q, shop, paisa, over) => ({ id: newId(), shop_id: shop, paid_on: await todayIs(q), amount_paisa: paisa, method: "cash", ...over });
+const payShop = async (q, who, shop, paisa, over = {}) =>
+  (await q(who, `select public.save_shop_payment($1::jsonb) as r`, [JSON.stringify(await payJson(q, shop, paisa, over))]))[0].r;
+const tryPay = async (err, q, who, shop, paisa, over = {}) =>
+  err(who, `select public.save_shop_payment($1::jsonb)`, [JSON.stringify(await payJson(q, shop, paisa, over))]);
+const giveBack = async (q, who, shop, paisa, over = {}) =>
+  (await q(who, `select public.give_money_back($1::jsonb) as r`, [JSON.stringify(await payJson(q, shop, paisa, over))]))[0].r;
+const tryGiveBack = async (err, q, who, shop, paisa, over = {}) =>
+  err(who, `select public.give_money_back($1::jsonb)`, [JSON.stringify(await payJson(q, shop, paisa, over))]);
+const cancelPay = `select public.cancel_shop_payment($1, $2)`;
+const saleRow = async (q, id) => (await q(null, `select * from public.sales where id = $1`, [id]))[0];
+const itemRows = async (q, id) => q(null, `select * from public.sale_items where sale_id = $1 order by sort`, [id]);
+const stockAt = async (q, place, variant) =>
+  Number((await q(null, `select coalesce(sum(qty), 0) as s from public.stock_movements where location_id = $1 and variant_id = $2`, [place, variant]))[0].s);
+const balance = async (q, shop) => {
+  const r = (await q("admin", `select * from public.shop_balances($1)`, [shop]))[0];
+  return { owes: Number(r?.owes_paisa), late: Number(r?.late_paisa), account: Number(r?.account_paisa) };
+};
+const billBalance = async (q, saleId) => (await q("admin", `select * from public.shop_bill_balances() where sale_id = $1`, [saleId]))[0];
+const owed = async (q, saleId) => Number((await billBalance(q, saleId))?.still_owed_paisa);
+/** The error's message and detail ("over_limit 1"), or null if it worked. */
+const errDetail = async (who, sql, params) => {
+  let out = null;
+  await db.exec("savepoint detail");
+  const { q } = makeQ();
+  await q(who, sql, params).catch((e) => { out = `${e.message} ${e.detail ?? ""}`.trim(); });
+  await db.exec("rollback to savepoint detail");
+  await db.exec("reset role");
+  return out;
+};
+/** Moves a bill's "pay by" date to days ago (bills are final, so with the guard off for a moment). */
+const dueDaysAgo = (q, id, days) => db.exec(`
+  alter table public.sales disable trigger sales_final;
+  update public.sales set due_on = public.nepal_today() - ${Number(days)} where id = '${id}';
+  alter table public.sales enable trigger sales_final;`);
+
+await check("shop bill: 10 Harpic, part cash, part baki", async ({ q }) => {
+  const { shop, place } = await shopSetup(q);
+  const b = await shopBill(q, "manager", shop, { qty: 10, total: 150000, pay: [{ method: "cash", amount_paisa: 50000 }], delivered_by: "  Ram,   driver " });
+  const s = await saleRow(q, b.id);
+  ok("answers id, code and total", b.code === s.code && Number(b.total_paisa) === 150000, JSON.stringify(b));
+  ok("total at the shop's price", Number(s.total_paisa) === 150000 && s.customer_name === "Sharma Kirana" && !s.vat_charged, JSON.stringify(s));
+  ok("the bill's shop columns", s.shop_id === shop && s.customer_phone === "9841000000" && s.credit_days === 30 && Number(s.from_account_paisa) === 0
+    && s.delivered_by === "Ram, driver" && s.over_limit_by === null && s.agent_id === null && s.sold_by === U.manager && s.location_id === place, JSON.stringify(s));
+  const due = (await q(null, `select (public.nepal_today() + 30)::text as d, $1::date::text as got`, [s.due_on]))[0];
+  ok("pay by: 30 days from today", due.d === due.got, JSON.stringify(due));
+  const items = await itemRows(q, b.id);
+  ok("item: MRP and where the price came from", items.length === 1 && Number(items[0].price_paisa) === 15000 && Number(items[0].mrp_paisa) === 20000
+    && items[0].price_from === "normal" && Number(items[0].line_paisa) === 150000 && items[0].typed_price_paisa === null, JSON.stringify(items));
+  ok("stock left Company", (await stockAt(q, place, S2)) === 30);
+  const pays = await q(null, `select * from public.shop_payments where shop_id = $1`, [shop]);
+  ok("paid now: a payment tied to the bill", pays.length === 1 && pays[0].sale_id === b.id && pays[0].kind === "payment"
+    && Number(pays[0].amount_paisa) === 50000 && pays[0].created_by === U.manager, JSON.stringify(pays));
+  ok("no counter payment", (await q(null, `select 1 from public.sale_payments where sale_id = $1`, [b.id])).length === 0);
+  ok("owes the rest", (await balance(q, shop)).owes === 100000);
+  await payShop(q, "manager", shop, 60000);
+  ok("a later payment lowers it", (await balance(q, shop)).owes === 40000);
+  const log = await q(null, `select table_name from public.audit_log where actor_id = $1 and action = 'insert' and table_name in ('sales', 'sale_items', 'shop_payments') order by id`, [U.manager]);
+  ok("logged with who", log.map((l) => l.table_name).join() === "sales,sale_items,shop_payments,shop_payments", JSON.stringify(log));
+});
+
+await check("oldest bill first; a cancelled bill's money stays", async ({ q }) => {
+  const { shop, place } = await shopSetup(q);
+  const a = await shopBill(q, "manager", shop, { qty: 2, total: 30000 });
+  const b = await shopBill(q, "manager", shop, { qty: 4, total: 60000, pay: [{ method: "cash", amount_paisa: 20000 }] });
+  await payShop(q, "manager", shop, 40000);
+  ok("30,000 to the first, 10,000 to the second", (await owed(q, a.id)) === 0 && (await owed(q, b.id)) === 30000);
+  await q("manager", `select public.cancel_sale($1, 'Got 1, not 2')`, [a.id]);
+  ok("the goods go back to Company", (await stockAt(q, place, S2)) === 36);
+  ok("its money moves to the other bill", (await owed(q, b.id)) === 0 && (await balance(q, shop)).account === 0);
+  ok("a cancelled bill has no balance", (await billBalance(q, a.id)) === undefined);
+  await q("manager", `select public.cancel_sale($1, 'All wrong')`, [b.id]);
+  ok("then waits on the account", (await balance(q, shop)).account === 60000 && (await balance(q, shop)).owes === 0);
+  const c = await shopBill(q, "manager", shop, { qty: 5, total: 75000, account: 60000 });
+  ok("the next bill uses it", (await owed(q, c.id)) === 15000 && Number((await saleRow(q, c.id)).from_account_paisa) === 60000);
+  ok("and the account is empty", (await balance(q, shop)).account === 0 && (await balance(q, shop)).owes === 15000);
+});
+
+await check("shop bill: saved twice makes one; the same for a payment", async ({ q, err }) => {
+  const { shop, place } = await shopSetup(q);
+  const p = JSON.stringify(billJson(shop, { qty: 2, total: 30000, pay: [{ method: "cash", amount_paisa: 10000 }] }));
+  const r1 = (await q("manager", saveBillSql, [p]))[0].r;
+  const r2 = (await q("manager", saveBillSql, [p]))[0].r;
+  ok("the same answer", r1.id === r2.id && r1.code === r2.code && Number(r2.total_paisa) === 30000, JSON.stringify([r1, r2]));
+  ok("one bill", (await q(null, `select 1 from public.sales where shop_id = $1`, [shop])).length === 1);
+  ok("one set of stock lines", (await stockAt(q, place, S2)) === 38);
+  ok("one payment", (await q(null, `select 1 from public.shop_payments where shop_id = $1`, [shop])).length === 1);
+  const pay = JSON.stringify(await payJson(q, shop, 5000, {}));
+  const p1 = (await q("manager", `select public.save_shop_payment($1::jsonb) as r`, [pay]))[0].r;
+  const p2 = (await q("manager", `select public.save_shop_payment($1::jsonb) as r`, [pay]))[0].r;
+  ok("a payment: the same id", p1 === p2 && (await q(null, `select 1 from public.shop_payments where shop_id = $1`, [shop])).length === 2);
+  ok("owed once", (await balance(q, shop)).owes === 15000);
+
+  const other = await saveShop(q, "admin", { ...EX, name: "Gupta Store", phone: "9851000000" });
+  await q("admin", setCredit, [other, true, 2000000, 30]);
+  const moved = JSON.parse(p);
+  moved.shop_id = other;
+  ok("the same bill id for another shop", /^42501.*not_allowed/.test((await err("manager", saveBillSql, [JSON.stringify(moved)])) ?? ""));
+  const movedPay = { ...JSON.parse(pay), shop_id: other };
+  ok("the same payment id for another shop", /^42501.*not_allowed/.test((await err("manager", `select public.save_shop_payment($1::jsonb)`, [JSON.stringify(movedPay)])) ?? ""));
+  ok("a payment id used as money given back", /^42501.*not_allowed/.test((await err("manager", `select public.give_money_back($1::jsonb)`, [pay])) ?? ""));
+});
+
+await check("shop bill: a bounced cheque makes its bills owed again, with their own pay-by dates", async ({ q }) => {
+  const { shop } = await shopSetup(q);
+  const a = await shopBill(q, "manager", shop, { qty: 2, total: 30000 });
+  await q("admin", setCredit, [shop, true, 2000000, 10]);
+  const b = await shopBill(q, "manager", shop, { qty: 2, total: 30000 });
+  const cheque = await payShop(q, "accountant", shop, 60000, { method: "cheque", reference: " NIC  123456 " });
+  ok("the cheque's number, tidied", (await q(null, `select reference from public.shop_payments where id = $1`, [cheque]))[0].reference === "NIC 123456");
+  ok("it paid both", (await owed(q, a.id)) === 0 && (await owed(q, b.id)) === 0);
+  await q("manager", cancelPay, [cheque, "  Bounced  "]);
+  const p = (await q(null, `select * from public.shop_payments where id = $1`, [cheque]))[0];
+  ok("cancelled, with who and why", p.cancelled_at !== null && p.cancelled_by === U.manager && p.cancel_reason === "Bounced", JSON.stringify(p));
+  ok("both owe in full again", (await owed(q, a.id)) === 30000 && (await owed(q, b.id)) === 30000);
+  const dates = await q(null, `select (s.due_on - public.nepal_today()) as days from public.sales s where s.id in ($1, $2) order by s.code`, [a.id, b.id]);
+  ok("each keeps its own days", dates.map((d) => d.days).join() === "30,10", JSON.stringify(dates));
+});
+
+await check("shop bill: credit and the limit", async ({ q, err }) => {
+  const { shop } = await shopSetup(q);
+  await q("admin", setCredit, [shop, false, null, null]);
+  ok("credit off, with baki", /no_credit/.test((await tryBill(err, "manager", shop, { qty: 1, total: 15000 })) ?? ""));
+  ok("credit off, ticked: still no", /no_credit/.test((await tryBill(err, "admin", shop, { qty: 1, total: 15000, allow_over_limit: true })) ?? ""));
+  const paid = await shopBill(q, "manager", shop, { qty: 1, total: 15000, pay: [{ method: "esewa", amount_paisa: 15000 }] });
+  const ps = await saleRow(q, paid.id);
+  ok("credit off but paid in full: saved, due today", ps.credit_days === 0 && (await q(null, `select ($1::date = public.nepal_today()) as t`, [ps.due_on]))[0].t, JSON.stringify(ps));
+
+  await q("admin", setCredit, [shop, true, 30000, 30]);
+  ok("limit exactly reached", (await tryBill(err, "manager", shop, { qty: 2, total: 30000 })) === null);
+  const over = billJson(shop, { qty: 1, total: 15000, pay: [{ method: "cash", amount_paisa: 14999 }] });
+  ok("1 paisa over, and by how much", (await errDetail("manager", saveBillSql, [JSON.stringify(over)])) === "over_limit 1");
+  ok("ticked by someone without Manage shop credit", /no_over_limit/.test((await err("manager", saveBillSql, [JSON.stringify({ ...over, allow_over_limit: true })])) ?? ""));
+  const allowed = (await q("admin", saveBillSql, [JSON.stringify({ ...over, allow_over_limit: true })]))[0].r;
+  ok("ticked by Super Admin: saved, with who", (await saleRow(q, allowed.id)).over_limit_by === U.admin);
+  await grant(q, "manager", "shops.credit");
+  const byManager = (await q("manager", saveBillSql, [JSON.stringify({ ...over, id: newId(), allow_over_limit: true })]))[0].r;
+  ok("and by a manager given Manage shop credit", (await saleRow(q, byManager.id)).over_limit_by === U.manager);
+  const unneeded = await shopBill(q, "admin", shop, { qty: 1, total: 15000, pay: [{ method: "cash", amount_paisa: 15000 }], allow_over_limit: true });
+  ok("a tick that wasn't needed", (await saleRow(q, unneeded.id)).over_limit_by === null);
+});
+
+await check("shop bill: late on the right day; the shop's days don't move it", async ({ q }) => {
+  const { shop } = await shopSetup(q);
+  const a = await shopBill(q, "manager", shop, { qty: 2, total: 30000 });
+  await dueDaysAgo(q, a.id, 0);
+  let bb = await billBalance(q, a.id);
+  ok("pay by today: not late", bb.late_days === 0 && (await balance(q, shop)).late === 0, JSON.stringify(bb));
+  await dueDaysAgo(q, a.id, 1);
+  bb = await billBalance(q, a.id);
+  ok("pay by yesterday: 1 day late", bb.late_days === 1 && (await balance(q, shop)).late === 30000, JSON.stringify(bb));
+  await q("admin", setCredit, [shop, true, 2000000, 60]);
+  bb = await billBalance(q, a.id);
+  ok("changing the shop's days changes neither", bb.late_days === 1 && (await balance(q, shop)).late === 30000, JSON.stringify(bb));
+  const b = await shopBill(q, "manager", shop, { qty: 1, total: 15000 });
+  ok("a late shop's new bill is saved", (await owed(q, b.id)) === 15000 && (await balance(q, shop)).owes === 45000 && (await balance(q, shop)).late === 30000);
+  await payShop(q, "manager", shop, 30000);
+  ok("paid: not late any more", (await billBalance(q, a.id)).late_days === 0 && (await balance(q, shop)).late === 0);
+});
+
+await check("shop bill: every refusal", async ({ q, err }) => {
+  const { shop, place } = await shopSetup(q);
+  const sr = await saveShop(q, "admin", SR);
+  ok("a showroom: no bill", /not_external/.test((await tryBill(err, "admin", sr, { qty: 1, total: 15000 })) ?? ""));
+  ok("a showroom: no payment", /not_external/.test((await tryPay(err, q, "admin", sr, 100)) ?? ""));
+  ok("a shop that isn't there", /shop_gone/.test((await tryBill(err, "admin", U.admin, { qty: 1, total: 15000 })) ?? "")
+    && /shop_gone/.test((await tryPay(err, q, "admin", U.admin, 100)) ?? ""));
+
+  ok("no shop price", /no_shop_price/.test((await tryBill(err, "manager", shop, { qty: 1, total: 15000, variant: S1 })) ?? ""));
+  await q("admin", `update public.product_variants set mrp_paisa = 20000 where id = $1`, [S1]);
+  const old = (await one(`insert into public.product_batches (variant_id, batch_no, expires_on) values ($1, 'X9', '2026-01-01') returning id`, [S1])).id;
+  await moveIn(q, "store", { location_id: place, variant_id: S1, batch_id: old, qty: 5 });
+  ok("only expired stock", /expired/.test((await tryBill(err, "manager", shop, { qty: 1, total: 15000, variant: S1 })) ?? ""));
+  ok("41 of 40", /not_enough/.test((await tryBill(err, "manager", shop, { qty: 41, total: 615000 })) ?? ""));
+  ok("an old total", /price_changed/.test((await tryBill(err, "manager", shop, { qty: 1, total: 16000 })) ?? ""));
+  ok("old account money", /account_changed/.test((await tryBill(err, "manager", shop, { qty: 1, total: 15000, account: 100 })) ?? ""));
+  ok("paid more than is left", /overpaid/.test((await tryBill(err, "manager", shop, { qty: 1, total: 15000, pay: [{ method: "cash", amount_paisa: 15001 }] })) ?? ""));
+  ok("a bad way to pay", /bad_payments/.test((await tryBill(err, "manager", shop, { qty: 1, total: 15000, pay: [{ method: "card", amount_paisa: 100 }] })) ?? ""));
+  ok("no items", /no_items/.test((await tryBill(err, "manager", shop, { qty: 1, total: 0, lines: [] })) ?? ""));
+
+  const a = await shopBill(q, "manager", shop, { qty: 2, total: 30000 });
+  ok("a payment over what is owed, and what is owed",
+    (await errDetail("manager", `select public.save_shop_payment($1::jsonb)`, [JSON.stringify(await payJson(q, shop, 30001, {}))])) === "over_owed 30000");
+  const tomorrow = (await q(null, `select (public.nepal_today() + 1)::text as d`))[0].d;
+  ok("tomorrow's date", /future_date/.test((await tryPay(err, q, "manager", shop, 100, { paid_on: tomorrow })) ?? ""));
+  ok("a bad amount", /bad_amount/.test((await tryPay(err, q, "manager", shop, 0)) ?? ""));
+
+  await switchShop(q, "admin", shop, false);
+  ok("a switched-off shop: no bill", /shop_off/.test((await tryBill(err, "manager", shop, { qty: 1, total: 15000 })) ?? ""));
+  const pay = await payShop(q, "manager", shop, 30000);
+  ok("but its payment is taken", (await balance(q, shop)).owes === 0);
+  await switchShop(q, "admin", shop, true);
+
+  await q("manager", `select public.cancel_sale($1, 'Wrong shop')`, [a.id]);
+  ok("we owe the shop", (await balance(q, shop)).account === 30000);
+  ok("giving back more than the account", /over_account/.test((await tryGiveBack(err, q, "manager", shop, 30001)) ?? ""));
+  const back = await giveBack(q, "manager", shop, 10000);
+  ok("given back", (await balance(q, shop)).account === 20000);
+  ok("its payment can't be cancelled now", /given_back/.test((await err("manager", cancelPay, [pay, "Typed twice"])) ?? ""));
+  await q("manager", cancelPay, [back, "Not given yet"]);
+  ok("cancel the give-back first, then the payment", (await err("manager", cancelPay, [pay, "Typed twice"])) === null && (await balance(q, shop)).account === 0);
+  ok("no reason", /bad_reason/.test((await err("manager", cancelPay, [back, "  "])) ?? ""));
+  ok("a payment that isn't there", /not_found/.test((await err("manager", cancelPay, [U.admin, "x"])) ?? ""));
+});
+
+await check("shop bill: who may do what, and who reads it", async ({ q, err }) => {
+  const { shop } = await shopSetup(q);
+  const a = await shopBill(q, "manager", shop, { qty: 2, total: 30000 });
+  const pay = await payShop(q, "manager", shop, 1000);
+  for (const who of ["store", "anon"]) {
+    const no = (e) => /not_allowed|permission denied/.test(e ?? "");
+    ok(`${who}: no bill`, no(await tryBill(err, who, shop, { qty: 1, total: 15000 })));
+    ok(`${who}: no payment`, no(await tryPay(err, q, who, shop, 100)));
+    ok(`${who}: no money back`, no(await tryGiveBack(err, q, who, shop, 100)));
+    ok(`${who}: no cancel`, no(await err(who, cancelPay, [pay, "x"])));
+  }
+  ok("store: no items to bill", (await q("store", `select * from public.shop_bill_items($1)`, [shop])).length === 0);
+  ok("store: no balances", (await q("store", `select * from public.shop_balances()`)).length === 0 && (await q("store", `select * from public.shop_bill_balances()`)).length === 0);
+  ok("store reads no shop payments", (await q("store", `select * from public.shop_payments`)).length === 0);
+  ok("store reads no shop bills", (await q("store", `select * from public.sales where shop_id is not null`)).length === 0);
+
+  ok("accountant takes a payment", (await tryPay(err, q, "accountant", shop, 1000)) === null);
+  ok("accountant: no bill", /^42501.*not_allowed/.test((await tryBill(err, "accountant", shop, { qty: 1, total: 15000 })) ?? ""));
+  ok("accountant: no cancel", /^42501.*not_allowed/.test((await err("accountant", cancelPay, [pay, "x"])) ?? ""));
+  ok("accountant: no money back", /^42501.*not_allowed/.test((await tryGiveBack(err, q, "accountant", shop, 100)) ?? ""));
+  ok("accountant reads the shop's bill, its items and payments", (await q("accountant", `select 1 from public.sales where id = $1`, [a.id])).length === 1
+    && (await q("accountant", `select 1 from public.sale_items where sale_id = $1`, [a.id])).length === 1
+    && (await q("accountant", `select 1 from public.shop_payments where shop_id = $1`, [shop])).length === 2);
+  ok("accountant reads balances", (await q("accountant", `select * from public.shop_balances($1)`, [shop])).length === 1);
+
+  await grant(q, "store", "sales.create");
+  ok("only Make sales: no shop bill", /^42501.*not_allowed/.test((await tryBill(err, "store", shop, { qty: 1, total: 15000 })) ?? ""));
+  await grant(q, "manager", "shops.sell", false);
+  ok("a manager without Sell to shops", /^42501.*not_allowed/.test((await tryBill(err, "manager", shop, { qty: 1, total: 15000 })) ?? ""));
+  ok("nobody writes the table", /permission denied/.test((await err("admin", `insert into public.shop_payments (shop_id, kind, paid_on, amount_paisa, method) values ($1, 'payment', now(), 1, 'cash')`, [shop])) ?? ""));
+});
+
+await check("shop bill items: the shop's price, at the default place, sizes with no counter price too", async ({ q }) => {
+  const { shop } = await shopSetup(q);
+  const rows = async (who = "manager") => q(who, `select * from public.shop_bill_items($1)`, [shop]);
+  const s2 = async () => (await rows()).find((r) => r.variant_id === S2);
+  let r = await s2();
+  ok("the normal percentage", Number(r.price_paisa) === 15000 && r.price_from === "normal" && Number(r.mrp_paisa) === 20000
+    && JSON.stringify(r.qty_prices) === "[]" && r.batches.length === 1 && r.batches[0].qty === 40 && r.product_name === "Harpic", JSON.stringify(r));
+  await q("admin", setPct, [shop, 28]);
+  r = await s2();
+  ok("the shop's own", Number(r.price_paisa) === 14400 && r.price_from === "shop", JSON.stringify(r));
+  await q("admin", `update public.product_variants set shop_price_paisa = 15500 where id = $1`, [S2]);
+  r = await s2();
+  ok("the rupee price", Number(r.price_paisa) === 15500 && r.price_from === "typed", JSON.stringify(r));
+  const s1 = (await rows()).find((x) => x.variant_id === S1);
+  ok("a size with no price at all is listed, with none", s1 && s1.price_paisa === null && s1.price_from === null, JSON.stringify(s1));
+  const sold = await shopBill(q, "manager", shop, { qty: 2, total: 31000 });
+  const it = (await itemRows(q, sold.id))[0];
+  ok("the bill used the rupee price", Number(it.price_paisa) === 15500 && it.price_from === "typed", JSON.stringify(it));
+});
+
+await check("shop bill: old bills stay as they were", async ({ q }) => {
+  const { shop } = await shopSetup(q);
+  const b = await shopBill(q, "manager", shop, { qty: 2, total: 30000 });
+  const before = JSON.stringify([await saleRow(q, b.id), await itemRows(q, b.id)]);
+  await q("admin", `update public.product_variants set mrp_paisa = 30000 where id = $1`, [S2]);
+  await q("admin", setNormal, [30]);
+  await q("admin", setPct, [shop, 28]);
+  await q("admin", setCredit, [shop, true, 5000000, 60]);
+  await saveShop(q, "admin", { ...EX, id: shop, name: "Sharma Store", phone: "9851111111" });
+  ok("row and items the same", JSON.stringify([await saleRow(q, b.id), await itemRows(q, b.id)]) === before);
+});
+
+await check("shop payments are final; cancelled once", async ({ q, err }) => {
+  const { shop } = await shopSetup(q);
+  await shopBill(q, "manager", shop, { qty: 2, total: 30000 });
+  const pay = await payShop(q, "manager", shop, 1000, { note: " Paid at  the door " });
+  ok("note tidied", (await q(null, `select note from public.shop_payments where id = $1`, [pay]))[0].note === "Paid at the door");
+  ok("not edited, even by the owner", /shop_payment_is_final/.test((await err(null, `update public.shop_payments set amount_paisa = 1 where id = $1`, [pay])) ?? ""));
+  ok("not deleted, even by the owner", /shop_payment_is_final/.test((await err(null, `delete from public.shop_payments where id = $1`, [pay])) ?? ""));
+  ok("not emptied", /truncate|ledger|final/i.test((await err(null, `truncate public.shop_payments cascade`)) ?? ""));
+  await q("manager", cancelPay, [pay, "Wrong"]);
+  ok("cancelled twice", /already_cancelled/.test((await err("manager", cancelPay, [pay, "Again"])) ?? ""));
+  const log = await q(null, `select action, actor_id from public.audit_log where table_name = 'shop_payments' order by id`);
+  ok("logged: added and cancelled, with who", log.map((l) => `${l.action}:${l.actor_id === U.manager}`).join() === "insert:true,update:true", JSON.stringify(log));
+});
+
+await check("the counter: a plain sale leaves every new column empty", async ({ q }) => {
+  const { sr } = await counterSetup(q);
+  const r = await sell(q, "manager", sale(sr));
+  const s = await saleRow(q, r.id);
+  const cols = ["shop_id", "agent_id", "credit_days", "due_on", "over_limit_by", "delivered_by", "from_account_paisa", "customer_address", "customer_pan"];
+  ok("sale", cols.every((c) => c in s && s[c] === null), JSON.stringify(s));
+  const it = (await itemRows(q, r.id))[0];
+  ok("item", "mrp_paisa" in it && it.mrp_paisa === null && it.price_from === null, JSON.stringify(it));
+  ok("not in the shop balances", (await q("admin", `select * from public.shop_bill_balances() where sale_id = $1`, [r.id])).length === 0);
 });
 
 console.log(`${passed} passed, ${failed} failed`);

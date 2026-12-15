@@ -387,7 +387,8 @@
       "stock_count_lines": "स्टक गणनाका लाइन",
       "price_list_link": "मूल्य सूचीको लिङ्क",
       "shops": "शाखा",
-      "shop_documents": "शाखाको कागज"
+      "shop_documents": "शाखाको कागज",
+      "shop_payments": "पसलको भुक्तानी"
     },
     "manySwitches": "{count} स्विच",
     "fields": {
@@ -437,6 +438,14 @@
       "suppliers_on": "सप्लायर र खरिद बिल",
       "address": "ठेगाना",
       "pan_vat": "प्यान / भ्याट",
+      "agent_id": "एजेन्ट",
+      "due_on": "तिर्ने अन्तिम दिन",
+      "over_limit_by": "सीमाभन्दा बढी दिने",
+      "delivered_by": "सामान लैजाने",
+      "from_account_paisa": "पसलको खाताबाट",
+      "customer_address": "पसलको ठेगाना",
+      "customer_pan": "पसलको प्यान / भ्याट",
+      "price_from": "मूल्य कहाँबाट",
       "contact_name": "सम्पर्क व्यक्ति",
       "supplier_id": "सप्लायर",
       "bill_no": "बिल नम्बर",
