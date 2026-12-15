@@ -789,6 +789,28 @@ These are also the **rules** for new work.
 
 **Working rules:** every e2e test that makes a showroom switches it off at the end (`clearTestRows(db)` does), and gives each run its own names. Nothing unfinished goes to `main`. A small extra, only if the developer wants it: names for write-offs and stock counts in the change log (section 5).
 
+### Paste this to start the next session
+
+After every commit this file is rewritten and this prompt is updated for the next task.
+
+```
+Read docs/HANDOFF.md first, then start T34.
+
+The plan in docs/superpowers/plans/2026-12-14-selling-to-shops.md is approved.
+Build it in this session, one task at a time, without subagents.
+
+Do only T34 now. Stop and ask me before you:
+- push anything (a migration or the branch)
+- commit
+
+T34 has screens: show me screenshots (laptop, phone, and Nepali) so I can
+click through it before the commit.
+
+Never touch the real database. When T34 is done and committed, show me the
+test results in simple English, rewrite docs/HANDOFF.md, and give me the
+prompt for the next session.
+```
+
 ### A. Finish the Phase 1 handover (the developer and Prem Sir)
 
 | What | Who |
@@ -850,3 +872,4 @@ The details, in the order to do them:
 - **Don't commit, push, delete or push migrations** without the developer's OK in chat.
 - **Push as `himavolt3569-design`:** `GH_TOKEN="$(gh auth token -u himavolt3569-design)" git push origin <branch>` (`main` only when going live; the active `Praashon` account gets a 403). Ask before each push.
 - **After each task:** the developer clicks through it, then we commit. Show screenshots (laptop and phone) as proof.
+- **After every commit:** rewrite this file (the six sections), update "Paste this to start the next session" in section 6, give the developer that prompt in chat, then stop. They start a new session each time.
