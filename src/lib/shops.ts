@@ -54,6 +54,12 @@ export async function canSeeShops(): Promise<boolean> {
   return mine.has("shops.manage") || SHOP_MONEY.some((key) => mine.has(key));
 }
 
+/** may_see_shop_money() (T32): may read what shops owe and their payments (T37). */
+export async function canSeeShopMoney(): Promise<boolean> {
+  const mine = await getMyPermissions();
+  return SHOP_MONEY.some((key) => mine.has(key));
+}
+
 /** What external shops pay off MRP when neither the size nor the shop has its own (T32), read once per request. */
 export const normalShopPct = cache(async (): Promise<number> => {
   await getCurrentUser();

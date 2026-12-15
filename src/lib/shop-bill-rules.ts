@@ -69,3 +69,32 @@ export function billMoney(total: number, paidNow: number, money: ShopMoney, cred
     : null;
   return { fromAccount, left, baki, owesAfter, block };
 }
+
+// ---------------------------------------------------------------- What a shop owes (T37)
+
+/** A shop bill's state today. Late beats part and baki. */
+export type BillState = "paid" | "part" | "baki" | "late" | "cancelled";
+
+export function billState(b: { total: number; stillOwed: number; lateDays: number; cancelled: boolean }): BillState {
+  if (b.cancelled) return "cancelled";
+  if (b.stillOwed <= 0) return "paid";
+  if (b.lateDays > 0) return "late";
+  return b.stillOwed < b.total ? "part" : "baki";
+}
+
+/**
+ * Which bills a payment pays, as shop_bill_balances() will: the oldest first.
+ * `bills` oldest first; only the bills it reaches are listed.
+ */
+export function paysBills(amount: number, bills: { code: string; stillOwed: number }[]): { code: string; pays: number; left: number }[] {
+  const out: { code: string; pays: number; left: number }[] = [];
+  let rest = amount;
+  for (const b of bills) {
+    if (rest <= 0) break;
+    if (b.stillOwed <= 0) continue;
+    const pays = Math.min(rest, b.stillOwed);
+    out.push({ code: b.code, pays, left: b.stillOwed - pays });
+    rest -= pays;
+  }
+  return out;
+}

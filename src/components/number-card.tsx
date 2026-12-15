@@ -13,6 +13,8 @@ const TONES = {
   blue: { card: "bg-card-blue text-card-blue-ink", box: "bg-card-blue-box", ring: "ring-card-blue-ink" },
   sand: { card: "bg-card-sand text-card-sand-ink", box: "bg-card-sand-box", ring: "ring-card-sand-ink" },
   sage: { card: "bg-card-sage text-card-sage-ink", box: "bg-card-sage-box", ring: "ring-card-sage-ink" },
+  /** Only for money that is late (T37). */
+  red: { card: "bg-card-red text-card-red-ink", box: "bg-card-red-box", ring: "ring-card-red-ink" },
 } as const;
 
 export type CardTone = keyof typeof TONES;

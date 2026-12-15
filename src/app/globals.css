@@ -56,6 +56,10 @@
   --color-card-sage: #eef1e4;
   --color-card-sage-box: #dce3c6;
   --color-card-sage-ink: #4a5e26;
+  /* Late money (T37): danger-bg, a step darker, and a dark red (7.5:1 on the card). */
+  --color-card-red: #fee4e2;
+  --color-card-red-box: #fbcac5;
+  --color-card-red-ink: #8f1b12;
 
   /* 5.7 Charts: series 3 and beyond */
   --color-chart-grey: #8b8173;

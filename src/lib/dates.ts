@@ -29,6 +29,12 @@ export function formatDay(ad: CalendarDate, d: Dates): string {
   return bs ? formatBs(bs, d.lang) : formatAd(ad, d.lang);
 }
 
+/** formatDay() of an AD "YYYY-MM-DD" (a date column); the text itself when it isn't one. */
+export function formatIsoDay(ad: string, d: Dates): string {
+  const day = parseDay(ad);
+  return day ? formatDay(day, d) : ad;
+}
+
 /** The day and month without the year: "25 Mangsir" or "11 Dec". */
 export function formatDayShort(ad: CalendarDate, d: Dates): string {
   return formatDay(ad, d).replace(/ \d+$/, "");

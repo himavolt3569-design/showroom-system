@@ -27,6 +27,12 @@ import { clearTestRows } from "./test-rows";
 //   - A reload doesn't print again.
 //   - A reprint says COPY and keeps the old baki after a later payment.
 //   - 40 items make a PDF of more than one page (laptop).
+// T37: what a shop owes, and its payments (each test has its own shop, per screen size).
+//   - A later payment clears the oldest bill first: owes 7,500, pays 5,000, owes 2,500.
+//   - More than it owes is refused, and what was typed stays.
+//   - A wrong payment is cancelled, and its bills are owed again.
+//   - A cancelled bill's money: "We owe this shop", the next bill uses it, the rest is given back.
+//   - A switched-off shop has no New bill but takes a payment.
 // Shops are never deleted and names never freed: each run has its own names,
 // and clearTestRows() switches them off.
 
@@ -507,4 +513,166 @@ test("40 items print over several pages", async ({ page, isMobile }) => {
   const pages = pdf.toString("latin1").match(/\/Type\s*\/Page\b/g) ?? [];
   expect(pages.length).toBeGreaterThan(1);
   if (process.env.E2E_PDF_DIR) (await import("node:fs")).writeFileSync(`${process.env.E2E_PDF_DIR}/long-bill.pdf`, pdf);
+});
+
+// ---------------------------------------------------------------- T37: what a shop owes
+
+const nepalToday = () => new Date(Date.now() + (5 * 60 + 45) * 60_000).toISOString().slice(0, 10);
+const daysFromToday = (n: number) => new Date(Date.now() + (5 * 60 + 45) * 60_000 + n * 86400_000).toISOString().slice(0, 10);
+
+/** An external shop of this test's own, with credit of Rs 20,000 for 30 days. */
+async function moneyShop(label: string, project: string): Promise<{ id: string; name: string }> {
+  const name = `E2E Money ${label} ${run} ${project}`;
+  const { data, error } = await db.from("shops").insert({
+    kind: "external", name, contact_name: "Hari Sharma", phone: "9800000002", price_pct: 25, credit_on: true, credit_limit_paisa: 2000000, credit_days: 30,
+  }).select("id").single<{ id: string }>();
+  if (error) throw new Error(`Couldn't add the shop: ${error.message}`);
+  return { id: data!.id, name };
+}
+
+/** A bill straight into the database (the bill screen is T35's), owed in full, due on `dueOn`. */
+async function addBill(shop: { id: string; name: string }, paisa: number, dueOn: string): Promise<{ id: string; code: string }> {
+  const { data: me } = await db.from("profiles").select("id").eq("email", adminEmail).single<{ id: string }>();
+  const { data, error } = await db.from("sales").insert({
+    location_id: companyId, subtotal_paisa: paisa, discount_paisa: 0, total_paisa: paisa, vat_charged: false, vat_paisa: 0, change_paisa: 0,
+    customer_name: shop.name, sold_by: me!.id, shop_id: shop.id, credit_days: 30, due_on: dueOn, from_account_paisa: 0,
+  }).select("id, code").single<{ id: string; code: string }>();
+  if (error) throw new Error(error.message);
+  return data!;
+}
+
+async function shopOwes(shopId: string): Promise<{ owes: number; account: number }> {
+  await owes(); // logs adminApi in
+  const { data, error } = await adminApi!.rpc("shop_balances", { p_shop: shopId });
+  if (error) throw new Error(error.message);
+  const row = (data as { owes_paisa: number; account_paisa: number }[])[0];
+  return { owes: Number(row.owes_paisa), account: Number(row.account_paisa) };
+}
+
+const cards = (page: Page) => page.getByRole("region", { name: "What it owes" });
+const paymentsBox = (page: Page) => page.locator("section").filter({ has: page.getByRole("heading", { name: "Payments", level: 2 }) });
+
+let paidShop: { id: string; name: string } | null = null;
+
+test("a later payment clears the oldest bill first", async ({ page }, info) => {
+  paidShop = await moneyShop("Paid", info.project.name);
+  const old = await addBill(paidShop, 300000, daysFromToday(-15));
+  const next = await addBill(paidShop, 450000, daysFromToday(30));
+
+  await logInAsAdmin(page);
+  await page.goto("/branches?show=owing");
+  await page.getByRole("searchbox", { name: "Search name, owner or phone…" }).fill(paidShop.name);
+  const row = info.project.name === "phone"
+    ? page.getByRole("link", { name: new RegExp(paidShop.name) })
+    : page.getByRole("row").filter({ hasText: paidShop.name });
+  await expect(row).toContainText("Rs 7,500");
+  await expect(row).toContainText("Rs 3,000 late");
+
+  await page.goto(`/branches/${paidShop.id}`);
+  await expect(cards(page)).toContainText(/Owes\s*Rs 7,500/);
+  await expect(cards(page)).toContainText(/Late\s*Rs 3,000\s*1 bill, 15 days late/);
+  await expect(cards(page)).toContainText(/Credit left\s*Rs 12,500/);
+
+  await page.getByRole("button", { name: "Take payment" }).click();
+  const dialog = page.getByRole("dialog", { name: "Take payment" });
+  await expect(dialog).toContainText("owes Rs 7,500");
+  await dialog.getByLabel("Amount (Rs)").fill("5,000");
+  await dialog.getByRole("combobox", { name: "How" }).click();
+  await page.getByRole("option", { name: "Cheque" }).click();
+  await dialog.getByLabel("Cheque number (optional)").fill("004512");
+  await expect(dialog).toContainText(`${old.code} · 15 days late`);
+  await expect(dialog).toContainText("Rs 3,000 · paid in full");
+  await expect(dialog).toContainText(`${next.code}`);
+  await expect(dialog).toContainText("Rs 2,000 · Rs 2,500 left");
+  await expect(dialog).toContainText(/Still owes after this\s*Rs 2,500/);
+  await dialog.getByRole("button", { name: "Save payment" }).click();
+  await expect(dialog).toBeHidden();
+
+  await expect(cards(page)).toContainText(/Owes\s*Rs 2,500/);
+  await expect(cards(page)).toContainText(/Late\s*Rs 0\s*Nothing late/);
+  await expect(paymentsBox(page)).toContainText("Rs 5,000");
+  await expect(paymentsBox(page)).toContainText("Cheque 004512");
+  expect((await shopOwes(paidShop.id)).owes).toBe(250000);
+});
+
+test("more than it owes is refused", async ({ page }) => {
+  test.skip(!paidShop, "Needs the shop of the test before.");
+  await logInAsAdmin(page);
+  await page.goto(`/branches/${paidShop!.id}`);
+  await page.getByRole("button", { name: "Take payment" }).click();
+  const dialog = page.getByRole("dialog", { name: "Take payment" });
+  await dialog.getByLabel("Amount (Rs)").fill("3,000");
+  await dialog.getByRole("button", { name: "Save payment" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("That is more than the shop owes. It owes Rs 2,500.");
+  await expect(dialog.getByLabel("Amount (Rs)")).toHaveValue("3,000");
+  expect((await shopOwes(paidShop!.id)).owes).toBe(250000);
+});
+
+test("a wrong payment is cancelled and owed again", async ({ page }) => {
+  test.skip(!paidShop, "Needs the shop of the test before.");
+  await logInAsAdmin(page);
+  await page.goto(`/branches/${paidShop!.id}`);
+  await paymentsBox(page).getByRole("button", { name: /^Cancel: Rs 5,000/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Cancel the payment of Rs 5,000?" });
+  await dialog.getByLabel("Why?").fill("The cheque bounced");
+  await dialog.getByRole("button", { name: "Cancel payment" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(cards(page)).toContainText(/Owes\s*Rs 7,500/);
+  await expect(cards(page)).toContainText(/Late\s*Rs 3,000/);
+  await expect(paymentsBox(page)).toContainText("Cancelled: The cheque bounced");
+  expect((await shopOwes(paidShop!.id)).owes).toBe(750000);
+});
+
+test("a cancelled bill's money", async ({ page }, info) => {
+  const shop = await moneyShop("Account", info.project.name);
+  const bill = await addBill(shop, 200000, daysFromToday(30));
+  const { error } = await db.from("shop_payments").insert({ shop_id: shop.id, kind: "payment", sale_id: bill.id, paid_on: nepalToday(), amount_paisa: 200000, method: "cash" });
+  if (error) throw new Error(error.message);
+  await db.from("sales").update({ cancelled_at: new Date().toISOString(), cancel_reason: "The shop got 10, not 12" }).eq("id", bill.id);
+
+  await logInAsAdmin(page);
+  await page.goto(`/branches/${shop.id}`);
+  await expect(cards(page)).toContainText(/We owe this shop\s*Rs 2,000/);
+  await expect(paymentsBox(page)).toContainText(`With ${bill.code}, now on the shop's account`);
+
+  // The next bill uses it by itself.
+  const next = await addBill(shop, 150000, daysFromToday(30));
+  await page.reload();
+  await expect(cards(page)).toContainText(/We owe this shop\s*Rs 500/);
+  await expect(page.getByRole("link", { name: new RegExp(next.code) }).first()).toBeVisible();
+
+  // The rest is given back.
+  await page.getByRole("button", { name: "Give money back" }).click();
+  const dialog = page.getByRole("dialog", { name: "Give money back" });
+  await expect(dialog).toContainText("We owe");
+  await dialog.getByLabel("Amount (Rs)").fill("500");
+  await dialog.getByRole("button", { name: "Give it back" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(cards(page)).toContainText(/Owes\s*Rs 0/);
+  await expect(page.getByRole("button", { name: "Give money back" })).toHaveCount(0);
+  await expect(paymentsBox(page)).toContainText("Rs 500 given back");
+  expect(await shopOwes(shop.id)).toEqual({ owes: 0, account: 0 });
+});
+
+test("a switched-off shop has no New bill but takes a payment", async ({ page }, info) => {
+  const shop = await moneyShop("Off", info.project.name);
+  const bill = await addBill(shop, 100000, daysFromToday(30));
+  await db.from("shops").update({ is_active: false }).eq("id", shop.id);
+  try {
+    await logInAsAdmin(page);
+    await page.goto(`/branches/${shop.id}`);
+    await expect(page.getByRole("heading", { level: 1, name: shop.name })).toBeVisible();
+    await expect(page.getByRole("link", { name: "New bill" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Take payment" }).click();
+    const dialog = page.getByRole("dialog", { name: "Take payment" });
+    await dialog.getByLabel("Amount (Rs)").fill("1,000");
+    await dialog.getByRole("button", { name: "Save payment" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(cards(page)).toContainText(/Owes\s*Rs 0/);
+    await expect(page.getByRole("link", { name: new RegExp(bill.code) }).first()).toBeVisible();
+    expect((await shopOwes(shop.id)).owes).toBe(0);
+  } finally {
+    // clearTestRows() only cancels the bills of shops that are on.
+    await db.from("shops").update({ is_active: true }).eq("id", shop.id);
+  }
 });

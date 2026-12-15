@@ -9,7 +9,9 @@ import { getCurrentUser } from "@/lib/auth";
 import { fill, messagesFor } from "@/lib/i18n";
 import { getDates } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
-import { canSeeShops, loadShop, loadShopDocuments, normalShopPct } from "@/lib/shops";
+import { nepalToday } from "@/lib/batches";
+import { loadShopBills, loadShopMoney, loadShopPayments } from "@/lib/shop-bills";
+import { canSeeShopMoney, canSeeShops, loadShop, loadShopDocuments, normalShopPct } from "@/lib/shops";
 import { isUuid } from "@/lib/staff";
 import { canSeeStock, loadPlaces, loadStockSummary } from "@/lib/stock";
 import { loadTransfers } from "@/lib/transfers";
@@ -19,6 +21,8 @@ import { heroButton, secondaryButton } from "../../settings/staff/staff-ui";
 import { BackLink, SupplierPhoto } from "../../suppliers/supplier-ui";
 import { KindLabel, ShopClosed, ShopStatus } from "../shop-ui";
 import { Documents } from "./documents";
+import { BillList, MoneyCards } from "./money";
+import { PaymentDialog, PaymentList } from "./payment-dialog";
 import { PriceCredit } from "./price-credit";
 import { SwitchShop } from "./switch-shop";
 
@@ -26,7 +30,8 @@ import { SwitchShop } from "./switch-shop";
 // showroom also shows its stock, its last slips, "Send stock" and "Open
 // counter". Copies the Branches drawings (T26); the small map is the
 // developer's choice (2026-12-13). An external shop has its Price and credit
-// card (T34) and New bill (T35). Without "Add and edit shops" (people who work with shops' money)
+// card (T34), New bill (T35), and what it owes with its bills and payments
+// (T37, for people who may see shops' money). Without "Add and edit shops" (people who work with shops' money)
 // it is read-only: no Edit, papers or Switch off.
 
 const SLIPS = 5;
@@ -68,6 +73,14 @@ async function BranchContent({ params }: Pick<PageProps<"/branches/[id]">, "para
     external ? normalShopPct() : 25,
     can("shops.sell"),
   ]);
+  const seesMoney = external && (await canSeeShopMoney());
+  const [bills, payments, money, today, canCollect, canCancel] = seesMoney
+    ? await Promise.all([loadShopBills(shop.id), loadShopPayments(shop.id), loadShopMoney(shop.id), nepalToday(), can("cash.collect"), can("sales.cancel")])
+    : [[], [], null, "", false, false];
+  const moneyText = messages.shopMoney;
+  // Bills that still owe, oldest first: what a payment pays.
+  const owedBills = bills.filter((b) => b.stillOwed > 0).reverse().map((b) => ({ code: b.code, stillOwed: b.stillOwed, lateDays: b.lateDays }));
+  const dialog = { shopId: shop.id, shopName: shop.name, bills: owedBills, today, dates, text: moneyText, dateText: messages.dates };
   const mayEdit = manages && (isAdmin || external);
   // Null for an external shop and a showroom that is off: nothing can be sent or sold there.
   const place = places.find((p) => p.id === placeId);
@@ -89,11 +102,22 @@ async function BranchContent({ params }: Pick<PageProps<"/branches/[id]">, "para
             </p>
           </div>
         </div>
-        {external && shop.active && canBill && (
-          <Link href={`/sales/shop/new?shop=${shop.id}`} className={`${heroButton} max-sm:w-full`}>
-            <ReceiptText size={20} strokeWidth={1.9} aria-hidden="true" />
-            {text.newBill}
-          </Link>
+        {external && (
+          <div className="flex flex-wrap gap-3 max-sm:order-2 max-sm:w-full">
+            {money && money.account > 0 && canCancel && <PaymentDialog kind="given_back" owes={money.owes} account={money.account} {...dialog} />}
+            {money && canCollect && <PaymentDialog kind="payment" owes={money.owes} account={money.account} {...dialog} />}
+            {shop.active && canBill && (
+              <Link href={`/sales/shop/new?shop=${shop.id}`} className={`${heroButton} max-sm:flex-1`}>
+                <ReceiptText size={20} strokeWidth={1.9} aria-hidden="true" />
+                {text.newBill}
+              </Link>
+            )}
+          </div>
+        )}
+        {money && (
+          <div className="w-full max-sm:order-1">
+            <MoneyCards money={money} bills={bills} credit={{ on: shop.creditOn, limit: shop.creditLimit }} dates={dates} text={moneyText} />
+          </div>
         )}
         {place && (
           <div className="flex flex-wrap gap-3 max-sm:w-full max-sm:*:flex-1">
@@ -119,6 +143,18 @@ async function BranchContent({ params }: Pick<PageProps<"/branches/[id]">, "para
           <NumberCard icon={Boxes} label={text.piecesCard} value={here.reduce((sum, s) => sum + s.onHand, 0).toLocaleString("en-IN")} note={text.inHere} tone="blue" />
           <NumberCard icon={TriangleAlert} label={text.lowCard} value={String(stock.low.length)} hint={text.seeWhich} href={`${stockHref}&show=low`} tone="sand" />
           <NumberCard icon={PackageX} label={text.outCard} value={String(stock.out.length)} hint={text.seeWhich} href={`${stockHref}&show=out`} tone="sage" />
+        </div>
+      )}
+
+      {money && (
+        <div className="mb-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+          <div className="min-w-0 lg:col-span-2">
+            <BillList bills={bills} dates={dates} text={moneyText} preview={messages.sales} />
+          </div>
+          <section aria-labelledby="shop-payments" className="rounded-card bg-surface p-4 shadow-card md:p-5">
+            <h2 id="shop-payments" className="text-heading">{moneyText.payments}</h2>
+            <PaymentList payments={payments} canCancel={canCancel} dates={dates} text={moneyText} />
+          </section>
         </div>
       )}
 
@@ -173,15 +209,6 @@ async function BranchContent({ params }: Pick<PageProps<"/branches/[id]">, "para
           ) : (
             <TransferTable transfers={slips} dates={dates} text={messages.transfers} />
           )}
-        </section>
-      )}
-
-      {external && (
-        <section className="mt-4 flex items-center gap-3.5 rounded-card bg-surface p-4 shadow-card md:p-5">
-          <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-control bg-card-blue text-card-blue-ink">
-            <ReceiptText size={22} strokeWidth={1.9} />
-          </span>
-          <p className="text-body-sm">{text.billsNext}</p>
         </section>
       )}
 

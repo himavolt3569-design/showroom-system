@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { billMoney, checkCredit, checkPct, shopPrice } from "./shop-bill-rules";
+import { billMoney, billState, checkCredit, checkPct, paysBills, shopPrice } from "./shop-bill-rules";
 
 describe("shopPrice", () => {
   it("the typed price wins, then the shop's percentage, then the normal one", () => {
@@ -71,5 +71,33 @@ describe("billMoney", () => {
     expect(billMoney(420000, 220001, ours, credit).block).toEqual({ reason: "overpaid", by: 1 });
     // More on the account than the bill: nothing is left to pay.
     expect(billMoney(100000, 0, ours, credit)).toMatchObject({ fromAccount: 100000, left: 0, baki: 0, block: null });
+  });
+});
+
+describe("paysBills (T37)", () => {
+  const bills = [{ code: "S0018", stillOwed: 300000 }, { code: "S0027", stillOwed: 450000 }];
+  it("pays the oldest bill first, then the next", () => {
+    expect(paysBills(500000, bills)).toEqual([{ code: "S0018", pays: 300000, left: 0 }, { code: "S0027", pays: 200000, left: 250000 }]);
+  });
+  it("lists only the bills it reaches", () => {
+    expect(paysBills(300000, bills)).toEqual([{ code: "S0018", pays: 300000, left: 0 }]);
+    expect(paysBills(0, bills)).toEqual([]);
+  });
+  it("skips bills already paid", () => {
+    expect(paysBills(100000, [{ code: "S0009", stillOwed: 0 }, ...bills])).toEqual([{ code: "S0018", pays: 100000, left: 200000 }]);
+  });
+});
+
+describe("billState (T37)", () => {
+  const bill = { total: 500000, stillOwed: 0, lateDays: 0, cancelled: false };
+  it("paid, part, baki", () => {
+    expect(billState(bill)).toBe("paid");
+    expect(billState({ ...bill, stillOwed: 200000 })).toBe("part");
+    expect(billState({ ...bill, stillOwed: 500000 })).toBe("baki");
+  });
+  it("late beats part and baki; cancelled beats all", () => {
+    expect(billState({ ...bill, stillOwed: 200000, lateDays: 3 })).toBe("late");
+    expect(billState({ ...bill, stillOwed: 500000, lateDays: 1 })).toBe("late");
+    expect(billState({ ...bill, stillOwed: 500000, lateDays: 4, cancelled: true })).toBe("cancelled");
   });
 });

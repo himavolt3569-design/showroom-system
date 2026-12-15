@@ -5,16 +5,20 @@ import Link from "next/link";
 import { useState } from "react";
 import { nameKey } from "@/lib/catalog-rules";
 import { fill, type Messages } from "@/lib/i18n";
+import type { ShopMoney } from "@/lib/shop-bill-rules";
 import type { Shop } from "@/lib/shops";
-import { SupplierPhoto } from "../suppliers/supplier-ui";
+import { rs, SupplierPhoto } from "../suppliers/supplier-ui";
 import { KindLabel, ShopStatus } from "./shop-ui";
 
 // The Branches page's list (T28), searched here in the browser. A table on a
-// laptop, rows on a phone, as the Suppliers page.
+// laptop, rows on a phone, as the Suppliers page. With `balances` (people
+// who may see shops' money, T37) it shows what each external shop owes us.
 
 const shopHref = (id: string) => `/branches/${id}`;
 
-export function ShopList({ shops, title, empty, text }: { shops: Shop[]; title: string; empty: string; text: Messages["branches"] }) {
+export function ShopList({ shops, balances, title, empty, text }: {
+  shops: Shop[]; balances: Record<string, ShopMoney> | null; title: string; empty: string; text: Messages["branches"];
+}) {
   const [query, setQuery] = useState("");
   const key = nameKey(query);
   const shown = key ? shops.filter((s) => [s.name, s.contactName ?? "", s.phone ?? ""].some((v) => nameKey(v).includes(key))) : shops;
@@ -44,6 +48,7 @@ export function ShopList({ shops, title, empty, text }: { shops: Shop[]; title: 
                   <th className="px-2.5 py-2">{text.colKind}</th>
                   <th className="px-2.5 py-2">{text.colContact}</th>
                   <th className="px-2.5 py-2">{text.colPhone}</th>
+                  {balances && <th className="px-2.5 py-2 text-right">{text.colOwes}</th>}
                   <th className="px-2.5 py-2">{text.colStatus}</th>
                 </tr>
               </thead>
@@ -62,6 +67,7 @@ export function ShopList({ shops, title, empty, text }: { shops: Shop[]; title: 
                     <td className="px-2.5 py-2"><KindLabel kind={s.kind} text={text} /></td>
                     <td className="px-2.5 py-2">{s.contactName ?? "—"}</td>
                     <td className="px-2.5 py-2 whitespace-nowrap">{s.phone ?? "—"}</td>
+                    {balances && <td className="px-2.5 py-2 text-right"><Owes money={s.kind === "external" ? balances[s.id] : undefined} text={text} /></td>}
                     <td className="px-2.5 py-2"><ShopStatus active={s.active} text={text} /></td>
                   </tr>
                 ))}
@@ -79,7 +85,7 @@ export function ShopList({ shops, title, empty, text }: { shops: Shop[]; title: 
                     <span className="block text-caption text-text-muted"><KindLabel kind={s.kind} text={text} /></span>
                     <span className="block text-caption text-text-muted">{s.phone ?? "—"}</span>
                   </span>
-                  <ShopStatus active={s.active} text={text} />
+                  {balances ? <span className="text-right text-body-sm"><Owes money={s.kind === "external" ? balances[s.id] : undefined} text={text} /></span> : <ShopStatus active={s.active} text={text} />}
                   <ChevronRight size={18} strokeWidth={1.9} aria-hidden="true" className="shrink-0 text-text-muted" />
                 </Link>
               </li>
@@ -88,5 +94,17 @@ export function ShopList({ shops, title, empty, text }: { shops: Shop[]; title: 
         </>
       )}
     </section>
+  );
+}
+
+/** "Rs 7,500" with "Rs 3,000 late" in red, or "Rs 0" with "We owe Rs 2,000"; "—" for a showroom. */
+function Owes({ money, text }: { money: ShopMoney | undefined; text: Messages["branches"] }) {
+  if (!money) return <span className="text-text-muted">—</span>;
+  return (
+    <span className="whitespace-nowrap">
+      <b className={money.owes > 0 ? "font-semibold" : "font-normal"}>{rs(money.owes)}</b>
+      {money.late > 0 && <span className="block text-caption text-danger">{fill(text.lateAmount, { amount: rs(money.late) })}</span>}
+      {money.account > 0 && <span className="block text-caption text-info">{fill(text.weOweAmount, { amount: rs(money.account) })}</span>}
+    </span>
   );
 }

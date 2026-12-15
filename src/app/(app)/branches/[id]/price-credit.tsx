@@ -250,7 +250,7 @@ function PriceCreditForm({ shop, normalPct, canPrice, canCredit, text, onClose }
       )}
       {!canCredit && <Locked text={text.creditLocked} />}
 
-      <div aria-live="polite">{problem && <Note note={{ good: false, text: text.moneyFails[problem] }} />}</div>
+      <div aria-live="polite">{problem && <Note note={{ good: false, text: text.moneyFails[problem as keyof Text["moneyFails"]] ?? text.moneyFails.failed }} />}</div>
       <button type="submit" disabled={pending} className={`${primaryButton} h-12 md:h-12`}>
         <Check size={20} strokeWidth={1.9} aria-hidden="true" />
         {pending ? text.saving : text.save}

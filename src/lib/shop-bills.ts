@@ -1,7 +1,8 @@
 import "server-only";
-import { loadPictures } from "./pictures";
+import { loadItemPreviews, loadPictures, type ItemPreview } from "./pictures";
+import { loadPeopleNames } from "./purchases";
 import { counterItemOf, type CounterRow } from "./sales";
-import type { PriceFrom, ShopItem, ShopMoney } from "./shop-bill-rules";
+import { billState, type BillState, type PriceFrom, type ShopItem, type ShopMethod, type ShopMoney } from "./shop-bill-rules";
 import { normalShopPct } from "./shops";
 import { warnIfCut } from "./supabase/max-rows";
 import { createClient } from "./supabase/server";
@@ -57,4 +58,76 @@ export async function loadShopMoney(shopId: string): Promise<ShopMoney & { lateD
     lateDays: oldest?.late_days ?? 0,
     lateCode,
   };
+}
+
+// ---------------------------------------------------------------- What a shop owes (T37)
+
+export type ShopBill = {
+  id: string; code: string; createdAt: string; dueOn: string; items: ItemPreview[];
+  total: number; stillOwed: number; lateDays: number; state: BillState; cancelReason: string | null;
+};
+
+export type ShopPayment = {
+  id: string; kind: "payment" | "given_back"; paidOn: string; amount: number; method: ShopMethod;
+  reference: string | null; note: string | null; billCode: string | null; /** Its bill was cancelled: the money is on the shop's account. */ billCancelled: boolean;
+  byName: string | null; cancelReason: string | null; cancelled: boolean;
+};
+
+type Num = number | string;
+
+/** A shop's bills, newest first, with what each still owes today (shop_bill_balances()). */
+export async function loadShopBills(shopId: string): Promise<ShopBill[]> {
+  const supabase = await createClient();
+  const [{ data, error }, balances] = await Promise.all([
+    supabase.from("sales").select("id, code, created_at, due_on, total_paisa, cancelled_at, cancel_reason")
+      .eq("shop_id", shopId).order("created_at", { ascending: false }),
+    supabase.rpc("shop_bill_balances", { p_shop: shopId }),
+  ]);
+  if (error) throw new Error(`Couldn't read the shop's bills: ${error.message}`);
+  if (balances.error) throw new Error(`Couldn't read the shop's bills: ${balances.error.message}`);
+  warnIfCut("loadShopBills", data);
+  const rows = data as { id: string; code: string; created_at: string; due_on: string; total_paisa: Num; cancelled_at: string | null; cancel_reason: string | null }[];
+  const owed = new Map((balances.data as { sale_id: string; still_owed_paisa: Num; late_days: number }[]).map((b) => [b.sale_id, b]));
+  const items = await loadItemPreviews({ table: "sale_items", parent: "sale_id" }, rows.map((r) => r.id));
+  return rows.map((r) => {
+    const total = Number(r.total_paisa);
+    const cancelled = r.cancelled_at !== null;
+    const b = owed.get(r.id);
+    const stillOwed = cancelled ? 0 : Number(b?.still_owed_paisa ?? 0);
+    const lateDays = cancelled ? 0 : (b?.late_days ?? 0);
+    return {
+      id: r.id, code: r.code, createdAt: r.created_at, dueOn: r.due_on, items: items.get(r.id) ?? [],
+      total, stillOwed, lateDays, state: billState({ total, stillOwed, lateDays, cancelled }), cancelReason: r.cancel_reason,
+    };
+  });
+}
+
+/** A shop's payments and money given back, newest first, cancelled ones too. */
+export async function loadShopPayments(shopId: string): Promise<ShopPayment[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("shop_payments")
+    .select("id, kind, paid_on, amount_paisa, method, reference, note, created_by, cancelled_at, cancel_reason, sales(code, cancelled_at)")
+    .eq("shop_id", shopId).order("paid_on", { ascending: false }).order("created_at", { ascending: false });
+  if (error) throw new Error(`Couldn't read the shop's payments: ${error.message}`);
+  warnIfCut("loadShopPayments", data);
+  const rows = data as unknown as {
+    id: string; kind: ShopPayment["kind"]; paid_on: string; amount_paisa: Num; method: ShopMethod; reference: string | null; note: string | null;
+    created_by: string | null; cancelled_at: string | null; cancel_reason: string | null; sales: { code: string; cancelled_at: string | null } | null;
+  }[];
+  const names = await loadPeopleNames(rows.map((r) => r.created_by));
+  return rows.map((r) => ({
+    id: r.id, kind: r.kind, paidOn: r.paid_on, amount: Number(r.amount_paisa), method: r.method, reference: r.reference, note: r.note,
+    billCode: r.sales?.code ?? null, billCancelled: Boolean(r.sales?.cancelled_at),
+    byName: r.created_by ? (names.get(r.created_by) ?? null) : null, cancelReason: r.cancel_reason, cancelled: r.cancelled_at !== null,
+  }));
+}
+
+/** What every external shop owes, for the Branches list. Empty for people who may not see shops' money. */
+export async function loadBalances(): Promise<Map<string, ShopMoney>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("shop_balances", { p_shop: null });
+  if (error) throw new Error(`Couldn't read what shops owe: ${error.message}`);
+  return new Map((data as { shop_id: string; owes_paisa: Num; late_paisa: Num; account_paisa: Num }[]).map((r) => [
+    r.shop_id, { owes: Number(r.owes_paisa), late: Number(r.late_paisa), account: Number(r.account_paisa) },
+  ]));
 }
