@@ -20,7 +20,10 @@ export type SizeForm = {
   unit: string;
   packSize: string;
   mrp: string;
+  /** The selling price, worked out from MRP and the discount on the form (developer, 2026-12-15). */
   price: string;
+  /** The discount as typed. Left out = not touched: the saved price stands. */
+  discount?: string;
   qtyPrices: { qty: string; price: string }[];
   barcode: string;
   /** What one unit cost Prem Sir (T11). Only on his form; nobody else's has it. */

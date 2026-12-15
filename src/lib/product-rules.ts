@@ -40,6 +40,29 @@ export function paisaToText(paisa: number | null): string {
   return rest ? `${whole}.${String(rest).padStart(2, "0")}` : String(whole);
 }
 
+/**
+ * The discount a saved price gives, as the form shows it: "" with no price, "0"
+ * at MRP, otherwise % off MRP to 2 decimals (Rs 150 of Rs 160 → "6.25").
+ */
+export function discountText(mrp: number | null, price: number | null): string {
+  if (!mrp || price === null || !Number.isFinite(price)) return "";
+  if (price >= mrp) return "0";
+  return String(Math.round(((mrp - price) * 10_000) / mrp) / 100);
+}
+
+/**
+ * The selling price: MRP minus a discount typed as text (empty = 0%, so the
+ * counter sells at MRP). Null without an MRP; NaN unless 0 to 99.99, 2 decimals
+ * at most. Whole numbers only; half a paisa goes up.
+ */
+export function priceAfterDiscount(mrp: number | null, text: string): number | null {
+  if (!mrp || !Number.isFinite(mrp)) return null;
+  const clean = text.trim().replace(/%$/, "").trim();
+  if (!clean) return mrp;
+  if (!/^\d{1,2}(\.\d{1,2})?$/.test(clean)) return NaN;
+  return Math.floor((mrp * (10_000 - Math.round(Number(clean) * 100)) + 5_000) / 10_000);
+}
+
 /** Paisa → rupees, for formatRs. */
 export const paisaToRs = (paisa: number) => paisa / 100;
 

@@ -1,5 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { bestPrice, compareSizes, discountPct, paisaToText, rsToPaisa, unitFromSize } from "./product-rules";
+import { bestPrice, compareSizes, discountPct, discountText, paisaToText, priceAfterDiscount, rsToPaisa, unitFromSize } from "./product-rules";
+
+describe("discount on the product form", () => {
+  it("MRP minus the discount is the selling price; no discount sells at MRP", () => {
+    expect(priceAfterDiscount(16000, "6.25")).toBe(15000);
+    expect(priceAfterDiscount(20000, "10%")).toBe(18000);
+    expect(priceAfterDiscount(20000, "")).toBe(20000);
+    expect(priceAfterDiscount(20000, "0")).toBe(20000);
+    expect(priceAfterDiscount(19900, "25")).toBe(14925);
+    expect(priceAfterDiscount(4950, "25")).toBe(3713); // half a paisa goes up
+  });
+  it("no MRP gives no price; a bad discount is NaN", () => {
+    expect(priceAfterDiscount(null, "10")).toBeNull();
+    expect(priceAfterDiscount(Number.NaN, "10")).toBeNull();
+    for (const bad of ["100", "-1", "abc", "6.255", "1,5"]) expect(priceAfterDiscount(20000, bad), bad).toBeNaN();
+  });
+  it("a saved price shows as its discount, to 2 decimals", () => {
+    expect(discountText(16000, 15000)).toBe("6.25");
+    expect(discountText(20000, 20000)).toBe("0");
+    expect(discountText(20000, null)).toBe("");
+    expect(discountText(null, 15000)).toBe("");
+    for (const [mrp, price] of [[16000, 15000], [6000, 5550], [9900, 7425]]) {
+      expect(priceAfterDiscount(mrp, discountText(mrp, price)), `${mrp} ${price}`).toBe(price);
+    }
+    // Rs 280 of Rs 300 is 6.666…%: shown as 6.67, which is Rs 279.99. So the form
+    // keeps a saved price as it is until MRP or the discount is typed again.
+    expect(discountText(30000, 28000)).toBe("6.67");
+    expect(priceAfterDiscount(30000, "6.67")).toBe(27999);
+  });
+});
 
 // Harpic, as Prem Sir described it (2026-12-08): 1 for Rs 150, 2 for Rs 280, 3 for Rs 400.
 const HARPIC = [{ qty: 2, price: 28000 }, { qty: 3, price: 40000 }];
