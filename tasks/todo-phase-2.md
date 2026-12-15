@@ -18,12 +18,12 @@ Each step gets its own design, drawings and plan, and goes live by itself. What 
 - [x] **Drawings** [approved 2026-12-14](https://claude.ai/artifact/VFPwBxBC2MvpRYmNRF25rP)
 - [x] **Plan** [approved by the developer, 2026-12-14](../docs/superpowers/plans/2026-12-14-selling-to-shops.md)
 - [x] **T32. Prices and credit in the database.** Done 2026-12-14: 936 SQL checks pass; the test database has it, the real one gets it in T39.
-- [ ] **T33. Bills, payments and balances in the database.** Done when oldest-first, a cancelled bill's money and the limit pass their SQL checks, and the counter's own checks still pass.
-- [ ] **T34. Setting prices and credit.** Done when Prem Sir can set the normal percentage, a shop's own, a product's price for shops, and a shop's credit.
-- [ ] **T35. Making a bill for a shop.** Done when the office sells 10 Harpic, part cash and part baki, on a laptop and a phone, and a bill over the limit is stopped.
-- [ ] **T36. The two papers, and one bill's page.** Done when both print on A4 and the developer has the Bill for the accountant.
-- [ ] **T37. What a shop owes.** Done when a later payment lowers it, oldest bill first, and a wrong payment can be cancelled.
-- [ ] **T38. Sold and received.** Done when every money page shows both, and they differ by the baki.
+- [x] **T33. Bills, payments and balances in the database.** Done when oldest-first, a cancelled bill's money and the limit pass their SQL checks, and the counter's own checks still pass. Done 2026-12-15 (`64ec720`): 1041 SQL checks pass.
+- [x] **T34. Setting prices and credit.** Done when Prem Sir can set the normal percentage, a shop's own, a product's price for shops, and a shop's credit. Done 2026-12-15 (`a506844`).
+- [x] **T35. Making a bill for a shop.** Done when the office sells 10 Harpic, part cash and part baki, on a laptop and a phone, and a bill over the limit is stopped. Done 2026-12-15 (`7b58629`).
+- [x] **T36. The two papers, and one bill's page.** Done when both print on A4 and the developer has the Bill for the accountant. Done 2026-12-15 (`9268a5e`). Waiting: the accountant's answer on the Bill.
+- [x] **T37. What a shop owes.** Done when a later payment lowers it, oldest bill first, and a wrong payment can be cancelled. Done 2026-12-15 (`c4a38ba`).
+- [x] **T38. Sold and received.** Done when every money page shows both, and they differ by the baki. Done 2026-12-15 (`12f2c05`): 1060 SQL checks pass.
 - [ ] **T39. Check everything and go live.** Done when all tests pass, both guides have a "Selling to shops" part, and the live site has it.
 
 No code before the design, the drawings and the plan are approved.

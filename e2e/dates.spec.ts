@@ -143,12 +143,12 @@ test.describe("laptop", () => {
     await main.getByRole("link", { name: /^Total Sales/ }).click();
     await expect(page).toHaveURL(/\/sales$/);
     await expect(cardValue(main, "Total Sales")).toHaveText(homeTotal);
-    const bills = (await cardValue(main, "Bills").textContent())!;
 
     await main.getByRole("link", { name: "Bills", exact: true }).click();
     await expect(page).toHaveURL(/\/sales\/bills\?period=month$/);
     await expect(cardValue(main, "Total sales")).toHaveText(homeTotal);
-    await expect(cardValue(main, "Bills")).toHaveText(bills);
+    // T38: for Prem Sir neither the Dashboard nor Sales shows a bill count any more; the total ties the month.
+    await expect(cardValue(main, "Bills")).toHaveText(/^\d[\d,]*$/);
   });
 
   test("BS: the bill date is three dropdowns, and a pick shows its AD day", async () => {

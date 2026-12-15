@@ -41,6 +41,9 @@ Do these in order. You can change any of them later.
    - **Company rules:** **Suppliers and purchase bills** on, if you buy from
      suppliers and want to keep their bills.
    - **Bell alerts:** when the daily sales summary appears.
+   - **Shop prices:** **Shops get off MRP** (25% until you change it), then
+     **Save**. This is what external shops pay when a product has no price of
+     its own for shops.
 2. **Settings → Staff → Add Staff** for each person. They get a temporary
    password (or a QR code to scan) and choose their own password the first time.
 3. **Settings → Permissions:** choose what each role (Manager, Storekeeper,
@@ -78,8 +81,8 @@ Until you add a showroom, everything stays in one stock, **Company**.
 
 - **Add one:** **Branches → Add Branch**. Pick the type: **Own showroom** (yours:
   you send stock there and sell it there) or **External shop** (someone else's:
-  **Owner** and **Phone** are needed). The type can't be changed later. An
-  external shop is only a name and its details for now; it changes no stock.
+  **Owner** and **Phone** are needed). The type can't be changed later. To sell
+  to an external shop, see **Selling to shops** below.
 - **Send stock to a showroom:** open the showroom → **Send stock**, pick the
   item, batch and quantity, then **Send stock**. It leaves **Company** and is in
   the showroom at once. To undo it, send the goods back on a new slip
@@ -89,6 +92,61 @@ Until you add a showroom, everything stays in one stock, **Company**.
   you tap its name and pick another. Look at it before the first sale.
 - **Close a showroom:** send all its stock back first, then **Switch off** on its
   page. Its old bills and slips stay, and you can switch it on again.
+
+### Selling to shops
+Goods sold to an external shop leave from **Company**. The shop pays the **shop's
+price**, never the MRP, and nobody can type a price or a discount on the bill.
+
+**The shop's price**, the first that fits:
+1. **Price for shops** on the product (Add Product or edit it → **More** under the
+   size). Every shop pays this price.
+2. The shop's own **% off MRP**: open the shop → **Price and credit** → **Its own
+   percentage**.
+3. **The normal price**: **Settings → General → Shop prices**.
+
+**Credit (baki)** is off for each shop until you switch it on: open the shop →
+**Price and credit** → **Credit (baki)**, with a limit in rupees and the days it
+has to pay. With credit off, the shop pays each bill in full.
+
+**Make a bill:** **Sales → Sell to a shop** (or open the shop → **New bill**).
+1. **Pick a shop.** At the top you see what it **Owes**, **Credit left** and, in
+   red, any late bill. A late bill is only a warning: you can still make the bill.
+2. Scan or type the items, and the **Pieces** of each.
+3. **Paid now:** the amount, and how (Cash, Cheque, Bank transfer, eSewa,
+   Khalti). **Another way to pay** splits it, for example part cash and part
+   cheque. What is not paid is **Baki**, with its pay-by date. Money already on
+   the shop's account is used first, by itself.
+4. If the baki takes the shop over its limit, the bill is stopped. Take more
+   now, or, if you are allowed to "Manage shop credit", tick **Allow over the
+   limit** (your name is saved on the bill).
+5. **Goods taken by** (optional), then **Save and print**. Two papers print: the
+   **Bill** and the **Delivery Slip**, which the shop signs when it counts the
+   goods.
+
+**The shop's page** (**Branches** → the shop): **What it owes** (Owes, Late,
+Credit left, Bought this month), then its **Bills** (Paid, Part paid, Baki,
+Late, Cancelled) and its **Payments**.
+- **Take payment:** type the amount, how and the date, then **Save payment**. It
+  pays the oldest bill first.
+- **Cancel** a payment (a cheque that bounced, a mistake): the bills it paid
+  are owed again.
+- **Give money back:** when we owe the shop money (for example after a
+  cancelled bill), **Give it back**. Otherwise the next bill uses it by itself.
+
+**One bill** (Sales → Bills → the bill): what is still owed, **Print bill** and
+**Print delivery slip** again (each says COPY), and **Cancel sale**. Cancelling
+puts every item back in Company at once; money already paid stays on the shop's
+account.
+
+**Sold and received are two numbers.** Sales and profit count on the day the
+goods go out; money counts on the day it comes in. **Sales** shows **Total
+Sales**, **Received**, **Shops owe us** and **Profit**; the **Dashboard** shows
+**Shops owe us** too. **Sales → Bills** has a filter: All / Counter / Shops.
+
+**Who may do it** (Settings → Permissions): **Sell to shops** (Managers have it),
+**Collect cash** to take later payments (Managers, Accountants), **Manage shop
+credit** (only you, at first), and **Cancel sales** to cancel a bill or a
+payment.
 
 ### Check how things are going
 - **Dashboard:** sales, stock value, profit (only you), low stock, items
