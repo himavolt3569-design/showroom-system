@@ -39,6 +39,12 @@ describe("toAlert", () => {
     expect(toAlert(row({ kind: "sales", key: `mysales:${PLACE}:2026-12-15` }), null)!.own).toBe(true);
   });
 
+  it("a sales summary has the money received too (T38); other alerts have none", () => {
+    expect(toAlert(row({ kind: "sales", key: `sales:${PLACE}:2026-12-15`, day: "2026-12-15", bills: 0, total_paisa: "0", pieces: "0", received_paisa: "200000" }), null))
+      .toMatchObject({ bills: 0, total: 0, received: 200000 });
+    expect(toAlert(row(), null)!.received).toBeNull();
+  });
+
   it("an expiry row keeps its date as text", () => {
     expect(toAlert(row({ kind: "expired", expires_on: "2027-06-30", batch_no: "L1" }), null)).toMatchObject({ expiresOn: "2027-06-30", batchNo: "L1" });
   });

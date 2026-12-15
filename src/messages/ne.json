@@ -69,7 +69,8 @@
     "alertExpiredText": "ब्याच {batch}: {left} बाँकी, म्याद {date} मा सकियो",
     "alertSalesTitle": "{place}: {date} को बिक्री",
     "alertMySalesTitle": "{place} मा {date} को तपाईंको बिक्री",
-    "alertSalesText": "{bills} · {amount} · {items}",
+    "alertSalesText": "बिक्री {sold} · प्राप्त {received}",
+    "alertReceivedText": "प्राप्त {received}",
     "alertWriteOff": "स्वीकृत गर्नुपर्ने राइट-अफ",
     "alertWriteOffText": "{code} · {qty} · {reason} · {place}",
     "alertReasons": {
@@ -78,10 +79,6 @@
       "lost": "हराएको / चोरी",
       "other": "अन्य"
     },
-    "billOne": "१ बिल",
-    "billMany": "{count} बिल",
-    "itemOne": "१ सामान",
-    "itemMany": "{count} सामान",
     "alertCount": "स्वीकृत गर्नुपर्ने गणना",
     "alertCountTitle": "स्टक गणना {code}",
     "alertCountText": "{place} · {differ}",
@@ -163,7 +160,10 @@
     "toPay": "सप्लायरलाई तिर्न बाँकी",
     "nothingWaiting": "तपाईंलाई केही पर्खिरहेको छैन।",
     "viewAll": "सबै हेर्नुहोस्",
-    "nothingToShow": "अहिले यहाँ केही छैन। चाहिने कुरा खोल्न सुपर एडमिनलाई भन्नुहोस्।"
+    "nothingToShow": "अहिले यहाँ केही छैन। चाहिने कुरा खोल्न सुपर एडमिनलाई भन्नुहोस्।",
+    "cardOwed": "पसलहरूले तिर्न बाँकी",
+    "owedLate": "{amount} ढिला भयो",
+    "owedNothingLate": "केही ढिला छैन"
   },
   "password": {
     "title": "आफ्नो पासवर्ड बनाउनुहोस्",
@@ -1514,9 +1514,9 @@
     "nothingToPrint": "कम्तीमा एउटा लेबल राख्नुहोस्।",
     "printer": "प्रिन्टर",
     "printers": {
-      "a4": "A4 स्टिकर पाना",
       "58": "58mm रोल",
-      "80": "80mm रोल"
+      "80": "80mm रोल",
+      "a4": "A4 स्टिकर पाना"
     },
     "print": "लेबल प्रिन्ट गर्नुहोस्",
     "printHint": "प्रिन्ट झ्याल खुल्छ: प्रिन्टर छान्नुहोस्, Margins लाई None गर्नुहोस् र Headers and footers बन्द गर्नुहोस्। A4 का लागि 100% scale राख्नुहोस्।",
@@ -1670,6 +1670,7 @@
     "methodsLabel": "तिर्ने तरिका",
     "methods": {
       "cash": "नगद",
+      "cheque": "चेक",
       "esewa": "इसेवा",
       "khalti": "खल्ती",
       "bank": "बैंक",
@@ -1759,9 +1760,9 @@
     "printing": "प्रिन्ट विन्डो खुल्दैछ…",
     "printer": "प्रिन्टर",
     "printers": {
-      "a4": "A4 कागज",
       "58": "58mm रोल",
-      "80": "80mm रोल"
+      "80": "80mm रोल",
+      "a4": "A4 कागज"
     },
     "copyNote": "फेरि प्रिन्ट गर्दा रसिदको माथि प्रतिलिपि लेखिन्छ।",
     "receiptTitle": "रसिद",
@@ -1825,7 +1826,13 @@
       "copyMark": "प्रतिलिपि",
       "cancelledMark": "रद्द"
     },
-    "dayTitle": "{date} का बिलहरू"
+    "dayTitle": "{date} का बिलहरू",
+    "kind": "बिल कहाँको",
+    "kinds": {
+      "all": "सबै",
+      "counter": "काउन्टर",
+      "shop": "पसल"
+    }
   },
   "salesDashboard": {
     "title": "बिक्री ड्यासबोर्ड",
@@ -1909,7 +1916,15 @@
       "नोभेम्बर",
       "डिसेम्बर"
     ],
-    "sellToShop": "पसललाई बेच्नुहोस्"
+    "sellToShop": "पसललाई बेच्नुहोस्",
+    "cardReceived": "प्राप्त रकम",
+    "totalNote": "तिरेको वा नतिरेको सामान",
+    "receivedNote": "हात परेको पैसा",
+    "cardOwed": "पसलहरूले तिर्न बाँकी",
+    "owedNote": "आजसम्म",
+    "owedLate": "आजसम्म। {amount} ढिला भयो",
+    "paymentsNote": "हात परेको पैसा, त्यसैले यो प्राप्त रकमसँग मिल्छ।",
+    "paymentsTotal": "प्राप्त रकम"
   },
   "writeOffs": {
     "title": "राइट-अफ",

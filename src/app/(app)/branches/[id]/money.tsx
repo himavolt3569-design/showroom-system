@@ -1,11 +1,12 @@
-import { CircleCheck, CircleX, Clock, CreditCard, HandCoins, ReceiptText, ShoppingBag, TriangleAlert, Wallet } from "lucide-react";
+import { Clock, CreditCard, ReceiptText, ShoppingBag, TriangleAlert, Wallet } from "lucide-react";
+import { StatePill } from "@/components/bill-state";
 import Link from "next/link";
 import { ItemPictures, ItemSummary, itemName } from "@/components/item-preview";
 import { NumberCard } from "@/components/number-card";
 import { formatDay, formatDayShort, formatIsoDay, monthLabel, monthStart, type Dates } from "@/lib/dates";
 import { fill, type Messages } from "@/lib/i18n";
 import { nepalDate } from "@/lib/nepali-date";
-import type { BillState, ShopMoney } from "@/lib/shop-bill-rules";
+import type { ShopMoney } from "@/lib/shop-bill-rules";
 import type { ShopBill } from "@/lib/shop-bills";
 import { rs } from "../../suppliers/supplier-ui";
 
@@ -53,25 +54,6 @@ export function MoneyCards({ money, bills, credit, dates, text }: {
       <NumberCard icon={ShoppingBag} label={text.boughtMonth} value={rs(thisMonth.reduce((sum, b) => sum + b.total, 0))}
         note={fill(thisMonth.length === 1 ? text.billsInOne : text.billsIn, { count: thisMonth.length, month })} tone="sand" />
     </section>
-  );
-}
-
-const STATE_LOOK: Record<BillState, { icon: typeof CircleCheck; look: string }> = {
-  paid: { icon: CircleCheck, look: "bg-good-bg text-good" },
-  part: { icon: HandCoins, look: "bg-surface-muted text-charcoal" },
-  baki: { icon: Clock, look: "bg-surface-muted text-charcoal" },
-  late: { icon: TriangleAlert, look: "bg-danger-bg text-danger" },
-  cancelled: { icon: CircleX, look: "bg-surface-muted text-text-muted" },
-};
-
-function StatePill({ bill, text }: { bill: ShopBill; text: Text }) {
-  const { icon: Icon, look } = STATE_LOOK[bill.state];
-  const label = bill.state === "late" ? fill(text.daysLate, { days: bill.lateDays }) : text.states[bill.state];
-  return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-caption font-medium whitespace-nowrap ${look}`}>
-      <Icon size={14} strokeWidth={2} aria-hidden="true" />
-      {label}
-    </span>
   );
 }
 

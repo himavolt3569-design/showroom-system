@@ -1,4 +1,4 @@
-// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a, T23b, T23c, T24, T25, T14, T18, T19, T20, T21, T27, T32 and T33 add their own). Docker is not
+// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a, T23b, T23c, T24, T25, T14, T18, T19, T20, T21, T27, T32, T33 and T38 add their own). Docker is not
 // running here, so migrations are tested on PGlite instead of `supabase start`.
 //   cd <scratch folder> && npm i @electric-sql/pglite@0.3
 //   cp <repo>/supabase/checks/pglite-run.mjs . && node pglite-run.mjs <repo>/supabase/migrations
@@ -2818,6 +2818,98 @@ await check("the counter: a plain sale leaves every new column empty", async ({ 
   const it = (await itemRows(q, r.id))[0];
   ok("item", "mrp_paisa" in it && it.mrp_paisa === null && it.price_from === null, JSON.stringify(it));
   ok("not in the shop balances", (await q("admin", `select * from public.shop_bill_balances() where sale_id = $1`, [r.id])).length === 0);
+});
+
+// ---------------------------------------------------------------- T38 sold and received: sales_summary().received, the bell's received_paisa
+
+const dayStart = (d) => `${d}T00:00:00+05:45`;
+const daysAgo = async (q, n) => (await q(null, `select (public.nepal_today() - $1::int)::text as d`, [n]))[0].d;
+
+await check("sold on the day, received on the day the money comes", async ({ q }) => {
+  const { shop } = await shopSetup(q);
+  const todayStart = dayStart(await todayIs(q));
+  const yesterday = await daysAgo(q, 1);
+  const b = await shopBill(q, "admin", shop, { qty: 10, total: 150000, pay: [{ method: "cash", amount_paisa: 50000 }] });
+  await payShop(q, "admin", shop, 60000, { method: "cheque", paid_on: yesterday });
+  const s = await summary(q, "admin", todayStart);
+  ok("sold today", Number(s.total) === 150000, JSON.stringify(s));
+  ok("received today", Number(s.received) === 50000 && Number(s.methods.cash) === 50000 && !s.methods.cheque, JSON.stringify(s));
+  const y = await summary(q, "admin", dayStart(yesterday), todayStart);
+  ok("yesterday: the cheque, nothing sold", Number(y.total) === 0 && Number(y.received) === 60000 && Number(y.methods.cheque) === 60000, JSON.stringify(y));
+  await q("admin", `select public.cancel_sale($1, 'Wrong')`, [b.id]);
+  const after = await summary(q, "admin", todayStart);
+  ok("cancelled: not sold, but the money did come in", Number(after.total) === 0 && Number(after.received) === 50000, JSON.stringify(after));
+});
+
+await check("received: counter sales as before; a cancelled one counts in neither", async ({ q }) => {
+  const { sr } = await places(q);
+  const todayStart = dayStart(await todayIs(q));
+  const at = new Date().toISOString();
+  await rawSale(q, { at, place: sr.id, lines: [{ variant: S1, qty: 2, line: 30000 }], pay: { cash: 10000, esewa: 20000 } });
+  await rawSale(q, { at, place: sr.id, lines: [{ variant: S1, qty: 1, line: 9000 }], cancelled: true });
+  const s = await summary(q, "admin", todayStart);
+  ok("sold and received the same", Number(s.total) === 30000 && Number(s.received) === 30000, JSON.stringify(s));
+  ok("by way", Number(s.methods.cash) === 10000 && Number(s.methods.esewa) === 20000, JSON.stringify(s.methods));
+});
+
+await check("received: money given back lowers it, and its way; a cancelled payment isn't counted", async ({ q }) => {
+  const { shop } = await shopSetup(q);
+  const todayStart = dayStart(await todayIs(q));
+  const b = await shopBill(q, "admin", shop, { qty: 2, total: 30000, pay: [{ method: "cash", amount_paisa: 30000 }] });
+  await q("admin", `select public.cancel_sale($1, 'Wrong')`, [b.id]);
+  await giveBack(q, "admin", shop, 10000, { method: "esewa" });
+  let s = await summary(q, "admin", todayStart);
+  ok("30,000 in, 10,000 back", Number(s.received) === 20000 && Number(s.methods.cash) === 30000 && Number(s.methods.esewa) === -10000, JSON.stringify(s));
+  await shopBill(q, "admin", shop, { qty: 4, total: 60000, account: 20000 });
+  const pay = await payShop(q, "admin", shop, 5000, { method: "bank" });
+  s = await summary(q, "admin", todayStart);
+  ok("a later payment counts", Number(s.received) === 25000 && Number(s.methods.bank) === 5000, JSON.stringify(s));
+  await q("admin", cancelPay, [pay, "Bounced"]);
+  s = await summary(q, "admin", todayStart);
+  ok("cancelled: not counted", Number(s.received) === 20000 && !s.methods.bank, JSON.stringify(s));
+  ok("received is the sum of the ways", Number(s.received) === Object.values(s.methods).reduce((a, n) => a + Number(n), 0), JSON.stringify(s));
+});
+
+await check("received: shops' money only under the default place, and under who took it", async ({ q }) => {
+  const { shop, place } = await shopSetup(q);
+  const { sr } = await places(q);
+  const todayStart = dayStart(await todayIs(q));
+  await shopBill(q, "admin", shop, { qty: 2, total: 30000 });
+  await payShop(q, "manager", shop, 10000);
+  ok("the default place", Number((await summary(q, "admin", todayStart, null, null, place)).received) === 10000);
+  ok("another place: none", Number((await summary(q, "admin", todayStart, null, null, sr.id)).received) === 0);
+  ok("the manager took it", Number((await summary(q, "admin", todayStart, null, U.manager)).received) === 10000);
+  const mine = await summary(q, "admin", todayStart, null, U.admin);
+  ok("not the admin, who made the bill", Number(mine.received) === 0 && Number(mine.total) === 30000, JSON.stringify(mine));
+});
+
+await check("received: a shop bill's profit counts on its day", async ({ q }) => {
+  const { shop } = await shopSetup(q);
+  const todayStart = dayStart(await todayIs(q));
+  await q("admin", `insert into public.product_costs (variant_id, cost_paisa) values ($1, 10000)`, [S2]);
+  await shopBill(q, "admin", shop, { qty: 2, total: 30000 });
+  const s = await summary(q, "admin", todayStart);
+  ok("profit 2 × (150 − 100)", Number(s.profit) === 10000 && Number(s.received) === 0, JSON.stringify(s));
+});
+
+await check("the bell: sold and received; a day with only a payment gets one for the default place", async ({ q }) => {
+  const { shop, place } = await shopSetup(q);
+  const today = await todayIs(q);
+  const yesterday = await daysAgo(q, 1);
+  const tomorrow = (await q(null, `select (public.nepal_today() + 1)::text as d`))[0].d;
+  await shopBill(q, "admin", shop, { qty: 4, total: 60000, pay: [{ method: "cash", amount_paisa: 20000 }] });
+  await payShop(q, "manager", shop, 5000, { paid_on: yesterday });
+  const day = async (who) => alerts(q, who, dayStart(tomorrow), ["sales"]);
+  const all = await day("admin");
+  const t = all.find((a) => a.key.endsWith(today));
+  const y = all.find((a) => a.key.endsWith(yesterday));
+  ok("today: sold 600, received 200", t && Number(t.total_paisa) === 60000 && Number(t.received_paisa) === 20000 && t.location_id === place, JSON.stringify(all));
+  ok("yesterday: no bill, received 50", y && y.bills === 0 && Number(y.total_paisa) === 0 && Number(y.received_paisa) === 5000 && y.location_id === place, JSON.stringify(all));
+  await grant(q, "store", "sales.view_own");
+  ok("See own sales: none of it (store took none)", (await day("store")).length === 0);
+  await grant(q, "manager", "sales.view_all", false);
+  const own = await day("manager");
+  ok("the manager's own: only the payment he took", own.length === 1 && own[0].key === `mysales:${place}:${yesterday}` && Number(own[0].received_paisa) === 5000, JSON.stringify(own));
 });
 
 console.log(`${passed} passed, ${failed} failed`);

@@ -1,15 +1,16 @@
-import { ArrowRight, Banknote, ChartColumn, Landmark, ReceiptText, RefreshCw, ShoppingBag, Smartphone, Store, UsersRound, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowRight, Banknote, ChartColumn, FileCheck, Landmark, ReceiptText, RefreshCw, ShoppingBag, Smartphone, Store, UsersRound, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Photo } from "@/app/(app)/inventory/products/product-table";
+import { StatePill } from "@/components/bill-state";
 import { ItemSummary } from "@/components/item-preview";
 import { axisRs, niceTop, type Slice, type TrendPoint } from "@/lib/dashboard-rules";
 import { formatDayShort, type Dates } from "@/lib/dates";
 import { fill, type Messages } from "@/lib/i18n";
 import { nepalDate } from "@/lib/nepali-date";
 import { nepalTime, pctLabel } from "@/lib/receipt-rules";
-import type { PayMethod } from "@/lib/sale-rules";
 import type { SaleRow, TopItem } from "@/lib/sales";
+import type { ShopMethod } from "@/lib/shop-bill-rules";
 import { rs } from "./sale-ui";
 
 // The Sales Dashboard's panels (T24), copying project/SalesDashboard.dc.html:
@@ -243,11 +244,11 @@ export function SalesBars({ bars, byPerson, link, text }: {
 
 // ---------------------------------------------------------------- Recent Sales Transactions
 
-export function RecentSales({ sales, cancelled, showPlace, link, dates, text, saleText, methods }: {
+export function RecentSales({ sales, cancelled, showPlace, link, dates, text, saleText, methods, stateText }: {
   sales: SaleRow[]; cancelled: number; showPlace: boolean; link: { href: string; label: string }; dates: Dates;
-  text: Text; saleText: Messages["sales"]; methods: Messages["pos"]["methods"];
+  text: Text; saleText: Messages["sales"]; methods: Messages["pos"]["methods"]; stateText: Messages["shopMoney"];
 }) {
-  const paid = (s: SaleRow) => (s.methods.length > 1 ? methods.mixed : s.methods.map((m) => methods[m]).join(""));
+  const paid = (s: SaleRow) => (s.methods.length > 1 ? methods.mixed : s.methods.map((m) => methods[m]).join("") || "—");
   return (
     <Panel icon={ReceiptText} title={text.recent} link={link}>
       {cancelled > 0 && <p className="mt-1 text-caption text-text-muted">{fill(text.cancelledNote, { count: cancelled })}</p>}
@@ -260,7 +261,7 @@ export function RecentSales({ sales, cancelled, showPlace, link, dates, text, sa
                 <span className="min-w-0 flex-1"><ItemSummary items={s.items} text={saleText} fallback="—" pictures={2} nameClass="max-w-full" /></span>
                 <span className="shrink-0 text-right">
                   <span className="block font-semibold whitespace-nowrap">{rs(s.total)}</span>
-                  <span className="block text-caption text-text-muted whitespace-nowrap">{s.code} · {nepalTime(s.createdAt)} · {paid(s)}</span>
+                  <span className="block text-caption text-text-muted whitespace-nowrap">{s.code} · {nepalTime(s.createdAt)} · {s.state ? stateText.states[s.state] : paid(s)}</span>
                 </span>
               </Link>
             </li>
@@ -287,7 +288,9 @@ export function RecentSales({ sales, cancelled, showPlace, link, dates, text, sa
                   {showPlace && <td className="px-2.5 py-1.5 whitespace-nowrap max-md:hidden">{s.placeName}</td>}
                   <td className="px-2.5 py-1.5"><ItemSummary items={s.items} text={saleText} fallback="—" pictures={1} nameClass="max-w-28" /></td>
                   <td className="px-2 py-1.5 text-right font-medium whitespace-nowrap">{rs(s.total)}</td>
-                  <td className="px-2 py-1.5 font-semibold whitespace-nowrap text-green">{paid(s)}</td>
+                  <td className="px-2 py-1.5 font-semibold whitespace-nowrap text-green">
+                    {s.state ? <StatePill bill={{ state: s.state, lateDays: s.lateDays }} text={stateText} /> : paid(s)}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -301,16 +304,22 @@ export function RecentSales({ sales, cancelled, showPlace, link, dates, text, sa
 
 // ---------------------------------------------------------------- Payment Methods
 
-const METHOD_ICON: Record<PayMethod, LucideIcon> = { cash: Banknote, esewa: Smartphone, khalti: Smartphone, bank: Landmark };
+const METHOD_ICON: Record<ShopMethod, LucideIcon> = { cash: Banknote, cheque: FileCheck, esewa: Smartphone, khalti: Smartphone, bank: Landmark };
 
-/** In place of the mockup's banner: how customers paid, cash vs eSewa / Khalti / bank (client question 6). */
-export function PaymentMethods({ shares, methods, text }: {
-  shares: { method: PayMethod; amount: number; pct: number }[]; methods: Messages["pos"]["methods"]; text: Text;
+/**
+ * In place of the mockup's banner: how the money came in, cash vs cheque /
+ * bank / eSewa / Khalti (client question 6). Since T38 it is money received,
+ * shops' payments too, so it adds up to Received (the line at the bottom).
+ */
+export function PaymentMethods({ shares, received, methods, text }: {
+  shares: { method: ShopMethod; amount: number; pct: number }[]; received: number; methods: Messages["pos"]["methods"]; text: Text;
 }) {
-  const any = shares.some((s) => s.amount > 0);
+  const any = shares.some((s) => s.amount !== 0);
   return (
     <Panel icon={Wallet} title={text.payments} className="md:col-span-2 2xl:col-span-1">
+      <p className="text-caption text-text-muted">{text.paymentsNote}</p>
       {!any ? <Empty text={text.noSales} /> : (
+        <>
         <ul className="mt-2.5 flex flex-col gap-3">
           {shares.map((s) => {
             const Icon = METHOD_ICON[s.method];
@@ -329,6 +338,11 @@ export function PaymentMethods({ shares, methods, text }: {
             );
           })}
         </ul>
+        <p className="mt-3 flex justify-between gap-3 border-t border-divider pt-2.5 text-body font-semibold">
+          <span>{text.paymentsTotal}</span>
+          <span className="whitespace-nowrap">{rs(received)}</span>
+        </p>
+        </>
       )}
     </Panel>
   );

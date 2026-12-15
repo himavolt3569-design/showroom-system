@@ -7,7 +7,7 @@ import { clearTestRows } from "./test-rows";
 
 // T20 checks: the Super Admin dashboard at /.
 //   - Prem Sir: today's sales in Total Sales, Total Stock Value (at cost and
-//     at selling price), Total Customers "Coming in Phase 2", Total Profit with
+//     at selling price), Shops owe us (T38), Total Profit with
 //     % on cost, Top Products by Profit (Rs and %), Branch Performance, Top
 //     Selling Products, Sales Overview, Inventory Alerts, Expiring Soon,
 //     Recent Transactions, Needs Your OK.
@@ -128,7 +128,7 @@ test("Prem Sir sees the whole business today", async ({ page }) => {
   const everyone = await soldToday(null);
   await expect(card(page, "Total Sales")).toContainText(moneyCard(everyone.total));
   await expect(card(page, "Total Stock Value")).toContainText("at selling price");
-  await expect(card(page, "Total Customers")).toContainText("Coming in Phase 2");
+  await expect(card(page, "Shops owe us")).toBeVisible(); // T38: Prem Sir sees shops' money
   await expect(card(page, "Total Profit")).toContainText("on cost");
 
   const profit = main.getByRole("region", { name: "Top Products by Profit" });
@@ -165,8 +165,8 @@ test("Prem Sir sees the whole business today", async ({ page }) => {
   await card(page, "Total Stock Value").click();
   await expect(page).toHaveURL(/\/inventory\/stock$/);
   await page.goto("/");
-  await card(page, "Total Customers").click();
-  await expect(page).toHaveURL(/\/customers$/);
+  await card(page, "Shops owe us").click();
+  await expect(page).toHaveURL(/\/branches\?show=owing$/);
 });
 
 test("a seller with See own sales sees their own, never cost or profit", async ({ browser }) => {

@@ -34,6 +34,8 @@ export type Alert = {
   /** Paisa. */
   total: number | null;
   pieces: number | null;
+  /** A sales summary's money received that day, paisa (T38); null on other alerts. */
+  received: number | null;
   /** A seller's own day ("See own sales"), not the whole place's. */
   own: boolean;
   /** A picture beside stock, expiry and write-off alerts (pictures.ts). */
@@ -54,6 +56,7 @@ export type AlertRow = {
   batch_id: string | null; batch_no: string | null; expires_on: string | null;
   day: string | null; bills: number | null; total_paisa: number | string | null; pieces: number | string | null;
   ref_id?: string | null; ref_code?: string | null; detail?: string | null;
+  received_paisa?: number | string | null;
 };
 
 const num = (v: number | string | null): number | null => (v === null ? null : Number(v));
@@ -80,6 +83,7 @@ export function toAlert(row: AlertRow, photoUrl: string | null): Alert | null {
     bills: row.bills,
     total: num(row.total_paisa),
     pieces: num(row.pieces),
+    received: num(row.received_paisa ?? null),
     own: row.key.startsWith("mysales:"),
     photoUrl: row.kind === "sales" ? null : photoUrl,
     refId: row.ref_id ?? null,

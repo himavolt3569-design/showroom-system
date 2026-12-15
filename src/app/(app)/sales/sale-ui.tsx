@@ -1,5 +1,6 @@
 import { ChevronRight, CircleCheck, CircleOff } from "lucide-react";
 import Link from "next/link";
+import { StatePill } from "@/components/bill-state";
 import { ItemPictures, ItemSummary, itemName } from "@/components/item-preview";
 import { formatWhen, type Dates } from "@/lib/dates";
 import { formatRs } from "@/lib/format";
@@ -8,8 +9,9 @@ import type { SaleRow } from "@/lib/sales";
 
 // The sales list (T23c), copying the Purchase list: date, bill number, place,
 // the items (pictures, "name · size × qty", "+2 more": the developer's rule),
-// total, how it was paid, who sold it and its status. No hooks, so server
-// pages can use it.
+// total, how it was paid, who sold it and its status. A shop bill (T38) shows
+// the shop under its number and its state (Part paid, Baki, late…) for those
+// who may see shops' money. No hooks, so server pages can use it.
 
 type Text = Messages["sales"];
 
@@ -28,10 +30,15 @@ export function SaleStatus({ cancelled, text }: { cancelled: boolean; text: Text
 }
 
 const paidBy = (s: SaleRow, methods: Messages["pos"]["methods"]) =>
-  s.methods.length > 1 ? `${methods.mixed} (${s.methods.map((m) => methods[m]).join(", ")})` : s.methods.map((m) => methods[m]).join("");
+  s.methods.length > 1 ? `${methods.mixed} (${s.methods.map((m) => methods[m]).join(", ")})` : (s.methods.map((m) => methods[m]).join("") || "—");
 
-export function SaleTable({ sales, showPlace, dates, text, methods }: {
-  sales: SaleRow[]; showPlace: boolean; dates: Dates; text: Text; methods: Messages["pos"]["methods"];
+/** A shop bill's state when known, else Paid or Cancelled. */
+export function BillStatus({ sale, text, stateText }: { sale: SaleRow; text: Text; stateText: Messages["shopMoney"] }) {
+  return sale.state ? <StatePill bill={{ state: sale.state, lateDays: sale.lateDays }} text={stateText} /> : <SaleStatus cancelled={sale.cancelled} text={text} />;
+}
+
+export function SaleTable({ sales, showPlace, dates, text, methods, stateText }: {
+  sales: SaleRow[]; showPlace: boolean; dates: Dates; text: Text; methods: Messages["pos"]["methods"]; stateText: Messages["shopMoney"];
 }) {
   const items = (n: number) => (n === 1 ? text.itemOne : fill(text.itemCount, { count: n }));
   return (
@@ -63,7 +70,7 @@ export function SaleTable({ sales, showPlace, dates, text, methods }: {
                 <td className={`px-2.5 py-2 text-right font-semibold whitespace-nowrap ${s.cancelled ? "line-through decoration-1" : ""}`}>{rs(s.total)}</td>
                 <td className="px-2.5 py-2">{paidBy(s, methods)}</td>
                 <td className="px-2.5 py-2 whitespace-nowrap">{s.seller ?? "—"}</td>
-                <td className="px-2.5 py-2"><SaleStatus cancelled={s.cancelled} text={text} /></td>
+                <td className="px-2.5 py-2"><BillStatus sale={s} text={text} stateText={stateText} /></td>
               </tr>
             ))}
           </tbody>
@@ -78,6 +85,7 @@ export function SaleTable({ sales, showPlace, dates, text, methods }: {
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-body-sm font-semibold">
                   {s.code}
+                  {s.shopId && s.customerName && ` · ${s.customerName}`}
                   {showPlace && ` · ${s.placeName}`}
                 </span>
                 {s.items[0] && (
@@ -87,11 +95,11 @@ export function SaleTable({ sales, showPlace, dates, text, methods }: {
                   </span>
                 )}
                 <span className="block truncate text-caption text-text-muted">
-                  {formatWhen(s.createdAt, dates)} · {paidBy(s, methods)}{s.seller && ` · ${s.seller}`}
+                  {formatWhen(s.createdAt, dates)}{s.methods.length > 0 && ` · ${paidBy(s, methods)}`}{s.seller && ` · ${s.seller}`}
                 </span>
                 <span className="mt-1 flex flex-wrap items-center gap-2">
                   <span className={`text-body-sm font-semibold ${s.cancelled ? "text-text-muted line-through decoration-1" : ""}`}>{rs(s.total)}</span>
-                  <SaleStatus cancelled={s.cancelled} text={text} />
+                  <BillStatus sale={s} text={text} stateText={stateText} />
                 </span>
               </span>
               <ChevronRight size={18} strokeWidth={1.9} aria-hidden="true" className="text-text-muted" />

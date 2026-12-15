@@ -207,12 +207,12 @@ function describe(alert: Alert, text: Text, dates: Dates): { label: string; tone
         when: formatWhen(alert.since, dates),
       };
     case "sales": {
-      const bills = alert.bills === 1 ? text.billOne : fill(text.billMany, { count: count(alert.bills) });
-      const items = alert.pieces === 1 ? text.itemOne : fill(text.itemMany, { count: count(alert.pieces) });
+      const received = formatRs((alert.received ?? 0) / 100);
       return {
         label: text.alertSales, tone: "bg-good-bg text-good", Icon: ReceiptText,
         title: fill(alert.own ? text.alertMySalesTitle : text.alertSalesTitle, { place, date: dayText(alert.day, dates) }),
-        detail: fill(text.alertSalesText, { bills, amount: formatRs((alert.total ?? 0) / 100), items }),
+        // T38: sold and received apart; a day with only shops' payments says Received.
+        detail: alert.bills ? fill(text.alertSalesText, { sold: formatRs((alert.total ?? 0) / 100), received }) : fill(text.alertReceivedText, { received }),
         when: null,
       };
     }

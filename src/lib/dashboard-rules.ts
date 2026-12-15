@@ -2,7 +2,7 @@ import { addMonths, monthStart, type Cal } from "./dates";
 import { dayText, parseDay } from "./expiry";
 import { adToBs, bsToAd, fiscalYearOf, type CalendarDate } from "./nepali-date";
 import { periodStart, type Period } from "./receipt-rules";
-import { PAY_METHODS, type PayMethod } from "./sale-rules";
+import { SHOP_METHODS, type ShopMethod } from "./shop-bill-rules";
 
 // The sales dashboard (T24): comparing with the period before, the chart's
 // points, and the shares in the donut and the payment card. No server-only
@@ -161,10 +161,15 @@ export function donutSlices(categories: readonly { id: string | null; name: stri
   return slices;
 }
 
-/** Every payment method in the counter's order, with its amount and share. */
-export function methodShares(methods: Partial<Record<PayMethod, number>>): { method: PayMethod; amount: number; pct: number }[] {
-  const whole = PAY_METHODS.reduce((s, m) => s + (methods[m] ?? 0), 0);
-  return PAY_METHODS.map((m) => ({ method: m, amount: methods[m] ?? 0, pct: shareOf(methods[m] ?? 0, whole) }));
+/**
+ * Money received by way, in the shops' order, with each one's share. Cheque
+ * shows only when there is some. Money given back can leave a way below 0: it
+ * gets no width, and the rest share the money that came in.
+ */
+export function methodShares(methods: Partial<Record<ShopMethod, number>>): { method: ShopMethod; amount: number; pct: number }[] {
+  const ways = SHOP_METHODS.filter((m) => m !== "cheque" || (methods.cheque ?? 0) !== 0);
+  const whole = ways.reduce((s, m) => s + Math.max(0, methods[m] ?? 0), 0);
+  return ways.map((m) => ({ method: m, amount: methods[m] ?? 0, pct: shareOf(Math.max(0, methods[m] ?? 0), whole) }));
 }
 
 /** A chart axis amount, short: "0", "500", "5K", "2.5L", "1.2Cr" (from paisa). */

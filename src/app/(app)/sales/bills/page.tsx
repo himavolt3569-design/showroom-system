@@ -16,6 +16,7 @@ import { formatDay } from "@/lib/dates";
 import { PERIODS, periodStart, type Period } from "@/lib/receipt-rules";
 import { loadPeopleNames } from "@/lib/purchases";
 import { SALES_LIST_MAX, loadSales } from "@/lib/sales";
+import { canSeeShopMoney } from "@/lib/shops";
 import { loadPlaces } from "@/lib/stock";
 import { heroButton } from "../../settings/staff/staff-ui";
 import { BackLink } from "../../suppliers/supplier-ui";
@@ -30,6 +31,11 @@ import { SaleTable } from "../sale-ui";
 // decides), and may pick one person (`?person=`). Since T24 it lives at
 // /sales/bills, under the Sales Dashboard (the dashboard's "View All").
 // `?day=2026-12-15` shows one day's bills (T25: the bell's daily sales summary).
+// T38: for people who may see shops' money, a filter All / Counter / Shops
+// (`?kind=counter|shop`); shop bills show the shop and their state.
+
+const KINDS = ["all", "counter", "shop"] as const;
+type Kind = (typeof KINDS)[number];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -44,8 +50,8 @@ export default function BillsPage({ searchParams }: PageProps<"/sales/bills">) {
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 async function SalesContent({ searchParams }: Pick<PageProps<"/sales/bills">, "searchParams">) {
-  const [me, dates, params, canSell, canCancel, viewOwn, viewAll] = await Promise.all([
-    getCurrentUser(), getDates(), searchParams, can("sales.create"), can("sales.cancel"), can("sales.view_own"), can("sales.view_all"),
+  const [me, dates, params, canSell, canCancel, viewOwn, viewAll, seesShopMoney] = await Promise.all([
+    getCurrentUser(), getDates(), searchParams, can("sales.create"), can("sales.cancel"), can("sales.view_own"), can("sales.view_all"), canSeeShopMoney(),
   ]);
   const messages = messagesFor(dates.lang);
   const text = messages.sales;
@@ -82,6 +88,9 @@ async function SalesContent({ searchParams }: Pick<PageProps<"/sales/bills">, "s
   const place = places.find((p) => p.id === one(params.place)) ?? null;
   const askedPerson = one(params.person);
   const person = seesAll && askedPerson && UUID.test(askedPerson) ? askedPerson : null;
+  const askedKind = one(params.kind);
+  const kind: Kind = seesShopMoney && KINDS.includes(askedKind as Kind) ? (askedKind as Kind) : "all";
+  const only = kind === "all" ? null : kind;
   const today = await nepalToday();
   // One day (Nepal time), from the bell; not after today.
   const askedDay = one(params.day);
@@ -89,18 +98,19 @@ async function SalesContent({ searchParams }: Pick<PageProps<"/sales/bills">, "s
   const day = dayAd && dayText(dayAd) <= today ? dayText(dayAd) : null;
   const nextDay = dayAd ? new Date(Date.UTC(dayAd.year, dayAd.month - 1, dayAd.day + 1)).toISOString().slice(0, 10) : null;
   const [sales, personName] = await Promise.all([
-    day ? loadSales(`${day}T00:00:00+05:45`, place?.id ?? null, { person, to: `${nextDay}T00:00:00+05:45` })
-      : loadSales(periodStart(period, today, dates.cal), place?.id ?? null, { person }),
+    day ? loadSales(`${day}T00:00:00+05:45`, place?.id ?? null, { person, to: `${nextDay}T00:00:00+05:45`, kind: only })
+      : loadSales(periodStart(period, today, dates.cal), place?.id ?? null, { person, kind: only }),
     person ? loadPeopleNames([person]).then((names) => names.get(person) ?? messages.salesDashboard.unknownPerson) : null,
   ]);
 
-  // A period tab leaves the day; the place picker keeps it.
-  const href = (p: Period, placeId: string | null, keepDay = false) => {
+  // A period tab leaves the day; the place picker and the kind keep it.
+  const href = (p: Period, placeId: string | null, keepDay = false, k: Kind = kind) => {
     const q = new URLSearchParams();
     if (keepDay && day) q.set("day", day);
     else if (p !== "today") q.set("period", p);
     if (placeId) q.set("place", placeId);
     if (person) q.set("person", person);
+    if (k !== "all") q.set("kind", k);
     const s = q.toString();
     return s ? `/sales/bills?${s}` : "/sales/bills";
   };
@@ -128,6 +138,20 @@ async function SalesContent({ searchParams }: Pick<PageProps<"/sales/bills">, "s
             </Link>
           ))}
         </nav>
+        {seesShopMoney && (
+          <nav aria-label={text.kind} className="flex max-w-full gap-1 overflow-x-auto rounded-control border border-divider bg-surface p-1">
+            {KINDS.map((k) => (
+              <Link
+                key={k}
+                href={href(period, place?.id ?? null, true, k)}
+                aria-current={k === kind ? "page" : undefined}
+                className={`rounded-[8px] px-3.5 py-1.5 text-body-sm font-medium whitespace-nowrap ${k === kind ? "bg-green text-white" : "text-charcoal hover:bg-green-tint"}`}
+              >
+                {text.kinds[k]}
+              </Link>
+            ))}
+          </nav>
+        )}
         {places.length > 1 && (
           <PlacePicker
             places={[{ id: "all", name: text.allPlaces, href: href(period, null, true) }, ...places.map((p) => ({ id: p.id, name: p.name, href: href(period, p.id, true) }))]}
@@ -150,7 +174,7 @@ async function SalesContent({ searchParams }: Pick<PageProps<"/sales/bills">, "s
           <p className="mt-3 text-body-sm text-text-muted">{text.noSales}</p>
         ) : (
           <>
-            <SaleTable sales={sales} showPlace={!place && namesPlaces(places, sales)} dates={dates} text={text} methods={messages.pos.methods} />
+            <SaleTable sales={sales} showPlace={!place && namesPlaces(places, sales)} dates={dates} text={text} methods={messages.pos.methods} stateText={messages.shopMoney} />
             {sales.length >= SALES_LIST_MAX && <p className="mt-3 text-caption text-text-muted">{fill(text.tooMany, { count: SALES_LIST_MAX })}</p>}
           </>
         )}

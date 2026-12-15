@@ -134,7 +134,7 @@ test("Prem Sir sees everyone's sales, side by side", async ({ page }) => {
 
   const everyone = await soldToday(null);
   await expect(card(page, "Total Sales")).toContainText(moneyCard(everyone.total));
-  await expect(card(page, "Bills")).toContainText(everyone.bills.toLocaleString("en-IN"));
+  await expect(main.getByRole("link", { name: /^Shops owe us/ })).toBeVisible(); // T38: in the Bills card's place (a link)
   await expect(card(page, "Profit")).toBeVisible();
   await expect(main.getByText(/cancelled, left out of the totals/)).toBeVisible();
 
@@ -159,7 +159,7 @@ test("Prem Sir sees everyone's sales, side by side", async ({ page }) => {
   const own = await soldToday(staffId);
   expect(own).toEqual({ total: 25000, bills: 2 });
   await expect(card(page, "Total Sales")).toContainText(moneyCard(own.total));
-  await expect(card(page, "Items Sold")).toContainText("5");
+  await expect(card(page, "Received")).toContainText(moneyCard(25000)); // T38: in place of Items Sold
   await expect(main.getByRole("region", { name: "Sales by Place" })).toBeVisible();
   const pay = main.getByRole("region", { name: "Payment Methods" });
   await expect(pay.getByRole("listitem").filter({ hasText: "Cash" })).toContainText("Rs 150");

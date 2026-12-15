@@ -195,12 +195,22 @@ describe("donutSlices", () => {
 });
 
 describe("methodShares", () => {
-  it("lists every method in the counter's order", () => {
+  it("lists the ways in the shops' order; Cheque only when there is some", () => {
     expect(methodShares({ esewa: 300, cash: 700 })).toEqual([
       { method: "cash", amount: 700, pct: 70 },
+      { method: "bank", amount: 0, pct: 0 },
       { method: "esewa", amount: 300, pct: 30 },
       { method: "khalti", amount: 0, pct: 0 },
+    ]);
+    expect(methodShares({ cash: 500, cheque: 500 }).map((m) => m.method)).toEqual(["cash", "cheque", "bank", "esewa", "khalti"]);
+  });
+
+  it("money given back (a minus amount) is 0% wide; the rest share the money that came in", () => {
+    expect(methodShares({ cash: 3000, esewa: -1000 })).toEqual([
+      { method: "cash", amount: 3000, pct: 100 },
       { method: "bank", amount: 0, pct: 0 },
+      { method: "esewa", amount: -1000, pct: 0 },
+      { method: "khalti", amount: 0, pct: 0 },
     ]);
   });
 });

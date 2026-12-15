@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { moneyCard } from "../src/lib/format";
 import { clearTestRows } from "./test-rows";
 
 // Selling to shops (Phase 2, step A). T34: setting prices and credit.
@@ -33,6 +34,12 @@ import { clearTestRows } from "./test-rows";
 //   - A wrong payment is cancelled, and its bills are owed again.
 //   - A cancelled bill's money: "We owe this shop", the next bill uses it, the rest is given back.
 //   - A switched-off shop has no New bill but takes a payment.
+// T38: sold and received are two numbers.
+//   - Sales, today: a Rs 1,500 bill with Rs 500 paid adds 1,500 to Total Sales,
+//     500 to Received and 1,000 to Shops owe us; a later cheque adds to
+//     Received only. Payment Methods adds up to Received.
+//   - The bills filter: All / Counter / Shops, with the shop and its state.
+//   - The Dashboard's Shops owe us card opens the shops that owe.
 // Shops are never deleted and names never freed: each run has its own names,
 // and clearTestRows() switches them off.
 
@@ -675,4 +682,80 @@ test("a switched-off shop has no New bill but takes a payment", async ({ page },
     // clearTestRows() only cancels the bills of shops that are on.
     await db.from("shops").update({ is_active: true }).eq("id", shop.id);
   }
+});
+
+// ---------------------------------------------------------------- T38: sold and received
+
+/** A number card on the page: the first grid holds them. */
+const numberCard = (page: Page, label: string) =>
+  page.getByRole("main").locator("div.grid").first().locator(":scope > *").filter({ has: page.getByText(label, { exact: true }) });
+/** "Rs 1,84,500" (the card's first amount) → paisa. */
+async function cardPaisa(page: Page, label: string): Promise<number> {
+  const match = /Rs\s*(-?[\d,]+(?:\.\d+)?)/.exec(await numberCard(page, label).innerText());
+  if (!match) throw new Error(`No amount on the ${label} card`);
+  return Math.round(Number(match[1].replaceAll(",", "")) * 100);
+}
+const salesNumbers = async (page: Page) => ({
+  sold: await cardPaisa(page, "Total Sales"), received: await cardPaisa(page, "Received"), owed: await cardPaisa(page, "Shops owe us"),
+});
+const methodsBox = (page: Page) => page.getByRole("main").getByRole("region", { name: "Payment Methods" });
+
+let soldShop: { id: string; name: string } | null = null;
+let soldBill: { id: string; code: string } | null = null;
+
+test("sold and received differ by the baki", async ({ page }, info) => {
+  soldShop = await moneyShop("Sold", info.project.name);
+  await logInAsAdmin(page);
+  await page.goto("/sales?period=today");
+  const before = await salesNumbers(page);
+
+  soldBill = await addBill(soldShop, 150000, daysFromToday(30));
+  const { error } = await db.from("shop_payments").insert({ shop_id: soldShop.id, kind: "payment", sale_id: soldBill.id, paid_on: nepalToday(), amount_paisa: 50000, method: "cash" });
+  if (error) throw new Error(error.message);
+  await page.reload();
+  expect(await salesNumbers(page)).toEqual({ sold: before.sold + 150000, received: before.received + 50000, owed: before.owed + 100000 });
+  await expect(numberCard(page, "Received")).toContainText("Money that came in");
+
+  // A later cheque is received today, not sold.
+  const { error: payError } = await db.from("shop_payments").insert({ shop_id: soldShop.id, kind: "payment", paid_on: nepalToday(), amount_paisa: 60000, method: "cheque", reference: "004513" });
+  if (payError) throw new Error(payError.message);
+  await page.reload();
+  const after = await salesNumbers(page);
+  expect(after).toEqual({ sold: before.sold + 150000, received: before.received + 110000, owed: before.owed + 40000 });
+  await expect(methodsBox(page).getByRole("listitem").filter({ hasText: "Cheque" })).toBeVisible();
+  await expect(methodsBox(page).locator("p").last()).toHaveText(`Received${moneyCard(after.received)}`);
+});
+
+test("the bills filter", async ({ page }) => {
+  test.skip(!soldShop || !soldBill, "Needs the bill of the test before.");
+  await logInAsAdmin(page);
+  const row = () => page.getByRole("main").locator("tr, li").filter({ hasText: soldBill!.code }).filter({ visible: true });
+  await page.goto("/sales/bills");
+  await expect(row()).toContainText(soldShop!.name);
+  await expect(row()).toContainText("Part paid");
+
+  const filter = page.getByRole("navigation", { name: "Bills from" });
+  await filter.getByRole("link", { name: "Shops" }).click();
+  await expect(page).toHaveURL(/\/sales\/bills\?kind=shop$/);
+  await expect(filter.getByRole("link", { name: "Shops" })).toHaveAttribute("aria-current", "page");
+  await expect(row()).toContainText("Part paid");
+
+  await filter.getByRole("link", { name: "Counter" }).click();
+  await expect(page).toHaveURL(/\/sales\/bills\?kind=counter$/);
+  await expect(row()).toHaveCount(0);
+
+  await filter.getByRole("link", { name: "All" }).click();
+  await expect(page).toHaveURL(/\/sales\/bills$/);
+  await expect(row()).toHaveCount(1);
+});
+
+test("the dashboard card opens the shops that owe", async ({ page }) => {
+  test.skip(!soldShop, "Needs the shop of the test before.");
+  await logInAsAdmin(page);
+  await expect(numberCard(page, "Shops owe us")).toBeVisible();
+  await expect(numberCard(page, "Total Customers")).toHaveCount(0);
+  await numberCard(page, "Shops owe us").click();
+  await expect(page).toHaveURL(/\/branches\?show=owing$/);
+  await page.getByRole("searchbox", { name: "Search name, owner or phone…" }).fill(soldShop!.name);
+  await expect(page.getByRole("main").getByText(soldShop!.name).filter({ visible: true }).first()).toBeVisible();
 });

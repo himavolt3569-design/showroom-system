@@ -1,4 +1,4 @@
-import { Banknote, Boxes, LayoutDashboard, ReceiptText, TrendingUp, UsersRound } from "lucide-react";
+import { Banknote, Boxes, LayoutDashboard, ReceiptText, TrendingUp, UsersRound, Wallet } from "lucide-react";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
 import { NumberCard } from "@/components/number-card";
@@ -16,6 +16,8 @@ import { can } from "@/lib/permissions";
 import { canPurchase, loadOwedToSuppliers, purchasesOn } from "@/lib/purchases";
 import { PERIODS, pctLabel, periodStart, type Period } from "@/lib/receipt-rules";
 import { loadSales, loadSalesSummary } from "@/lib/sales";
+import { loadBalances } from "@/lib/shop-bills";
+import { canSeeShopMoney } from "@/lib/shops";
 import { loadPlaces, loadStockSummary } from "@/lib/stock";
 import { stockAlertOrder, stockValue } from "@/lib/stock-rules";
 import { canApproveWriteOffs, countPendingWriteOffs } from "@/lib/write-offs";
@@ -32,7 +34,9 @@ import { PaymentMethods, RecentSales, SalesChart } from "./sales/dashboard-ui";
 //   * Stock value at cost and at selling price, for the place picked.
 //   * "Top Products by Profit" (Rs and % on cost) and overall profit in a card.
 //   * Low stock and expiring: 5 rows each with "View All"; one "Needs Your OK" box.
-// Customers and more branches come in Phase 2 and say so in place.
+// Customers and more branches come in Phase 2 and say so in place. T38: for
+// people who may see shops' money, the Customers card is Shops owe us (with
+// the late part), opening the shops that owe.
 
 const ROWS = 5;
 
@@ -47,9 +51,9 @@ export default function DashboardPage({ searchParams }: PageProps<"/">) {
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
-  const [me, dates, params, seesAllSales, viewOwn, seeExpiry, approveWriteOffs, approveCounts, buys, suppliersOn, places] = await Promise.all([
+  const [me, dates, params, seesAllSales, viewOwn, seeExpiry, approveWriteOffs, approveCounts, buys, suppliersOn, places, seesShopMoney] = await Promise.all([
     getCurrentUser(), getDates(), searchParams, can("sales.view_all"), can("sales.view_own"), can("expiry.view"),
-    canApproveWriteOffs(), canApproveCounts(), canPurchase(), purchasesOn(), loadPlaces(),
+    canApproveWriteOffs(), canApproveCounts(), canPurchase(), purchasesOn(), loadPlaces(), canSeeShopMoney(),
   ]);
   const messages = messagesFor(dates.lang);
   const text = messages.dashboard;
@@ -70,7 +74,7 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchPa
   const before = previousRange(period, today, now, dates.cal);
   const where = { person, place: place?.id ?? null };
 
-  const [summary, previous, recent, profit, stock, expiry, writeOffs, counts, purchases] = await Promise.all([
+  const [summary, previous, recent, profit, stock, expiry, writeOffs, counts, purchases, balances] = await Promise.all([
     salesOf ? loadSalesSummary({ from, ...where, bucket: period === "today" ? "hour" : "day" }) : null,
     salesOf && before ? loadSalesSummary({ from: before.from, to: before.to, ...where }) : null,
     salesOf ? loadSales(from, place?.id ?? null, { person, limit: ROWS }) : [],
@@ -80,7 +84,9 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchPa
     approveWriteOffs ? countPendingWriteOffs() : null,
     approveCounts ? countWaitingCounts() : null,
     suppliersOn && buys ? loadOwedToSuppliers() : null,
+    seesShopMoney ? loadBalances() : null,
   ]);
+  const owed = balances ? [...balances.values()].reduce((sum, b) => ({ owes: sum.owes + b.owes, late: sum.late + b.late }), { owes: 0, late: 0 }) : null;
 
   const href = (over: { period?: Period; place?: string | null }) => {
     const q = new URLSearchParams();
@@ -196,7 +202,12 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchPa
               <NumberCard icon={Boxes} label={text.cardStock} value={stock.sizes.reduce((n, s) => n + Math.max(s.onHand, 0), 0).toLocaleString("en-IN")}
                 note={fill(text.stockNote, { low: stock.low.length, out: stock.out.length })} tone="blue" href={stockHref} />
             ))}
-            <NumberCard icon={UsersRound} label={text.cardCustomers} value="—" note={messages.page.comingPhase2} tone="sand" href="/customers" />
+            {owed ? (
+              <NumberCard icon={Wallet} label={text.cardOwed} value={moneyCard(owed.owes)} href="/branches?show=owing"
+                note={owed.late > 0 ? fill(text.owedLate, { amount: moneyCard(owed.late) }) : text.owedNothingLate} tone="sand" />
+            ) : (
+              <NumberCard icon={UsersRound} label={text.cardCustomers} value="—" note={messages.page.comingPhase2} tone="sand" href="/customers" />
+            )}
             {profit ? (
               <NumberCard icon={TrendingUp} label={text.cardProfit} value={moneyCard(profit.profit)}
                 note={profit.pct !== null ? fill(text.profitPct, { pct: pctLabel(profit.pct) }) : salesText.profitNote} tone="sage" href={salesHref} />
@@ -212,7 +223,7 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchPa
             boxes={[
               summary && (profit
                 ? <ProfitTable items={profit.top} noCost={profit.noCost} text={text} />
-                : <PaymentMethods shares={methodShares(summary.methods)} methods={messages.pos.methods} text={salesText} />),
+                : <PaymentMethods shares={methodShares(summary.methods)} received={summary.received} methods={messages.pos.methods} text={salesText} />),
               summary && <PlacesTable rows={placeRows} period={periodName} link={salesLink} text={text} />,
             ]}
           />
@@ -244,6 +255,7 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchPa
                   text={salesText}
                   saleText={messages.sales}
                   methods={messages.pos.methods}
+                  stateText={messages.shopMoney}
                 />
               ),
               waiting.length > 0 && <WaitingBox items={waiting} text={text} />,

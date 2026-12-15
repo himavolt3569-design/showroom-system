@@ -69,7 +69,8 @@
     "alertExpiredText": "Batch {batch}: {left} left, expired {date}",
     "alertSalesTitle": "{place}: sales on {date}",
     "alertMySalesTitle": "Your sales on {date} at {place}",
-    "alertSalesText": "{bills} · {amount} · {items}",
+    "alertSalesText": "Sold {sold} · Received {received}",
+    "alertReceivedText": "Received {received}",
     "alertWriteOff": "Write-off to approve",
     "alertWriteOffText": "{code} · {qty} · {reason} · {place}",
     "alertReasons": {
@@ -78,10 +79,6 @@
       "lost": "Lost / stolen",
       "other": "Other"
     },
-    "billOne": "1 bill",
-    "billMany": "{count} bills",
-    "itemOne": "1 item",
-    "itemMany": "{count} items",
     "alertCount": "Count to approve",
     "alertCountTitle": "Stock count {code}",
     "alertCountText": "{place} · {differ}",
@@ -163,7 +160,10 @@
     "toPay": "Owed to suppliers",
     "nothingWaiting": "Nothing is waiting for you.",
     "viewAll": "View All",
-    "nothingToShow": "Nothing here yet. Ask Super Admin to switch on what you need."
+    "nothingToShow": "Nothing here yet. Ask Super Admin to switch on what you need.",
+    "cardOwed": "Shops owe us",
+    "owedLate": "{amount} is late",
+    "owedNothingLate": "Nothing late"
   },
   "password": {
     "title": "Choose your password",
@@ -1514,9 +1514,9 @@
     "nothingToPrint": "Set at least one label to print.",
     "printer": "Printer",
     "printers": {
-      "a4": "A4 sticker sheet",
       "58": "58mm roll",
-      "80": "80mm roll"
+      "80": "80mm roll",
+      "a4": "A4 sticker sheet"
     },
     "print": "Print Labels",
     "printHint": "The print window opens: pick the printer, set Margins to None and turn off Headers and footers. For A4, use 100% scale.",
@@ -1670,6 +1670,7 @@
     "methodsLabel": "Paid by",
     "methods": {
       "cash": "Cash",
+      "cheque": "Cheque",
       "esewa": "eSewa",
       "khalti": "Khalti",
       "bank": "Bank",
@@ -1759,9 +1760,9 @@
     "printing": "Opening the print window…",
     "printer": "Printer",
     "printers": {
-      "a4": "A4 paper",
       "58": "58mm roll",
-      "80": "80mm roll"
+      "80": "80mm roll",
+      "a4": "A4 paper"
     },
     "copyNote": "Printed again, the receipt says COPY at the top.",
     "receiptTitle": "Receipt",
@@ -1825,7 +1826,13 @@
       "copyMark": "COPY",
       "cancelledMark": "CANCELLED"
     },
-    "dayTitle": "Bills on {date}"
+    "dayTitle": "Bills on {date}",
+    "kind": "Bills from",
+    "kinds": {
+      "all": "All",
+      "counter": "Counter",
+      "shop": "Shops"
+    }
   },
   "salesDashboard": {
     "title": "Sales Dashboard",
@@ -1909,7 +1916,15 @@
       "Nov",
       "Dec"
     ],
-    "sellToShop": "Sell to a shop"
+    "sellToShop": "Sell to a shop",
+    "cardReceived": "Received",
+    "totalNote": "Goods sold, paid or not",
+    "receivedNote": "Money that came in",
+    "cardOwed": "Shops owe us",
+    "owedNote": "Today",
+    "owedLate": "Today. {amount} is late",
+    "paymentsNote": "Money received, so it adds up to Received.",
+    "paymentsTotal": "Received"
   },
   "writeOffs": {
     "title": "Write-offs",

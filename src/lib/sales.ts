@@ -8,7 +8,8 @@ import { loadPeopleNames } from "./purchases";
 import type { ReceiptData, SetPart } from "./receipt-rules";
 import type { TrendRow } from "./dashboard-rules";
 import { PAY_METHODS, type CounterItem, type PayMethod } from "./sale-rules";
-import { SHOP_METHODS, type PriceFrom, type ShopMethod } from "./shop-bill-rules";
+import { SHOP_METHODS, billState, type BillState, type PriceFrom, type ShopMethod } from "./shop-bill-rules";
+import { canSeeShopMoney } from "./shops";
 import { loadPlaceNames } from "./stock";
 import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
@@ -106,6 +107,11 @@ export type SaleRow = {
   items: ItemPreview[];
   /** Pieces sold (all lines added up). */
   pieces: number;
+  /** A shop bill's shop (T33); null at the counter. */
+  shopId: string | null;
+  /** A shop bill's state and days late (T38); null at the counter or for people who may not see shops' money. */
+  state: BillState | null;
+  lateDays: number;
 };
 
 /** Most rows the list shows at once; the number cards add up the same rows. */
@@ -113,7 +119,7 @@ export const SALES_LIST_MAX = 1000;
 
 type SaleListRow = {
   id: string; code: string; created_at: string; location_id: string; total_paisa: number | string;
-  cancelled_at: string | null; sold_by: string | null; customer_name: string | null;
+  cancelled_at: string | null; sold_by: string | null; customer_name: string | null; shop_id: string | null;
   sale_payments: { method: PayMethod; amount_paisa: number | string }[];
   sale_items: { variant_id: string; qty: number | string; sort: number }[];
 };
@@ -121,29 +127,33 @@ type SaleListRow = {
 /**
  * Sales from `from` (ISO; null = all) up to `to` (ISO, not included; T25's
  * one day), newest first, at one place or all, optionally by one person and
- * fewer rows (the dashboard's recent sales).
+ * fewer rows (the dashboard's recent sales), or only the counter's or the
+ * shops' bills (`kind`, T38).
  * Read as the logged-in person: a seller gets their own sales only, "Cancel
  * sales", "See everyone's sales" and Super Admin get all (RLS).
  */
-export async function loadSales(from: string | null, placeId: string | null, opts: { person?: string | null; limit?: number; to?: string | null } = {}): Promise<SaleRow[]> {
+export async function loadSales(from: string | null, placeId: string | null, opts: { person?: string | null; limit?: number; to?: string | null; kind?: "counter" | "shop" | null } = {}): Promise<SaleRow[]> {
   const supabase = await createClient();
   let query = supabase
     .from("sales")
-    .select("id, code, created_at, location_id, total_paisa, cancelled_at, sold_by, customer_name, sale_payments(method, amount_paisa), sale_items(variant_id, qty, sort)")
+    .select("id, code, created_at, location_id, total_paisa, cancelled_at, sold_by, customer_name, shop_id, sale_payments(method, amount_paisa), sale_items(variant_id, qty, sort)")
     .order("created_at", { ascending: false })
     .limit(Math.min(opts.limit ?? SALES_LIST_MAX, SALES_LIST_MAX));
   if (from) query = query.gte("created_at", from);
   if (opts.to) query = query.lt("created_at", opts.to);
   if (placeId) query = query.eq("location_id", placeId);
   if (opts.person) query = query.eq("sold_by", opts.person);
+  if (opts.kind === "counter") query = query.is("shop_id", null);
+  if (opts.kind === "shop") query = query.not("shop_id", "is", null);
   const { data, error } = await query;
   if (error) throw new Error(`Couldn't read the sales: ${error.message}`);
   const rows = data as unknown as SaleListRow[];
   // The items come in the same read (sale_items above); only names and pictures are added.
-  const [places, people, preview] = await Promise.all([
+  const [places, people, preview, owed] = await Promise.all([
     loadPlaceNames(),
     loadPeopleNames(rows.map((r) => r.sold_by)),
     itemPreviewer(),
+    rows.some((r) => r.shop_id) ? loadBillBalances() : null,
   ]);
   return rows.map((r) => {
     const list = preview([...r.sale_items].sort((a, b) => a.sort - b.sort));
@@ -160,8 +170,30 @@ export async function loadSales(from: string | null, placeId: string | null, opt
       methods: PAY_METHODS.filter((m) => r.sale_payments.some((p) => p.method === m)),
       items: list,
       pieces: list.reduce((sum, i) => sum + i.qty, 0),
+      shopId: r.shop_id,
+      ...shopState(r, owed),
     };
   });
+}
+
+type Owed = Map<string, { stillOwed: number; lateDays: number }>;
+
+/** What each live shop bill still owes (shop_bill_balances()); null for people who may not see shops' money. */
+async function loadBillBalances(): Promise<Owed | null> {
+  if (!(await canSeeShopMoney())) return null;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("shop_bill_balances", { p_shop: null });
+  if (error) throw new Error(`Couldn't read what shop bills owe: ${error.message}`);
+  return new Map((data as { sale_id: string; still_owed_paisa: number | string; late_days: number }[])
+    .map((b) => [b.sale_id, { stillOwed: Number(b.still_owed_paisa), lateDays: b.late_days }]));
+}
+
+function shopState(r: SaleListRow, owed: Owed | null): { state: BillState | null; lateDays: number } {
+  if (!r.shop_id || !owed) return { state: null, lateDays: 0 };
+  const cancelled = r.cancelled_at !== null;
+  const b = cancelled ? undefined : owed.get(r.id);
+  const lateDays = b?.lateDays ?? 0;
+  return { state: billState({ total: Number(r.total_paisa), stillOwed: b?.stillOwed ?? 0, lateDays, cancelled }), lateDays };
 }
 
 /** A line of one sale, with the batches it was sold from (from the ledger). */
@@ -411,7 +443,10 @@ export type SalesSummary = {
   profit: number | null;
   /** Super Admin only: lines left out of the profit because their size has no cost. */
   noCost: number | null;
-  methods: Partial<Record<PayMethod, number>>;
+  /** Money that came in during the period (T38): counter payments and shops' payments, less money given back. */
+  received: number;
+  /** `received` by way; adds up to it. */
+  methods: Partial<Record<ShopMethod, number>>;
   top: TopItem[];
   categories: { id: string | null; name: string | null; amount: number }[];
   /** Each salesperson, only when the summary is for everyone. */
@@ -422,7 +457,7 @@ export type SalesSummary = {
 
 type SummaryJson = {
   total: number | string; bills: number; cancelled: number; pieces: number | string; lines_total: number | string;
-  profit: number | string | null; no_cost: number | null;
+  profit: number | string | null; no_cost: number | null; received: number | string;
   methods: Record<string, number | string>;
   top: { variant_id: string; product_id: string; product_name: string; size: string | null; unit: Unit; qty: number | string; amount: number | string }[];
   categories: { id: string | null; name: string | null; amount: number | string }[];
@@ -458,6 +493,7 @@ export async function loadSalesSummary(opts: {
     linesTotal: Number(r.lines_total),
     profit: num(r.profit),
     noCost: r.no_cost,
+    received: Number(r.received),
     methods: Object.fromEntries(Object.entries(r.methods).map(([m, a]) => [m, Number(a)])),
     top: r.top.map((t) => ({
       variantId: t.variant_id, productId: t.product_id, productName: t.product_name, size: t.size, unit: t.unit,

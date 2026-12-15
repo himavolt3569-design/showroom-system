@@ -1,4 +1,4 @@
-import { Banknote, ChartColumn, Package, ReceiptText, Store, TrendingUp } from "lucide-react";
+import { Banknote, ChartColumn, HandCoins, ReceiptText, Store, TrendingUp, Wallet } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -15,6 +15,8 @@ import { can } from "@/lib/permissions";
 import { loadPeopleNames } from "@/lib/purchases";
 import { PERIODS, periodStart, type Period } from "@/lib/receipt-rules";
 import { loadSales, loadSalesSummary } from "@/lib/sales";
+import { loadBalances } from "@/lib/shop-bills";
+import { canSeeShopMoney } from "@/lib/shops";
 import { loadPlaces } from "@/lib/stock";
 import { CategoryDonut, PaymentMethods, RecentSales, SalesBars, SalesChart, TopProducts } from "./dashboard-ui";
 
@@ -25,6 +27,10 @@ import { CategoryDonut, PaymentMethods, RecentSales, SalesBars, SalesChart, TopP
 // in "Sales by Person", and can open one person (`?person=`). Cancelled sales
 // are left out of every total. Profit is Prem Sir's only (the database gives
 // it to no one else); everyone else gets the average bill in that card.
+// T38 (drawing "7 · Sold and received"): sold and received are two cards,
+// then Shops owe us (today, with the late part) for those who may see shops'
+// money, or the Bills card for everyone else. Payment Methods is money
+// received, so it adds up to Received.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -39,8 +45,8 @@ export default function SalesDashboardPage({ searchParams }: PageProps<"/sales">
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 async function DashboardContent({ searchParams }: Pick<PageProps<"/sales">, "searchParams">) {
-  const [me, dates, params, viewOwn, viewAll, canSell, canCancel, canSellShops] = await Promise.all([
-    getCurrentUser(), getDates(), searchParams, can("sales.view_own"), can("sales.view_all"), can("sales.create"), can("sales.cancel"), can("shops.sell"),
+  const [me, dates, params, viewOwn, viewAll, canSell, canCancel, canSellShops, seesShopMoney] = await Promise.all([
+    getCurrentUser(), getDates(), searchParams, can("sales.view_own"), can("sales.view_all"), can("sales.create"), can("sales.cancel"), can("shops.sell"), canSeeShopMoney(),
   ]);
   const messages = messagesFor(dates.lang);
   const text = messages.salesDashboard;
@@ -70,11 +76,13 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/sales">, "sea
   const from = periodStart(period, today, dates.cal);
   const before = previousRange(period, today, now, dates.cal);
   const where = { person, place: place?.id ?? null };
-  const [summary, previous, recent] = await Promise.all([
+  const [summary, previous, recent, balances] = await Promise.all([
     loadSalesSummary({ from, ...where, bucket: period === "today" ? "hour" : "day" }),
     before ? loadSalesSummary({ from: before.from, to: before.to, ...where }) : null,
     loadSales(from, place?.id ?? null, { person, limit: 5 }),
+    seesShopMoney ? loadBalances() : null,
   ]);
+  const owed = balances ? [...balances.values()].reduce((sum, b) => ({ owes: sum.owes + b.owes, late: sum.late + b.late }), { owes: 0, late: 0 }) : null;
   const everyone = summary.people ?? [];
   const missing = person && !everyone.some((p) => p.id === person) ? [person] : [];
   const extraNames = await loadPeopleNames(missing);
@@ -159,9 +167,14 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/sales">, "sea
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:gap-3.5 xl:grid-cols-4">
-        <NumberCard icon={Banknote} label={text.cardTotal} value={moneyCard(summary.total)} note={note(summary.total, previous?.total)} tone="green" />
-        <NumberCard icon={ReceiptText} label={text.cardBills} value={summary.bills.toLocaleString("en-IN")} note={note(summary.bills, previous?.bills)} tone="blue" />
-        <NumberCard icon={Package} label={text.cardPieces} value={summary.pieces.toLocaleString("en-IN")} note={note(summary.pieces, previous?.pieces)} tone="sand" />
+        <NumberCard icon={Banknote} label={text.cardTotal} value={moneyCard(summary.total)} note={note(summary.total, previous?.total) ?? text.totalNote} tone="green" />
+        <NumberCard icon={HandCoins} label={text.cardReceived} value={moneyCard(summary.received)} note={note(summary.received, previous?.received) ?? text.receivedNote} tone="blue" />
+        {owed ? (
+          <NumberCard icon={Wallet} label={text.cardOwed} value={moneyCard(owed.owes)} href="/branches?show=owing"
+            note={owed.late > 0 ? fill(text.owedLate, { amount: moneyCard(owed.late) }) : text.owedNote} tone="sand" />
+        ) : (
+          <NumberCard icon={ReceiptText} label={text.cardBills} value={summary.bills.toLocaleString("en-IN")} note={note(summary.bills, previous?.bills)} tone="sand" />
+        )}
         {summary.profit !== null ? (
           <NumberCard
             icon={TrendingUp}
@@ -192,8 +205,9 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/sales">, "sea
           text={text}
           saleText={messages.sales}
           methods={messages.pos.methods}
+          stateText={messages.shopMoney}
         />
-        <PaymentMethods shares={methodShares(summary.methods)} methods={messages.pos.methods} text={text} />
+        <PaymentMethods shares={methodShares(summary.methods)} received={summary.received} methods={messages.pos.methods} text={text} />
       </div>
     </>
   );
