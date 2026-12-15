@@ -26,7 +26,7 @@ import { SwitchShop } from "./switch-shop";
 // showroom also shows its stock, its last slips, "Send stock" and "Open
 // counter". Copies the Branches drawings (T26); the small map is the
 // developer's choice (2026-12-13). An external shop has its Price and credit
-// card (T34). Without "Add and edit shops" (people who work with shops' money)
+// card (T34) and New bill (T35). Without "Add and edit shops" (people who work with shops' money)
 // it is read-only: no Edit, papers or Switch off.
 
 const SLIPS = 5;
@@ -53,7 +53,7 @@ async function BranchContent({ params }: Pick<PageProps<"/branches/[id]">, "para
 
   const placeId = shop.locationId;
   const seesStock = placeId !== null && (await canSeeStock());
-  const [manages, papers, places, stock, transfers, canMove, canSell, canPrice, canCredit, normalPct] = await Promise.all([
+  const [manages, papers, places, stock, transfers, canMove, canSell, canPrice, canCredit, normalPct, canBill] = await Promise.all([
     can("shops.manage"),
     loadShopDocuments(shop.id),
     loadPlaces(),
@@ -66,6 +66,7 @@ async function BranchContent({ params }: Pick<PageProps<"/branches/[id]">, "para
     can("prices.edit"),
     can("shops.credit"),
     external ? normalShopPct() : 25,
+    can("shops.sell"),
   ]);
   const mayEdit = manages && (isAdmin || external);
   // Null for an external shop and a showroom that is off: nothing can be sent or sold there.
@@ -88,6 +89,12 @@ async function BranchContent({ params }: Pick<PageProps<"/branches/[id]">, "para
             </p>
           </div>
         </div>
+        {external && shop.active && canBill && (
+          <Link href={`/sales/shop/new?shop=${shop.id}`} className={`${heroButton} max-sm:w-full`}>
+            <ReceiptText size={20} strokeWidth={1.9} aria-hidden="true" />
+            {text.newBill}
+          </Link>
+        )}
         {place && (
           <div className="flex flex-wrap gap-3 max-sm:w-full max-sm:*:flex-1">
             {canSell && place.sellingOn && (

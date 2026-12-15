@@ -27,10 +27,10 @@ export const salesVatOn = cache(async (): Promise<boolean> => {
 
 // ---------------------------------------------------------------- The counter (T23b)
 
-type CounterRow = {
+export type CounterRow = {
   variant_id: string; variant_code: string; barcode: string | null; size: string | null; unit: Unit; sort: number;
   product_id: string; product_code: string; product_name: string; expiry_warn_days: number;
-  price_paisa: number | string; mrp_paisa: number | string | null; qty_prices: QtyPrice[];
+  price_paisa: number | string | null; mrp_paisa: number | string | null; qty_prices: QtyPrice[];
   loose_qty: number | string;
   batches: { id: string; code: string; batch_no: string; expires_on: string | null; qty: number | string; seq: number }[];
 };
@@ -48,7 +48,12 @@ export async function loadCounterItems(placeId: string): Promise<CounterItem[]> 
   ]);
   if (error) throw new Error(`Couldn't read the counter's items: ${error.message}`);
   warnIfCut("counter_items", data);
-  return (data as CounterRow[]).map((r) => ({
+  return (data as CounterRow[]).map((r) => counterItemOf(r, picture));
+}
+
+/** One row of counter_items() (or shop_bill_items(), T35) as the screen uses it. */
+export function counterItemOf(r: CounterRow, picture: (productId: string) => string | null): CounterItem {
+  return {
     variantId: r.variant_id,
     variantCode: r.variant_code,
     barcode: r.barcode,
@@ -58,13 +63,13 @@ export async function loadCounterItems(placeId: string): Promise<CounterItem[]> 
     productCode: r.product_code,
     productName: r.product_name,
     photoUrl: picture(r.product_id),
-    price: Number(r.price_paisa),
+    price: Number(r.price_paisa ?? 0),
     mrp: r.mrp_paisa === null ? null : Number(r.mrp_paisa),
     qtyPrices: r.qty_prices ?? [],
     warnDays: r.expiry_warn_days,
     looseQty: Number(r.loose_qty),
     batches: r.batches.map((b) => ({ id: b.id, code: b.code, batchNo: b.batch_no, expiresOn: b.expires_on, qty: Number(b.qty), seq: b.seq })),
-  }));
+  };
 }
 
 // ---------------------------------------------------------------- Receipts and the sales list (T23c)

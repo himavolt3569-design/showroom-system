@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { clearTestRows } from "./test-rows";
 
@@ -9,6 +9,19 @@ import { clearTestRows } from "./test-rows";
 //   - A size's price for shops is saved; one above MRP is refused.
 //   - Someone with only "Collect cash" (an accountant) opens an external shop
 //     from Branches but can't change it: no Add, Edit, papers or Change.
+// T35: making a bill for a shop (its own shop, product and stock).
+//   - The Success story: 10 Harpic at Rs 150, Rs 500 cash, Rs 1,000 baki;
+//     Company has 10 fewer and the shop owes Rs 1,000 (laptop and phone).
+//   - Over the limit: stopped with the amount; Prem Sir ticks Allow and it
+//     saves; a manager without "Manage shop credit" gets no tick.
+//   - A late shop: the red warning, and the bill still saves.
+//   - The price changes while the bill is open: refused with the new total,
+//     the items stay, and Save again works (Review Focus 3).
+//   - The answer to Save is lost: Save again opens the same bill, one in the
+//     database (Review Focus 1).
+//   - Two bills at once, each inside the limit but not both: one saves, the
+//     other is over the limit (Review Focus 2).
+//   - Someone with only "Make sales" has no New bill and no access.
 // Shops are never deleted and names never freed: each run has its own names,
 // and clearTestRows() switches them off.
 
@@ -28,6 +41,11 @@ const product = `E2E Harpic ${run}`;
 const switches = ["cash.collect", "shops.manage", "prices.edit", "shops.credit", "sales.cancel", "sales.view_all", "shops.sell"];
 let shopId = "";
 let productId = "";
+const billShop = `E2E Bill Shop ${run}`;
+const billItem = `E2E Harpic Bill ${run} · 500ml`;
+let billShopId = "";
+let billSizeId = "";
+let companyId = "";
 
 async function logInAsAdmin(page: Page) {
   await page.goto("/login");
@@ -63,6 +81,22 @@ test.beforeAll(async () => {
   const { data: made } = await db.from("products").insert({ name: product, category_id: (cat as { id: string }).id }).select("id").single<{ id: string }>();
   productId = made!.id;
   await db.from("product_variants").insert({ product_id: productId, size: "500ml", unit: "bottle", sort: 0, mrp_paisa: 20000, price_paisa: 20000 });
+
+  // T35's own: a shop at 25% with Rs 20,000 credit for 30 days, and 40 Harpic at Company.
+  const { data: bs, error: bsError } = await db.from("shops").insert({
+    kind: "external", name: billShop, contact_name: "Hari Sharma", phone: "9800000001",
+    price_pct: 25, credit_on: true, credit_limit_paisa: 2000000, credit_days: 30,
+  }).select("id").single<{ id: string }>();
+  if (bsError) throw new Error(`Couldn't add the bill shop: ${bsError.message}`);
+  billShopId = bs!.id;
+  const { data: bp } = await db.from("products").insert({ name: `E2E Harpic Bill ${run}`, category_id: (cat as { id: string }).id }).select("id").single<{ id: string }>();
+  const { data: size } = await db.from("product_variants")
+    .insert({ product_id: bp!.id, size: "500ml", unit: "bottle", sort: 0, mrp_paisa: 20000, price_paisa: 20000 }).select("id").single<{ id: string }>();
+  billSizeId = size!.id;
+  const { data: places } = await db.from("locations").select("id, kind").is("deleted_at", null);
+  companyId = ((places ?? []) as { id: string; kind: string }[]).find((p) => p.kind === "warehouse")!.id;
+  const { error: inError } = await db.from("stock_movements").insert({ location_id: companyId, variant_id: billSizeId, qty: 40, kind: "in" });
+  if (inError) throw new Error(inError.message);
 });
 
 test.afterAll(async () => {
@@ -70,7 +104,8 @@ test.afterAll(async () => {
   for (const key of switches) await setStaffSwitch(key, null);
 });
 
-test("Prem Sir sets a shop's price and credit", async ({ page }) => {
+test("Prem Sir sets a shop's price and credit", async ({ page, isMobile }) => {
+  test.skip(isMobile, "T34's checks run once, on the laptop.");
   await logInAsAdmin(page);
   await page.goto(`/branches/${shopId}`);
   const card = page.locator("section").filter({ has: page.getByRole("heading", { name: "Price and credit", level: 2 }) });
@@ -102,7 +137,8 @@ test("Prem Sir sets a shop's price and credit", async ({ page }) => {
   expect(saved).toEqual({ price_pct: 28, credit_on: true, credit_limit_paisa: 2000000, credit_days: 30 });
 });
 
-test("a price for shops on a product", async ({ page }) => {
+test("a price for shops on a product", async ({ page, isMobile }) => {
+  test.skip(isMobile, "T34's checks run once, on the laptop.");
   await logInAsAdmin(page);
   await page.goto(`/inventory/products/${productId}`);
   const size = page.locator("form ol > li").first();
@@ -127,7 +163,8 @@ test("a price for shops on a product", async ({ page }) => {
   await expect(size.getByLabel("Price for shops (optional)")).toHaveValue("155");
 });
 
-test("an accountant opens a shop but can't change it", async ({ browser }) => {
+test("an accountant opens a shop but can't change it", async ({ browser, isMobile }) => {
+  test.skip(isMobile, "T34's checks run once, on the laptop.");
   for (const key of switches) await setStaffSwitch(key, key === "cash.collect");
   const page = await logInAsStaff(browser);
 
@@ -150,4 +187,195 @@ test("an accountant opens a shop but can't change it", async ({ browser }) => {
   await expect(page.getByText("You can't see branches.", { exact: false })).toBeVisible();
   await expect(page.getByLabel("Name", { exact: true })).toHaveCount(0);
   await page.context().close();
+});
+
+// ---------------------------------------------------------------- T35: making a bill
+
+const stockLeft = async () => {
+  const { data } = await db.from("stock_movements").select("qty").eq("location_id", companyId).eq("variant_id", billSizeId);
+  return ((data ?? []) as { qty: number }[]).reduce((sum, r) => sum + r.qty, 0);
+};
+const liveBills = async () => {
+  const { count } = await db.from("sales").select("id", { count: "exact", head: true }).eq("shop_id", billShopId).is("cancelled_at", null);
+  return count ?? 0;
+};
+/** What the shop owes, read as Prem Sir would (shop_balances() needs a login). */
+let adminApi: SupabaseClient | null = null;
+async function owes(): Promise<number> {
+  if (!adminApi) {
+    adminApi = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
+    await adminApi.auth.signInWithPassword({ email: adminEmail, password: adminPassword });
+  }
+  const { data, error } = await adminApi.rpc("shop_balances", { p_shop: billShopId });
+  if (error) throw new Error(error.message);
+  return Number((data as { owes_paisa: number }[])[0].owes_paisa);
+}
+const setShop = (row: Record<string, unknown>) => db.from("shops").update(row).eq("id", billShopId);
+
+/** Opens the new bill for the test shop and puts `qty` of the test Harpic on it. */
+async function startBill(page: Page, qty: number) {
+  await page.goto(`/sales/shop/new?shop=${billShopId}`);
+  await expect(page.getByRole("heading", { level: 1, name: "New bill for a shop" })).toBeVisible();
+  await page.getByRole("searchbox", { name: "Items" }).fill(`E2E Harpic Bill ${run}`);
+  await page.getByRole("list", { name: "Items found" }).getByRole("button", { name: new RegExp(`E2E Harpic Bill ${run}`) }).click();
+  const box = page.getByRole("textbox", { name: `Pieces of ${billItem}` });
+  await box.fill(String(qty));
+  await box.press("Enter");
+  await expect(box).toHaveValue(String(qty));
+}
+const saveButton = (page: Page) => page.getByRole("button", { name: "Save and print" });
+
+test("the office sells 10 to a shop, part cash, part baki", async ({ page }) => {
+  await logInAsAdmin(page);
+  await page.goto(`/branches/${billShopId}`);
+  await page.getByRole("link", { name: "New bill" }).click();
+  await expect(page).toHaveURL(new RegExp(`/sales/shop/new\\?shop=${billShopId}`));
+  await startBill(page, 10);
+
+  const bill = page.getByRole("region", { name: "Bill (1 items, 10 pieces)" });
+  await expect(page.getByText("25% off MRP").filter({ visible: true }).first()).toBeVisible();
+  await bill.getByRole("textbox", { name: "Amount (Rs)" }).fill("500");
+  await expect(bill.getByText("Rs 1,500", { exact: true })).toBeVisible();
+  await expect(bill.getByText(/^Baki \(pay by/)).toBeVisible();
+  await expect(bill.getByText("Rs 1,000", { exact: true }).first()).toBeVisible();
+  await page.getByRole("textbox", { name: "Goods taken by (optional)" }).fill("Ram Thapa, driver");
+
+  const before = await stockLeft();
+  await saveButton(page).click();
+  await expect(page).toHaveURL(/\/sales\/S\d{4,}\?print=1$/, { timeout: 45_000 });
+  expect(await stockLeft()).toBe(before - 10);
+  expect(await owes()).toBe(100000);
+  const code = page.url().match(/S\d+/)![0];
+  const { data: sale } = await db.from("sales").select("total_paisa, delivered_by, customer_name").eq("code", code).single();
+  expect(sale).toEqual({ total_paisa: 150000, delivered_by: "Ram Thapa, driver", customer_name: billShop });
+});
+
+test("over the limit", async ({ page, browser, isMobile }) => {
+  test.skip(isMobile, "Run once, on the laptop.");
+  const owed = await owes();
+  await setShop({ credit_limit_paisa: owed + 50000 }); // Rs 500 of room
+  await logInAsAdmin(page);
+  await startBill(page, 10); // Rs 1,500 of baki: Rs 1,000 over
+  await expect(page.getByText(/^Rs 1,000 over the limit\..*or allow it\.$/)).toBeVisible();
+  await expect(saveButton(page)).toBeDisabled();
+  await page.getByRole("checkbox", { name: /Allow over the limit/ }).check();
+  await saveButton(page).click();
+  await expect(page).toHaveURL(/\/sales\/S\d{4,}\?print=1$/, { timeout: 45_000 });
+  const { data } = await db.from("sales").select("over_limit_by").eq("code", page.url().match(/S\d+/)![0]).single<{ over_limit_by: string | null }>();
+  expect(data?.over_limit_by).not.toBeNull();
+
+  // A manager: may sell to shops, may not allow it.
+  for (const key of switches) await setStaffSwitch(key, key === "shops.sell");
+  const staff = await logInAsStaff(browser);
+  await startBill(staff, 1);
+  await expect(staff.getByText(/over the limit\..*Take at least Rs [\d,]+ now\.$/)).toBeVisible();
+  await expect(staff.getByRole("checkbox", { name: /Allow over the limit/ })).toHaveCount(0);
+  await expect(saveButton(staff)).toBeDisabled();
+  await staff.context().close();
+  await setShop({ credit_limit_paisa: 2000000 });
+});
+
+test("a late shop", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Run once, on the laptop.");
+  await setShop({ credit_limit_paisa: 2000000 });
+  // An old bill, 15 days past its "pay by" date.
+  const { data: me } = await db.from("profiles").select("id").eq("email", adminEmail).single<{ id: string }>();
+  const due = new Date(Date.now() - 15 * 86400_000).toISOString().slice(0, 10);
+  const { data: old, error } = await db.from("sales").insert({
+    location_id: companyId, subtotal_paisa: 30000, discount_paisa: 0, total_paisa: 30000, vat_charged: false, vat_paisa: 0, change_paisa: 0,
+    customer_name: billShop, sold_by: me!.id, shop_id: billShopId, credit_days: 30, due_on: due, from_account_paisa: 0,
+  }).select("code").single<{ code: string }>();
+  if (error) throw new Error(error.message);
+
+  await logInAsAdmin(page);
+  await startBill(page, 1);
+  await expect(page.getByRole("note").filter({ hasText: `bill ${old!.code}` })).toContainText("You can still make this bill.");
+  const bills = await liveBills();
+  await saveButton(page).click();
+  await expect(page).toHaveURL(/\/sales\/S\d{4,}\?print=1$/, { timeout: 45_000 });
+  expect(await liveBills()).toBe(bills + 1);
+});
+
+test("the price changes while the bill is open", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Run once, on the laptop.");
+  await setShop({ price_pct: 25, credit_limit_paisa: 2000000 });
+  await logInAsAdmin(page);
+  await startBill(page, 1);
+  const bill = page.getByRole("region", { name: "Bill (1 items, 1 pieces)" });
+  await expect(bill.getByText("Rs 150", { exact: true }).first()).toBeVisible();
+
+  await setShop({ price_pct: 28 });
+  await saveButton(page).click();
+  await expect(page.getByText("Prices changed while the bill was open. The new total is Rs 144.")).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByRole("textbox", { name: `Pieces of ${billItem}` })).toHaveValue("1");
+  await expect(page.getByText("28% off MRP").filter({ visible: true }).first()).toBeVisible();
+  await saveButton(page).click();
+  await expect(page).toHaveURL(/\/sales\/S\d{4,}\?print=1$/, { timeout: 45_000 });
+  const { data } = await db.from("sales").select("total_paisa").eq("code", page.url().match(/S\d+/)![0]).single();
+  expect(data).toEqual({ total_paisa: 14400 });
+  await setShop({ price_pct: 25 });
+});
+
+test("saved twice", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Run once, on the laptop.");
+  await logInAsAdmin(page);
+  await startBill(page, 1);
+  const bills = await liveBills();
+
+  // The save reaches the server, but its answer never comes back.
+  await page.route("**/sales/shop/new**", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    await route.fetch();
+    await route.abort();
+  });
+  await saveButton(page).click();
+  await expect(page.getByText(/^Couldn't save\. Check the internet and press Save again/)).toBeVisible({ timeout: 45_000 });
+  expect(await liveBills()).toBe(bills + 1);
+
+  await page.unrouteAll({ behavior: "wait" });
+  await saveButton(page).click();
+  await expect(page).toHaveURL(/\/sales\/S\d{4,}\?print=1$/, { timeout: 45_000 });
+  expect(await liveBills()).toBe(bills + 1);
+});
+
+test("two bills at once", async ({ isMobile }) => {
+  test.skip(isMobile, "Run once, on the laptop.");
+  const login = async () => {
+    const c = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
+    const { error } = await c.auth.signInWithPassword({ email: adminEmail, password: adminPassword });
+    if (error) throw new Error(error.message);
+    return c;
+  };
+  const [a, b] = await Promise.all([login(), login()]);
+  await setShop({ price_pct: 25 });
+  const owed = await owes();
+  await setShop({ credit_limit_paisa: owed + 15000 + 7500 }); // room for one Rs 150 bill, not two
+  const { data: money } = await a.rpc("shop_balances", { p_shop: billShopId });
+  const account = Number((money as { account_paisa: number }[])[0].account_paisa);
+  const bill = (c: typeof a) => c.rpc("save_shop_bill", {
+    p: {
+      id: crypto.randomUUID(), shop_id: billShopId, lines: [{ variant_id: billSizeId, qty: 1 }], payments: [],
+      expected_total_paisa: 15000, expected_account_paisa: account,
+    },
+  });
+  const results = await Promise.all([bill(a), bill(b)]);
+  expect(results.filter((r) => !r.error)).toHaveLength(1);
+  expect(results.find((r) => r.error)?.error?.message).toContain("over_limit");
+  await setShop({ credit_limit_paisa: 2000000 });
+});
+
+test("a salesman can't make a shop bill", async ({ browser, isMobile }) => {
+  test.skip(isMobile, "Run once, on the laptop.");
+  for (const key of switches) await setStaffSwitch(key, key === "cash.collect" ? true : key === "shops.sell" ? false : null);
+  await setStaffSwitch("sales.create", true);
+  const staff = await logInAsStaff(browser);
+  // "Collect cash" opens the shop's page (read-only); without "Sell to shops" there is no New bill.
+  await staff.goto(`/branches/${billShopId}`);
+  await expect(staff.getByRole("heading", { level: 1, name: billShop })).toBeVisible();
+  await staff.waitForLoadState("networkidle");
+  await expect(staff.getByRole("link", { name: "New bill" })).toHaveCount(0);
+  await staff.goto(`/sales/shop/new?shop=${billShopId}`);
+  await expect(staff.getByText("You can't make bills for shops.", { exact: false })).toBeVisible();
+  await staff.context().close();
+  await setStaffSwitch("sales.create", null);
 });

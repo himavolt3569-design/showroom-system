@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkCredit, checkPct, shopPrice } from "./shop-bill-rules";
+import { billMoney, checkCredit, checkPct, shopPrice } from "./shop-bill-rules";
 
 describe("shopPrice", () => {
   it("the typed price wins, then the shop's percentage, then the normal one", () => {
@@ -47,5 +47,29 @@ describe("checkCredit (T34)", () => {
     for (const [limit, days] of [["0", "30"], ["", "30"], ["20000", "0"], ["20000", "366"], ["20000", ""], ["20000", "2.5"], ["abc", "30"]]) {
       expect(checkCredit(limit, days)).toBeNull();
     }
+  });
+});
+
+describe("billMoney", () => {
+  const money = { owes: 750000, late: 300000, account: 0 };
+  const credit = { on: true, limit: 2000000 };
+  it("what isn't paid is baki, and adds to what the shop owes", () => {
+    expect(billMoney(445000, 145000, money, credit)).toEqual({ fromAccount: 0, left: 445000, baki: 300000, owesAfter: 1050000, block: null });
+  });
+  it("stops at the limit, not before it", () => {
+    expect(billMoney(1250000, 0, money, credit).block).toBeNull();
+    expect(billMoney(1332000, 0, money, credit).block).toEqual({ reason: "overLimit", by: 82000 });
+  });
+  it("a bill paid in full is always allowed", () => {
+    expect(billMoney(445000, 445000, { ...money, owes: 9000000 }, credit).block).toBeNull();
+    expect(billMoney(445000, 445000, money, { on: false, limit: null }).block).toBeNull();
+    expect(billMoney(445000, 0, money, { on: false, limit: null }).block).toEqual({ reason: "noCredit", by: 445000 });
+  });
+  it("money on the account is used first", () => {
+    const ours = { owes: 0, late: 0, account: 200000 };
+    expect(billMoney(420000, 220000, ours, credit)).toMatchObject({ fromAccount: 200000, left: 220000, baki: 0 });
+    expect(billMoney(420000, 220001, ours, credit).block).toEqual({ reason: "overpaid", by: 1 });
+    // More on the account than the bill: nothing is left to pay.
+    expect(billMoney(100000, 0, ours, credit)).toMatchObject({ fromAccount: 100000, left: 0, baki: 0, block: null });
   });
 });

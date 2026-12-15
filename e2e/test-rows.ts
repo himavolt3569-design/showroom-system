@@ -36,6 +36,17 @@ export async function clearTestRows(db: SupabaseClient) {
  * taken out, because a place with stock must stay.
  */
 async function clearTestShops(db: SupabaseClient) {
+  // Shop bills and payments (T35) left live: cancelled, the one change they
+  // allow. The bills' goods were already taken out of the test stock above.
+  const { data: test } = await db.from("shops").select("id").ilike("name", "E2E %").eq("is_active", true);
+  const ids = ((test ?? []) as { id: string }[]).map((s) => s.id);
+  if (ids.length) {
+    const cancel = { cancelled_at: new Date().toISOString(), cancel_reason: "E2E cleanup" };
+    for (const table of ["shop_payments", "sales"]) {
+      const { error } = await db.from(table).update(cancel).in("shop_id", ids).is("cancelled_at", null);
+      if (error) console.warn(`Couldn't cancel test ${table}: ${error.message}`);
+    }
+  }
   const { data: shops } = await db.from("shops").update({ is_active: false }).ilike("name", "E2E %").eq("is_active", true).select("location_id");
   const places = ((shops ?? []) as { location_id: string | null }[]).flatMap((s) => s.location_id ?? []);
   if (!places.length) return;

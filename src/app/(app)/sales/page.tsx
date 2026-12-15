@@ -1,4 +1,4 @@
-import { Banknote, ChartColumn, Package, ReceiptText, TrendingUp } from "lucide-react";
+import { Banknote, ChartColumn, Package, ReceiptText, Store, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -39,8 +39,8 @@ export default function SalesDashboardPage({ searchParams }: PageProps<"/sales">
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 async function DashboardContent({ searchParams }: Pick<PageProps<"/sales">, "searchParams">) {
-  const [me, dates, params, viewOwn, viewAll, canSell, canCancel] = await Promise.all([
-    getCurrentUser(), getDates(), searchParams, can("sales.view_own"), can("sales.view_all"), can("sales.create"), can("sales.cancel"),
+  const [me, dates, params, viewOwn, viewAll, canSell, canCancel, canSellShops] = await Promise.all([
+    getCurrentUser(), getDates(), searchParams, can("sales.view_own"), can("sales.view_all"), can("sales.create"), can("sales.cancel"), can("shops.sell"),
   ]);
   const messages = messagesFor(dates.lang);
   const text = messages.salesDashboard;
@@ -149,6 +149,12 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/sales">, "sea
             <ReceiptText size={20} strokeWidth={1.9} aria-hidden="true" />
             {text.bills}
           </Link>
+          {canSellShops && (
+            <Link href="/sales/shop/new" className="inline-flex h-11 items-center justify-center gap-2 rounded-control bg-tangerine px-4 text-body font-semibold whitespace-nowrap text-charcoal hover:brightness-95 max-sm:w-full">
+              <Store size={20} strokeWidth={1.9} aria-hidden="true" />
+              {text.sellToShop}
+            </Link>
+          )}
         </div>
       </div>
 
