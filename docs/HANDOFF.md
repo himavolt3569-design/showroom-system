@@ -1,14 +1,14 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-15, **after T34 was committed (`a506844`), before T35 (step A, selling to shops)**. The long version, with the session notes of T12–T21, is in git at `e30d859`.
+- **Written:** 2026-12-15, **after T35 was committed (`7b58629`), before T36 (step A, selling to shops)**. The long version, with the session notes of T12–T21, is in git at `e30d859`.
 - **State right now:**
   - **Live on https://pasalpal.com** (`e890947`): all of Phase 1 (T1–T25), Phase 2 part 1, shops and showrooms (T26–T31), and **the discount box on the product form** (2026-12-15, below). https://showroomsystem.vercel.app shows the same site.
-  - **T32, T33 and T34 are built and committed, not live:** shop prices, credit and permissions (T32), shop bills, payments and balances in the database (T33), and **the screens to set prices and credit (T34)**. Both migrations (`20261214163357_shop_prices.sql`, `20261215055339_shop_bills.sql`) are on the **test** database, **not on the real one**. T34 has no migration. **Next: T35** (making a bill for a shop). The developer approved the [plan](superpowers/plans/2026-12-14-selling-to-shops.md) on 2026-12-14: one session, one task at a time, no subagents, and a stop after each task.
+  - **T32 to T35 are built and committed, not live:** shop prices, credit and permissions (T32), shop bills, payments and balances in the database (T33), the screens to set prices and credit (T34), and **making a bill for a shop (T35)**. Both migrations (`20261214163357_shop_prices.sql`, `20261215055339_shop_bills.sql`) are on the **test** database, **not on the real one**. T34 and T35 have no migration. **Next: T36** (the Bill and the Delivery Slip, and one bill's page). The developer approved the [plan](superpowers/plans/2026-12-14-selling-to-shops.md) on 2026-12-14: one session, one task at a time, no subagents, and a stop after each task.
   - **The real system is in use.** On 2026-12-13 it had one login (Prem Sir, Super Admin), one product (P0001 "Keyboard") and one sale (S0001, Rs 55.50; maybe a test, the developer decides whether to cancel it). One stock, "Company", and no branches yet.
   - **Two databases.** The live site uses the **real** one. `pnpm dev` and `pnpm test:e2e` use the **test** one. **Never put test data in the real one:** sales and stock lines can't be deleted, and branch names are never freed. The test one has all 29 migrations; the real one has 27 (T32's and T33's go there in T39).
-  - **Last full check of everything: 2026-12-13, at `da95964`** (e2e 108 passed, 0 failed, 84 skipped on purpose, 32 minutes). **After T32 (2026-12-14):** lint and `tsc` clean, 555 unit tests, 936 PGlite checks, and the browser tests for permissions, products, branches and records: 26 passed, 0 failed, 18 skipped on purpose (one screen size only). The other e2e files were not run again. **After T33 (2026-12-15):** lint and `tsc` clean, 558 unit tests, **1041 PGlite checks** (936 old + 105 new), 0 failed. No browser tests: T33 has no screens. **After T34 (2026-12-15):** lint and `tsc` clean, **563 unit tests**, and the browser tests `shop-bills`, `branches` and `products` on a laptop: **20 passed, 0 failed**. Screenshots (laptop, phone, Nepali) were sent to the developer, who said to commit.
+  - **Last full check of everything: 2026-12-13, at `da95964`** (e2e 108 passed, 0 failed, 84 skipped on purpose, 32 minutes). **After T32 (2026-12-14):** lint and `tsc` clean, 555 unit tests, 936 PGlite checks, and the browser tests for permissions, products, branches and records: 26 passed, 0 failed, 18 skipped on purpose (one screen size only). The other e2e files were not run again. **After T33 (2026-12-15):** lint and `tsc` clean, 558 unit tests, **1041 PGlite checks** (936 old + 105 new), 0 failed. No browser tests: T33 has no screens. **After T34 (2026-12-15):** lint and `tsc` clean, **563 unit tests**, and the browser tests `shop-bills`, `branches` and `products` on a laptop: **20 passed, 0 failed**. Screenshots (laptop, phone, Nepali) were sent to the developer, who said to commit. **After T35 (2026-12-15):** lint and `tsc` clean, **567 unit tests**, and the browser tests `shop-bills` and `counter` on laptop and phone: **15 passed, 0 failed, 13 skipped on purpose**; after a last layout change `shop-bills` again: 11 passed, 0 failed. Screenshots sent; the developer said to commit.
   - **Nobody but the AI that wrote it has reviewed part 1's code.** Suggested to the developer: `/code-review high 9f71ee8..main`.
-  - **Before you start:** run `git branch --show-current` and `git status`. Step A's branch is **`phase-2-selling-to-shops`**, made from `phase-2-shops`; it has step A's documents, T32 (`e1951b9`), `main` with the discount box (merged as `fd69ddb`) T33 (`64ec720`) and T34 (`a506844`). It is **not pushed**.
+  - **Before you start:** run `git branch --show-current` and `git status`. Step A's branch is **`phase-2-selling-to-shops`**, made from `phase-2-shops`; it has step A's documents, T32 (`e1951b9`), `main` with the discount box (merged as `fd69ddb`), T33 (`64ec720`), T34 (`a506844`) and T35 (`7b58629`). It is **not pushed**.
 - **For:** the next session, human or AI, starting with no memory of this one. Read this first, then go to section 6. What to read for step A:
   0. **New, 2026-12-15:** [requirements-2026-12-15-connected-system.md](requirements-2026-12-15-connected-system.md): the developer's requirements for "everything opens, everything is traceable", today's state against them, four open clashes, and the order agreed ("shops first").
   1. [client-questions-2026-12-13.md](client-questions-2026-12-13.md): what Prem Sir has said about selling to shops, and the "if unsure" answers for the rest.
@@ -148,7 +148,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 | T29, one branch's page | `62b7b24`. `/branches/<id>` ("A branch's page (T29)" below) |
 | T30, sending stock and a counter with two places | `5eb20b1`, `24c4b6c` ("The counter with two places (T30)" below) |
 | T31, checks, guides, going live | `da95964`, live as `cf7149a`. The developer opened Branches on the live site |
-| Step A, selling to shops | Design `b677aa1`, drawings `d3775f7` and plan approved 2026-12-14. **T32, T33 and T34 built** ("Shop prices and credit (T32)", "Shop bills and payments (T33)" and "Setting prices and credit (T34)" below; `git log --grep T34`). T35 is next |
+| Step A, selling to shops | Design `b677aa1`, drawings `d3775f7` and plan approved 2026-12-14. **T32 to T35 built** ("Shop prices and credit (T32)", "Shop bills and payments (T33)", "Setting prices and credit (T34)" and "Making a bill for a shop (T35)" below; `git log --grep T35`). T36 is next |
 | Steps B and C; then shop logins, returns, offline | Not started. Only what section 1 says is agreed |
 
 **What step A finds in the code today** (checked 2026-12-14):
@@ -194,11 +194,18 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
   - **Permissions:** `shops.sell` (Manager), `shops.credit` (nobody but Super Admin), `cash.collect` in use (Manager, Accountant; taken from the Agent role).
   - **Reading:** `may_see_shop_money()` (any of `shops.sell`, `cash.collect`, `shops.credit`, `sales.cancel`, `sales.view_all`) reads **external** shops, not showrooms and not papers. From T34 the Branches list and an external shop's page open for them too (below).
 - **Setting prices and credit (T34):** no migration.
-  - **An external shop's page** (`/branches/<id>`) has the **Price and credit** card (`price-credit.tsx`): what it pays (normal or its own %) and credit (off, or "Up to Rs 20,000, 30 days to pay"). **Change** opens a dialog copying the drawing; the price half needs "Change prices", the credit half "Manage shop credit"; the card shows to everyone who opens the page. First time on, days start at 30 and the limit is empty. Actions in `branches/[id]/actions.ts`: `saveShopPct()`, `saveShopCredit()` → `ShopMoneyResult` (`notAllowed`, `shopGone`, `notExternal`, `badPct`, `badCredit`, `failed`; **T35–T37 add T33's error names** when their actions use them).
+  - **An external shop's page** (`/branches/<id>`) has the **Price and credit** card (`price-credit.tsx`): what it pays (normal or its own %) and credit (off, or "Up to Rs 20,000, 30 days to pay"). **Change** opens a dialog copying the drawing; the price half needs "Change prices", the credit half "Manage shop credit"; the card shows to everyone who opens the page. First time on, days start at 30 and the limit is empty. Actions in `branches/[id]/actions.ts`: `saveShopPct()`, `saveShopCredit()` → `ShopMoneyResult` (`notAllowed`, `shopGone`, `notExternal`, `badPct`, `badCredit`, `failed`; **T37 adds T33's payment error names** when its actions use them; T35 has its own `ShopBillFail`).
   - **Settings → General → Shop prices** (`settings/shop-prices.tsx`, `setNormalShopPct()`), only for "Change prices".
   - **Product form:** **Price for shops (optional)** under each size's More, with "Empty: 25% off MRP, Rs 150. Every shop pays this price." (worked out by `shopPrice()`). `checkProduct` gives `badShopPrice` and `shopPriceAboveMrp`, and sends `shop_price_paisa` only when the form has the box. `ProductSize.shopPrice` loads it.
   - **Who sees Branches:** `canSeeShops()` in `shops.ts` = "Add and edit shops" **or** any key of `may_see_shop_money()`; the menu line has the same keys. **Without "Add and edit shops":** external shops only, no Add, no Showrooms card, no Edit, no Documents, no Switch off. **Adding and editing branches now checks `can("shops.manage")`** (actions, `/branches/new`, `/branches/<id>/edit`), not `canSeeShops()`.
   - `normalShopPct()` in `shops.ts` reads `company_settings.shop_pct` once per request. `checkPct()` and `checkCredit()` are in `shop-bill-rules.ts`. `Shop` has `pricePct`, `creditOn`, `creditLimit` (paisa), `creditDays`.
+- **Making a bill for a shop (T35):** no migration.
+  - **The page** `/sales/shop/new?shop=<id>` (`src/app/(app)/sales/shop/new/`: `page.tsx`, `bill-form.tsx`, `actions.ts`), needs "Sell to shops". Opened by **New bill** (orange) on an external shop's page that is on, and **Sell to a shop** on the Sales page (both only with "Sell to shops"). Only external shops that are on can be picked; a bad or switched-off `shop` opens with none picked. Changing the shop keeps the lines and reloads prices and money (`shopBillData()`, and `history.replaceState` for the address).
+  - **What it shows, as drawn:** the shop with Owes (or "On its account"), Limit and Credit left, or "No credit (baki)"; a red warning with the late amount, the oldest late bill's code and its days ("You can still make this bill."); the items by search or scan (the counter's `matchCode`, `addScan`, `setLineQty`, `pickBatches`, camera and USB scanner). A size with no shop price says "No shop price" and can't be added; expired stock is never offered. Lines show MRP, the shop's price with "25% off MRP" or "Set price for shops", a − / number / + stepper (the number can be typed), the total and a remove button. On the right (below on a phone): Total, "From the shop's account" and "Left to pay" when it has money there, Paid now in one row per way (cash, cheque, bank transfer, eSewa, Khalti; **Another way to pay** adds one), Baki with its pay-by date (today + its credit days, BS), "<shop> will owe", the block in red (overpaid / no credit / over the limit), **Allow over the limit** only for "Manage shop credit" and only when over, Goods taken by, **Save and print**.
+  - **Rules:** `billMoney(total, paidNow, money, credit)` in `shop-bill-rules.ts` (the account pays first, then paid now; the rest is baki; a bill paid in full is always allowed; a null limit with credit on is no limit, as in the database). Also there: `SHOP_METHODS`, `ShopMethod`, `ShopItem` (= `CounterItem` + `priceFrom` + `offPct`), `ShopMoney`.
+  - **Loaders** in `src/lib/shop-bills.ts`: `loadShopItems(shopId, shopPct)` and `loadShopMoney(shopId)` (owes, late, account, `lateDays`, `lateCode`). `counterItemOf()` in `sales.ts` maps a `counter_items()` / `shop_bill_items()` row for both.
+  - **Saving:** `saveShopBill(p)` → `{ ok: true, code }` or `{ ok: false, reason, detail, side }` where `side` is the fresh shop, items and money. `ShopBillFail`: `notAllowed`, `shopGone`, `shopOff`, `notExternal`, `placeGone`, `sizeGone`, `noShopPrice`, `expired`, `notEnough`, `priceChanged`, `accountChanged`, `badPayment`, `overpaid`, `noCredit`, `overLimit`, `noOverLimit`, `badInput` (input the screen never sends), `failed`. The form makes the bill's id once (`crypto.randomUUID()`) and a new one only after a save that worked; on a refusal the lines stay. A lost answer says "Couldn't save… press Save again: the bill won't be made twice." After saving it opens **`/sales/<code>?print=1`**; **nothing prints yet** (T36 reads `print=1`).
+  - **Test clean-up:** `clearTestShops()` in `e2e/test-rows.ts` cancels live bills and payments of "E2E …" shops that are on ("E2E cleanup") before switching them off.
 - **Shop bills and payments (T33):** all in `20261215055339_shop_bills.sql`.
   - **A shop bill is a row in `sales`** with `shop_id`, `credit_days` (0 = credit off, pay today), `due_on`, `from_account_paisa`, and maybe `over_limit_by` (who allowed it over the limit), `delivered_by` ("Goods taken by"); the shop's name, phone, address and PAN are copied in as they were. `agent_id` is always empty until step B. **All of them are empty on a counter sale.** Its items also keep `mrp_paisa` and `price_from` (`typed` / `shop` / `normal`). Goods always leave the default place (Company); expired goods are never sold to a shop. No VAT, no discount.
   - **`shop_payments`**: `kind` `payment` or `given_back`, `sale_id` (the bill it was paid with, else empty), `paid_on`, `amount_paisa`, `method` (cash, cheque, bank, esewa, khalti), `reference`, `note`, and one cancel with a reason. Final like a sale: never edited or deleted.
@@ -358,19 +365,19 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 ## 3. Files involved
 
-**Step A makes these** (T32's, T33's and T34's exist, the others not yet; each task's full list is in the plan):
+**Step A makes these** (T32's to T35's exist, the others not yet; each task's full list is in the plan):
 
 | File | Task | What it will hold |
 |---|---|---|
 | `supabase/migrations/20261214163357_shop_prices.sql` | **T32, done** | Percentages, the price for shops, credit, the two permissions |
 | `supabase/migrations/20261215055339_shop_bills.sql` | **T33, done** | Shop bills, `shop_payments`, what each bill and shop owes |
 | `supabase/migrations/<time>_received.sql` | T38 | "Received" on the Sales page and in the bell |
-| `src/lib/shop-bill-rules.ts` + `.test.ts` | **T32 made it** (`shopPrice()`), **T34 added** `checkPct()`, `checkCredit()`; T35, T37 add to it | Price, limit and "which bills does this payment pay" rules |
-| `src/lib/shop-bills.ts` | T35, T37 | The server loaders |
-| `src/app/(app)/sales/shop/new/` | T35 | Making a bill for a shop |
+| `src/lib/shop-bill-rules.ts` + `.test.ts` | **T32 made it** (`shopPrice()`), **T34 added** `checkPct()`, `checkCredit()`, **T35 added** `billMoney()` and the types; T37 adds to it | Price, limit and "which bills does this payment pay" rules |
+| `src/lib/shop-bills.ts` | **T35 made it** (`loadShopItems`, `loadShopMoney`); T37 adds | The server loaders |
+| `src/app/(app)/sales/shop/new/` | **T35, done** | Making a bill for a shop |
 | `src/components/shop-papers.tsx` | T36 | The Bill and the Delivery Slip |
 | `src/app/(app)/branches/[id]/` (`price-credit` and `actions` **T34, done**; `money`, `payment-dialog` T37) | T34, T37 | The shop's price, credit, bills and payments |
-| `e2e/shop-bills.spec.ts` | **T34 made it**, T35–T38 add | The browser tests |
+| `e2e/shop-bills.spec.ts` | **T34 made it, T35 added 7 tests** (T34's run on the laptop only), T36–T38 add | The browser tests |
 | `src/app/(app)/settings/shop-prices.tsx` | **T34, done** | Settings → General → Shop prices |
 | `docs/requirements-2026-12-15-connected-system.md` | 2026-12-15 | The developer's requirements for after step A, with today's state |
 
@@ -555,8 +562,18 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 ## 4. What changed
 
+**T35 (2026-12-15): making a bill for a shop, `7b58629`.** What it gives is in section 2, "Making a bill for a shop (T35)". Choices of mine:
+- `saveShopBill`'s refusal returns `side` (shop, items and money together) instead of the plan's separate `items` and `money`, because credit may change too. Input the screen never sends (`no_items`, `bad_qty` and the like) maps to one `badInput`.
+- `ShopItem` has `offPct` so a refreshed list still says the right "x% off MRP".
+- No box for a cheque or bank **reference number** (the drawing has none; the database takes one). No note on a shop bill either.
+- Changing the shop doesn't ask first; the lines stay and get the new shop's prices.
+- The phone shows the money card under the items, as the drawing, not the counter's bottom bar.
+- The heading says "Bill (1 items, …)" for one item: a small grammar slip, not fixed.
+- `refreshCounter`/`loadCounterItems` now share `counterItemOf()` with the shop loader (no change in what they return).
+- Left in the **test** database: switched-off "E2E Sharma Kirana …" shops, "E2E Harpic", "E2E Coca Cola" and "E2E Rice" used for the screenshots, and their cancelled bills.
+
 **T34 (2026-12-15): setting prices and credit, `a506844`.** What it gives is in section 2, "Setting prices and credit (T34)". Choices of mine (also in the plan's ledger):
-- `ShopMoneyResult` has only T32's error names; T35–T37 add T33's.
+- `ShopMoneyResult` has only T32's error names; T35 made its own `ShopBillFail`, T37 adds the payment ones.
 - Adding and editing branches checks "Add and edit shops" directly, since `canSeeShops()` now lets more people read.
 - People without "Add and edit shops" don't get the Showrooms card (RLS gives them none).
 - "Bills and credit come next." became "Bills and payments come next."; `e2e/branches.spec.ts` was changed to match.
@@ -623,6 +640,11 @@ These are also the **rules** for new work.
 
 | What failed | Why, and the rule now |
 |---|---|
+| **T35: a check found "Rs 1,500" three times** | Before any money is typed, the total, the baki and "will owe" are the same number. The test, not the page. **Rule:** check a money row after the inputs that make it unique, or find it by its label. |
+| **T35: the first laptop table squeezed the item name to 4 letters a line** | The stepper (128px) sat in a column sized as a share of the width, which is only ~590px beside the bill on a 1280px laptop. **Rule:** give fixed controls fixed column widths (`7rem`), leave `1fr` to the name, and look at the laptop screenshot with big numbers (Rs 22,500). |
+| **T35: the shop picker had no box** | `Select`'s `face` replaces the whole box, border too. **Rule:** use `face` only when you draw the box yourself. |
+| **T35: the screenshot script's `getByRole("searchbox")` found 2 on the laptop** | The top bar has its own search. **Rule:** look inside `getByRole("main")`. |
+| **T35: phone full-page screenshots show the top bar halfway down** | That is how a full-page capture draws a sticky bar; the page is fine. Say so when sending them. |
 | **T34: the first e2e run had 2 failures** | Both were the tests, not the app: `getByLabel("% off MRP")` also matched the two radio buttons whose notes say "% off MRP", and `branches.spec` still looked for the old "Bills and credit come next." **Rule:** in dialogs with radio cards, find boxes by role (`getByRole("textbox", …)`); when you change a sentence, `grep` the e2e files for it. |
 | **T34: the "Nepali" screenshots came out in English** | Setting the `lang` cookie by hand is overwritten by the person's saved choice after login. **Rule:** for Nepali screenshots, pick नेपाली in the top bar's language menu, and pick English again at the end (it is saved on the test admin). |
 | **T34: `pnpm start` would have used the real database** | In production mode Next reads `.env.local` (the real one). Playwright avoids it by loading `.env.development.local` into the environment first. **Rule:** to run the built app for screenshots, start it with `set -a; . ./.env.development.local; set +a; pnpm start -p 3101`, check `/api/health`, and stop it after. |
@@ -777,25 +799,23 @@ These are also the **rules** for new work.
 
 ## 6. Next step
 
-### Start here: T35, making a bill for a shop
+### Start here: T36, the two papers and one bill's page
 
-**1. Check first:** `git log --grep T35`: if it is there, T35 is done; take the next task. T34 is `a506844`. The plan is approved: don't ask about it again.
+**1. Check first:** `git log --grep T36`: if it is there, T36 is done; take the next task. T35 is `7b58629`. The plan is approved: don't ask about it again.
 
-**2. Build T35** (plan, "T35: Making a bill for a shop"). In short:
-   1. Failing unit tests first in `shop-bill-rules.test.ts` (the plan's Step 1 list), then the rules.
-   2. Loaders in `src/lib/shop-bills.ts` (`loadShopItems` maps `shop_bill_items()` like `loadCounterItems`).
-   3. The page `/sales/shop/new?shop=<id>`, needs "Sell to shops"; only external shops that are on. **New bill** (orange) on an external shop's page; **Sell to a shop** on Sales.
-   4. The form as drawn (laptop and phone): "No shop price" sizes can't be added; **Allow over the limit** only for "Manage shop credit", only when over.
-   5. `saveShopBill`: the form makes the bill's `id` once and a new one only after a save that worked; on a refusal, fresh items and money come back and the lines stay. After saving, open `/sales/<code>?print=1`. Map T33's error names into the actions' fail type (T34's `ShopMoneyResult` holds only T32's).
-   6. `clearTestShops(db)` cancels live bills and payments of `E2E %` shops ("E2E cleanup") before switching them off.
-   7. e2e (laptop and phone), then `pnpm lint && pnpm exec tsc --noEmit && pnpm test && pnpm test:e2e shop-bills.spec counter.spec`.
-   8. **Read `node_modules/next/dist/docs/` before the Next.js code.** Screenshots (laptop, phone, Nepali; see section 5 for how), the developer clicks through, then the commit with their OK.
+**2. Build T36** (plan, "T36: The two papers, and one bill's page"). In short:
+   1. `loadSale` fills `shop` (address, PAN, owner, delivered by, due on, from account, `paidNow` **counting payments made with the bill even if cancelled since**, `bakiThen`, still owed, late days, who allowed it over the limit). `SaleLine` gets `mrp` and `priceFrom`. A counter sale has `shop: null`.
+   2. `src/components/shop-papers.tsx`: the Bill and the Delivery Slip as drawn (`PaperBill.dc.html`, `PaperSlip.dc.html` in the [drawings](https://claude.ai/artifact/VFPwBxBC2MvpRYmNRF25rP)): A4, black only, BS dates, the slip with no prices. Long bills: a real `<table>` whose `<thead>` repeats; rows and the signature box `break-inside: avoid`. `#shop-print` in `globals.css` beside the other print boxes.
+   3. `?print=1` (T35's Save opens it) prints once by itself: 2 Bills and 2 Slips, not marked COPY, then drops `print` from the address. **Print bill** / **Print delivery slip** print one, marked COPY.
+   4. One bill's page for a shop (`/sales/<code>`): the shop as a link, state, still owed, pay by, who allowed it over the limit, MRP beside each price, the papers instead of the receipt. Cancel says the money paid stays on the shop's account. The counter's version doesn't change.
+   5. e2e: both papers (stub `window.print`), a reload doesn't print again, 40 items over several PDF pages, a reprint says COPY and keeps the old baki. Then `pnpm lint && pnpm exec tsc --noEmit && pnpm test && pnpm test:e2e shop-bills.spec sales.spec`.
+   6. **Read `node_modules/next/dist/docs/` before the Next.js code.** Show both papers as PDF in English and Nepali, the developer clicks through, then the commit with their OK. **Then give the developer the printed Bill for the accountant.**
 
-**3. Then T36 to T39 in order,** one at a time, stopping after each. Every task has screens: the developer clicks through each before its commit.
+**3. Then T37 to T39 in order,** one at a time, stopping after each. Every task has screens: the developer clicks through each before its commit.
 
 **After step A (T39 live):** the "connected system" work in [requirements-2026-12-15-connected-system.md](requirements-2026-12-15-connected-system.md), in its section 10 order. Ask the developer about the open clashes (C1–C4) before the branch dashboard.
 
-**4. After T36, give the developer the printed Bill for the accountant.** No real shop bill before the accountant has checked it.
+**4. With T36, give the developer the printed Bill for the accountant.** No real shop bill before the accountant has checked it.
 
 **5. Going live is T39.** All three migrations go to the real database first, then `main`. In Vercel the push of 2026-12-13 stayed "Staged" and was promoted by hand; the one of 2026-12-15 (`e890947`) went live by itself. Check with `vercel inspect https://pasalpal.com`.
 
@@ -809,7 +829,7 @@ These are also the **rules** for new work.
 | Company name, address, phone and PAN (question 16 of the older list). The shop's bill needs them too | Prem Sir |
 | The other questions of 2026-12-13 (2, 3, 5, 6, 8, 9, 11, 12); the defaults are used until he answers | Prem Sir |
 | Read the new Nepali: Branches pages, the counter's "Change the place?" question, "Branch paper" in Records, `dashboard.subtitlePlace`, and "शाखाहरू" in the guide. It is live already | Developer |
-| Read T33's new Nepali in Records ("पसलको भुक्तानी" and eight column names in `records.fields`), and T34's: the Price and credit card and dialog (`branches`), Settings → Shop prices, "पसलको मूल्य" on the product form. Not live yet | Developer |
+| Read T35's new Nepali (`shopBill` in `ne.json`, `branches.newBill`, `salesDashboard.sellToShop`), T33's in Records ("पसलको भुक्तानी" and eight column names in `records.fields`), and T34's: the Price and credit card and dialog (`branches`), Settings → Shop prices, "पसलको मूल्य" on the product form. Not live yet | Developer |
 | The open clashes C1–C4 in the requirements file (deleting a branch, payments and subscription, products per branch, settings per branch). Needed before the branch dashboard | Developer |
 | Cancel sale S0001 if it was a test; add a paper with a real iPhone's camera | Developer |
 
@@ -820,19 +840,19 @@ These are also the **rules** for new work.
 After every commit this file is rewritten and this prompt is updated for the next task.
 
 ```
-Read docs/HANDOFF.md first, then start T35.
+Read docs/HANDOFF.md first, then start T36.
 
 The plan in docs/superpowers/plans/2026-12-14-selling-to-shops.md is approved.
 Build it in this session, one task at a time, without subagents.
 
-Do only T35 now. Stop and ask me before you:
+Do only T36 now. Stop and ask me before you:
 - push anything (a migration or the branch)
 - commit
 
-T35 has screens: show me screenshots (laptop, phone, and Nepali) so I can
-click through it before the commit.
+T36 has screens and papers: show me screenshots (laptop, phone, and Nepali)
+and both papers as PDF so I can click through it before the commit.
 
-Never touch the real database. When T35 is done and committed, show me the
+Never touch the real database. When T36 is done and committed, show me the
 test results in simple English, rewrite docs/HANDOFF.md, and give me the
 prompt for the next session.
 ```
