@@ -303,7 +303,7 @@ function fieldLabel(field: string, text: Text): string {
 
 function showValue(field: string, value: unknown, names: Names, text: Text, stock: Stock, shell: Messages["shell"]): string {
   if (field === "allowed") return value === null ? text.followRole : value ? text.on : text.off;
-  if (["is_on", "is_active", "suppliers_on", "sales_vat_on", "selling_on", "vat_on"].includes(field)) return value ? text.on : text.off;
+  if (["is_on", "is_active", "suppliers_on", "sales_vat_on", "selling_on", "vat_on", "credit_on"].includes(field)) return value ? text.on : text.off;
   if (field === "with_vat" || field === "vat_charged") return value ? text.yes : text.no;
   if (field === "must_change_password" || field === "is_main") return value ? text.yes : text.no;
   if (value === null || value === undefined || value === "") return text.empty;
@@ -317,7 +317,7 @@ function showValue(field: string, value: unknown, names: Names, text: Text, stoc
   if (field === "reason" && typeof value === "string" && value in stock.reasonShort) return stock.reasonShort[value as keyof Stock["reasonShort"]];
   if (field.endsWith("_paisa")) return formatRs(Number(value) / 100);
   if (field === "cancelled_by" || field === "created_by" || field === "sold_by") return names.people.get(String(value)) ?? "—";
-  if (field === "commission_pct") return `${value}%`;
+  if (["commission_pct", "shop_pct", "price_pct"].includes(field)) return `${value}%`;
   if (field === "qty_prices") {
     const sets = Array.isArray(value) ? (value as { qty: number; price: number }[]) : [];
     return sets.length ? sets.map((s) => fill(text.setPrice, { qty: s.qty, price: formatRs(s.price / 100) })).join(", ") : text.empty;

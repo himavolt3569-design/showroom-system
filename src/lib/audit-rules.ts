@@ -47,7 +47,7 @@ const HIDDEN = new Set([
 ]);
 
 /** Starting values not worth listing when something is added. */
-const DEFAULTS_ON_ADD = new Set(["is_active", "must_change_password", "sort", "pack_size"]);
+const DEFAULTS_ON_ADD = new Set(["is_active", "must_change_password", "sort", "pack_size", "credit_on"]);
 
 /** The fields that changed, old → new, without the noise. */
 export function changesOf(row: AuditRow): Change[] {

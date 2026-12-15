@@ -319,6 +319,8 @@
       "discounts.give": "Give discounts",
       "sales.expired": "Sell expired stock",
       "shops.manage": "Add and edit shops",
+      "shops.sell": "Sell to shops",
+      "shops.credit": "Manage shop credit",
       "cash.collect": "Collect cash",
       "cost.view": "See cost prices",
       "profit.view": "See profit"
@@ -507,7 +509,13 @@
       "shop_id": "Branch",
       "lat": "Map, north",
       "lng": "Map, east",
-      "path": "Photo"
+      "path": "Photo",
+      "shop_pct": "Shops' normal % off MRP",
+      "price_pct": "Shop's own % off MRP",
+      "credit_on": "Credit",
+      "credit_limit_paisa": "Credit limit",
+      "credit_days": "Days to pay",
+      "shop_price_paisa": "Price for shops"
     },
     "on": "On",
     "off": "Off",

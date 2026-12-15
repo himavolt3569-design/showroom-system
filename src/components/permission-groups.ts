@@ -13,8 +13,10 @@ export function permissionGroups(
   return PERMISSION_GROUPS.map((group) => ({
     title: text.groups[group],
     rows: PERMISSIONS.filter((p) => p.group === group).flatMap((p) => {
-      const filled = row(p.key, p.phase);
-      return filled ? [{ key: p.key, label: text.keys[p.key], tag: p.phase === 2 ? text.phase2 : undefined, ...filled }] : [];
+      // A plain number: since T32 every permission is Phase 1, and the next Phase 2 one needs its tag.
+      const phase: number = p.phase;
+      const filled = row(p.key, phase);
+      return filled ? [{ key: p.key, label: text.keys[p.key], tag: phase === 2 ? text.phase2 : undefined, ...filled }] : [];
     }),
   })).filter((g) => g.rows.length > 0);
 }

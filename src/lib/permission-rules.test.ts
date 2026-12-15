@@ -78,6 +78,13 @@ describe("the permission list", () => {
     expect(PERMISSIONS.find((p) => p.key === "shops.manage")?.phase).toBe(1); // in use since T27
   });
 
+  it("selling to shops (T32): Phase 1, right after \"Add and edit shops\" (the database's sort)", () => {
+    const keys = PERMISSIONS.map((p) => p.key);
+    const shops = ["shops.manage", "shops.sell", "shops.credit", "cash.collect"] as const;
+    expect(keys.slice(keys.indexOf("shops.manage"), keys.indexOf("shops.manage") + 4)).toEqual(shops);
+    for (const key of shops) expect(PERMISSIONS.find((p) => p.key === key)?.phase, key).toBe(1);
+  });
+
   it("seeing sales (T24): own and everyone's, Phase 1, right after \"Make sales\" (the database's sort)", () => {
     const keys = PERMISSIONS.map((p) => p.key);
     expect(keys.slice(keys.indexOf("sales.create"), keys.indexOf("sales.create") + 4)).toEqual(["sales.create", "sales.view_own", "sales.view_all", "sales.cancel"]);

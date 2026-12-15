@@ -1,4 +1,4 @@
-// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a, T23b, T23c, T24, T25, T14, T18, T19, T20, T21 and T27 add their own). Docker is not
+// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a, T23b, T23c, T24, T25, T14, T18, T19, T20, T21, T27 and T32 add their own). Docker is not
 // running here, so migrations are tested on PGlite instead of `supabase start`.
 //   cd <scratch folder> && npm i @electric-sql/pglite@0.3
 //   cp <repo>/supabase/checks/pglite-run.mjs . && node pglite-run.mjs <repo>/supabase/migrations
@@ -606,8 +606,8 @@ await check("counter permissions are Phase 1; Sell expired stock is nobody's by 
   const rows = await q(null, `select key, phase, sort from public.permissions where group_key = 'sales' order by sort`);
   const phase = Object.fromEntries(rows.map((r) => [r.key, r.phase]));
   ok("Phase 1", phase["sales.create"] === 1 && phase["sales.cancel"] === 1 && phase["discounts.give"] === 1 && phase["sales.expired"] === 1, JSON.stringify(rows));
-  ok("shops too, since T27; collecting cash not yet", phase["shops.manage"] === 1 && phase["cash.collect"] === 2, JSON.stringify(rows));
-  ok("after Give discounts", rows.map((r) => r.key).join() === "sales.create,sales.view_own,sales.view_all,sales.cancel,discounts.give,sales.expired,shops.manage,cash.collect", rows.map((r) => r.key).join());
+  ok("shops too, since T27; selling to them and collecting cash since T32", ["shops.manage", "shops.sell", "shops.credit", "cash.collect"].every((k) => phase[k] === 1), JSON.stringify(rows));
+  ok("after Give discounts", rows.map((r) => r.key).join() === "sales.create,sales.view_own,sales.view_all,sales.cancel,discounts.give,sales.expired,shops.manage,shops.sell,shops.credit,cash.collect", rows.map((r) => r.key).join());
   ok("switch row for everyone", (await q(null, `select is_on from public.feature_switches where permission_key = 'sales.expired'`))[0]?.is_on === true);
   const has = async (who, key) => (await q(null, `select public.has_permission_for($1, $2) as v`, [U[who], key]))[0].v;
   ok("manager sells and cancels", (await has("manager", "sales.create")) && (await has("manager", "sales.cancel")));
@@ -2357,6 +2357,153 @@ await check("shops: the change log says who", async ({ q }) => {
   const log = await q(null, `select actor_id, action, new_values from public.audit_log where table_name = 'shops' order by id`);
   ok("added and switched off by him", log.length === 2 && log.every((l) => l.actor_id === U.admin) && log[0].action === "insert"
     && log[1].action === "update" && log[1].new_values.is_active === false, JSON.stringify(log));
+});
+
+// ---------------------------------------------------------------- T32 shop prices and credit
+
+const setCredit = `select public.set_shop_credit($1, $2, $3, $4)`;
+const setPct = `select public.set_shop_pct($1, $2)`;
+const setNormal = `select public.set_normal_shop_pct($1)`;
+const normalPct = async (q) => Number((await q(null, `select shop_pct from public.company_settings`))[0].shop_pct);
+const sizeRow = async (q, id) => (await q(null, `select * from public.product_variants where id = $1`, [id]))[0];
+
+await check("shop prices: the same answers as shopPrice() in the app", async ({ q }) => {
+  const price = async (...a) => { const v = (await q("admin", `select public.shop_price($1, $2, $3, $4) as p`, a))[0].p; return v === null ? null : Number(v); };
+  ok("typed wins", (await price(20000, 15500, 28, 25)) === 15500);
+  ok("the shop's own", (await price(20000, null, 28, 25)) === 14400);
+  ok("the normal one", (await price(20000, null, null, 25)) === 15000);
+  ok("paisa kept", (await price(19900, null, null, 25)) === 14925);
+  ok("0% is the shop's own", (await price(20000, null, 0, 25)) === 20000);
+  ok("no MRP, no typed price", (await price(null, null, 28, 25)) === null);
+  ok("no MRP, typed", (await price(null, 9000, null, 25)) === 9000);
+  ok("half a paisa goes up", (await price(4950, null, null, 25)) === 3713 && (await price(10000, null, 28.35, 25)) === 7165);
+});
+
+await check("shop prices: the two new permissions, and who has them", async ({ q }) => {
+  const has = async (who, key) => (await q(null, `select public.has_permission_for($1, $2) as v`, [U[who], key]))[0].v;
+  const roles = async (key) => (await q(null, `select r.name from public.role_permissions rp join public.roles r on r.id = rp.role_id
+    where rp.permission_key = $1 and rp.allowed order by r.name`, [key])).map((r) => r.name).join();
+  ok("Sell to shops: Manager", (await roles("shops.sell")) === "Manager", await roles("shops.sell"));
+  ok("Manage shop credit: nobody", (await roles("shops.credit")) === "", await roles("shops.credit"));
+  ok("Collect cash: not the Agent any more", (await roles("cash.collect")) === "Accountant,Manager", await roles("cash.collect"));
+  ok("a row for every role", (await q(null, `select count(*)::int as n from public.role_permissions where permission_key in ('shops.sell', 'shops.credit')`))[0].n === 10);
+  ok("switch rows for everyone", (await q(null, `select count(*)::int as n from public.feature_switches where permission_key in ('shops.sell', 'shops.credit') and is_on`))[0].n === 2);
+  ok("manager sells to shops, no credit", (await has("manager", "shops.sell")) && !(await has("manager", "shops.credit")));
+  ok("accountant collects cash", await has("accountant", "cash.collect"));
+  ok("Super Admin has both", (await has("admin", "shops.sell")) && (await has("admin", "shops.credit")));
+  await makeAgent(q);
+  for (const key of ["shops.sell", "shops.credit", "cash.collect"]) ok(`an agent: no ${key}`, !(await has("accountant", key)));
+});
+
+await check("shop prices: who may set them", async ({ q, err }) => {
+  const ex = await saveShop(q, "admin", EX);
+  ok("25% to start with", (await normalPct(q)) === 25);
+  for (const who of ["manager", "store"]) {
+    ok(`${who}: no credit`, /^42501.*not_allowed/.test((await err(who, setCredit, [ex, true, 2000000, 30])) ?? ""));
+    ok(`${who}: no percentage`, /^42501.*not_allowed/.test((await err(who, setPct, [ex, 28])) ?? ""));
+    ok(`${who}: no normal percentage`, /^42501.*not_allowed/.test((await err(who, setNormal, [20])) ?? ""));
+  }
+  for (const [sql, args] of [[setCredit, [ex, true, 2000000, 30]], [setPct, [ex, 28]], [setNormal, [20]]]) {
+    ok("the public: nothing", /permission denied/.test((await err("anon", sql, args)) ?? ""));
+  }
+  ok("not around the functions", /permission denied/.test((await err("admin", `update public.shops set price_pct = 50`)) ?? "")
+    && /permission denied/.test((await err("admin", `update public.company_settings set shop_pct = 50 where id`)) ?? ""));
+
+  await grant(q, "manager", "prices.edit");
+  ok("Change prices: percentages", (await err("manager", setPct, [ex, 28.5])) === null && (await err("manager", setNormal, [20])) === null);
+  ok("but still no credit", /not_allowed/.test((await err("manager", setCredit, [ex, true, 2000000, 30])) ?? ""));
+  await grant(q, "manager", "shops.credit");
+  ok("Manage shop credit: credit", (await err("manager", setCredit, [ex, true, 2000000, 30])) === null);
+  let s = await shopRow(q, ex);
+  ok("saved", Number(s.price_pct) === 28.5 && (await normalPct(q)) === 20 && s.credit_on && Number(s.credit_limit_paisa) === 2000000 && s.credit_days === 30, JSON.stringify(s));
+
+  await q("admin", setCredit, [ex, false, null, null]);
+  s = await shopRow(q, ex);
+  ok("off keeps the limit and days", !s.credit_on && Number(s.credit_limit_paisa) === 2000000 && s.credit_days === 30, JSON.stringify(s));
+  await q("admin", setPct, [ex, null]);
+  ok("back to the normal percentage", (await shopRow(q, ex)).price_pct === null);
+  await q("admin", setPct, [ex, 0]);
+  ok("0% is its own", Number((await shopRow(q, ex)).price_pct) === 0);
+  await saveShop(q, "admin", { ...EX, id: ex, name: "Sharma Store" });
+  s = await shopRow(q, ex);
+  ok("editing the shop keeps them", Number(s.price_pct) === 0 && s.price_pct !== null && Number(s.credit_limit_paisa) === 2000000, JSON.stringify(s));
+});
+
+await check("shop prices: bad values", async ({ q, err }) => {
+  const ex = await saveShop(q, "admin", EX);
+  const sr = await saveShop(q, "admin", SR);
+  for (const pct of [100, -1, 25.555, "NaN"]) {
+    ok(`shop ${pct}%`, /bad_pct/.test((await err("admin", setPct, [ex, pct])) ?? ""));
+    ok(`normal ${pct}%`, /bad_pct/.test((await err("admin", setNormal, [pct])) ?? ""));
+  }
+  ok("no normal percentage", /bad_pct/.test((await err("admin", setNormal, [null])) ?? ""));
+  ok("99.99% is the most", (await err("admin", setPct, [ex, 99.99])) === null);
+  for (const [name, limit, days] of [["limit 0", 0, 30], ["no limit", null, 30], ["0 days", 2000000, 0], ["366 days", 2000000, 366], ["no days", 2000000, null], ["a huge limit", 100000000001, 30]]) {
+    ok(`credit: ${name}`, /bad_credit/.test((await err("admin", setCredit, [ex, true, limit, days])) ?? ""));
+  }
+  ok("credit: neither on nor off", /bad_credit/.test((await err("admin", setCredit, [ex, null, 2000000, 30])) ?? ""));
+  ok("365 days is the most", (await err("admin", setCredit, [ex, true, 1, 365])) === null);
+  ok("a showroom: no percentage", /not_external/.test((await err("admin", setPct, [sr, 28])) ?? ""));
+  ok("a showroom: no credit", /not_external/.test((await err("admin", setCredit, [sr, true, 2000000, 30])) ?? ""));
+  ok("a shop that isn't there", /shop_gone/.test((await err("admin", setPct, [U.admin, 28])) ?? "") && /shop_gone/.test((await err("admin", setCredit, [U.admin, false, null, null])) ?? ""));
+  ok("not even the owner gives a showroom credit", /^23514/.test((await err(null, `update public.shops set credit_days = 30 where id = $1`, [sr])) ?? ""));
+});
+
+await check("shop prices: the rupee price on a size", async ({ q, err }) => {
+  const set = `update public.product_variants set shop_price_paisa = $2 where id = $1`;
+  ok("needs Change prices", /prices_not_allowed/.test((await err("manager", set, [S1, 9000])) ?? ""));
+  ok("no MRP: allowed", (await err("admin", set, [S1, 9000])) === null);
+  await q("admin", `update public.product_variants set mrp_paisa = 20000, price_paisa = 18000, shop_price_paisa = null where id = $1`, [S1]);
+  ok("above MRP: refused", /^23514/.test((await err("admin", set, [S1, 20001])) ?? ""));
+  ok("0: refused", /^23514/.test((await err("admin", set, [S1, 0])) ?? ""));
+  ok("the same as MRP: allowed", (await err("admin", set, [S1, 20000])) === null);
+
+  const form = (over = {}) => JSON.stringify({ id: prod, name: "Harpic", category_id: cat, variants: [
+    { id: S1, size: "500ml", unit: "bottle", pack_size: 1, mrp_paisa: 20000, price_paisa: 18000, qty_prices: [], barcode: null, ...over },
+    { id: S2, size: "1L", unit: "bottle", pack_size: 1, mrp_paisa: null, price_paisa: null, qty_prices: [], barcode: null }] });
+  const saveP = (who, json) => q(who, `select public.save_product($1::jsonb) as r`, [json]);
+  const typed = async () => { const v = (await sizeRow(q, S1)).shop_price_paisa; return v === null ? null : Number(v); };
+  await saveP("admin", form({ shop_price_paisa: 15500 }));
+  ok("saved with the product", (await typed()) === 15500);
+  await saveP("admin", form());
+  ok("a form without the box keeps it", (await typed()) === 15500);
+  await saveP("manager", form({ shop_price_paisa: 100 }));
+  ok("without Change prices it stays", (await typed()) === 15500);
+  await saveP("admin", form({ shop_price_paisa: null }));
+  ok("emptied", (await typed()) === null);
+  const id = (await saveP("admin", JSON.stringify({ name: "Lizol", category_id: cat, variants: [{ size: "1L", unit: "bottle", shop_price_paisa: 7000 }] })))[0].r.id;
+  const made = (await q(null, `select shop_price_paisa, mrp_paisa from public.product_variants where product_id = $1`, [id]))[0];
+  ok("a new size, with no MRP", Number(made.shop_price_paisa) === 7000 && made.mrp_paisa === null, JSON.stringify(made));
+});
+
+await check("shop prices: who reads the shops", async ({ q }) => {
+  const ex = await saveShop(q, "admin", EX);
+  await saveShop(q, "admin", SR);
+  await q("admin", `insert into public.shop_documents (shop_id, name, path) values ($1, 'PAN card', $2)`, [ex, `${ex}/1.webp`]);
+  const ids = async (who) => (await q(who, `select id from public.shops`)).map((r) => r.id);
+  ok("accountant: the external shop only", (await ids("accountant")).join() === ex);
+  ok("accountant: none of its papers", (await q("accountant", `select id from public.shop_documents`)).length === 0);
+  ok("accountant can't change its photo", (await q("accountant", `update public.shops set photo_path = $2 where id = $1 returning id`, [ex, `${ex}/2.webp`])).length === 0);
+  ok("storekeeper: none", (await ids("store")).length === 0);
+  for (const key of ["shops.sell", "cash.collect", "shops.credit", "sales.cancel", "sales.view_all"]) {
+    await grant(q, "store", key);
+    ok(`${key} opens the external shop`, (await ids("store")).join() === ex);
+    await grant(q, "store", key, false);
+  }
+  ok("closed again", (await ids("store")).length === 0);
+});
+
+await check("shop prices: the change log says who", async ({ q }) => {
+  const ex = await saveShop(q, "manager", EX);
+  await q("admin", setNormal, [22]);
+  await q("admin", setPct, [ex, 28]);
+  await q("admin", setCredit, [ex, true, 2000000, 30]);
+  await q("admin", `update public.product_variants set shop_price_paisa = 9000 where id = $1`, [S1]);
+  const log = await q(null, `select table_name, new_values from public.audit_log where actor_id = $1 and action = 'update' order by id`, [U.admin]);
+  ok("four lines by him", log.map((l) => l.table_name).join() === "company_settings,shops,shops,product_variants", JSON.stringify(log));
+  ok("with the values", Number(log[0]?.new_values.shop_pct) === 22 && Number(log[1]?.new_values.price_pct) === 28
+    && log[2]?.new_values.credit_on === true && Number(log[2]?.new_values.credit_limit_paisa) === 2000000 && log[2]?.new_values.credit_days === 30
+    && Number(log[3]?.new_values.shop_price_paisa) === 9000, JSON.stringify(log));
 });
 
 console.log(`${passed} passed, ${failed} failed`);

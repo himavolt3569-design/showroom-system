@@ -26,7 +26,9 @@ export const PERMISSIONS = [
   { key: "discounts.give", group: "sales", phase: 1 },
   { key: "sales.expired", group: "sales", phase: 1 },
   { key: "shops.manage", group: "sales", phase: 1 },
-  { key: "cash.collect", group: "sales", phase: 2 },
+  { key: "shops.sell", group: "sales", phase: 1 },
+  { key: "shops.credit", group: "sales", phase: 1 },
+  { key: "cash.collect", group: "sales", phase: 1 },
   { key: "cost.view", group: "money", phase: 1, superAdminOnly: true },
   { key: "profit.view", group: "money", phase: 1, superAdminOnly: true },
 ] as const;

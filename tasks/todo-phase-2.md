@@ -16,8 +16,8 @@ Each step gets its own design, drawings and plan, and goes live by itself. What 
 
 - [x] **Design** [approved by the developer, 2026-12-14](../docs/superpowers/specs/2026-12-14-selling-to-shops-design.md)
 - [x] **Drawings** [approved 2026-12-14](https://claude.ai/artifact/VFPwBxBC2MvpRYmNRF25rP)
-- [ ] **Plan** approved by the developer: [written 2026-12-14](../docs/superpowers/plans/2026-12-14-selling-to-shops.md), waiting for the yes
-- [ ] **T32. Prices and credit in the database.** Done when every price rule and permission passes its SQL check.
+- [x] **Plan** [approved by the developer, 2026-12-14](../docs/superpowers/plans/2026-12-14-selling-to-shops.md)
+- [x] **T32. Prices and credit in the database.** Done 2026-12-14: 936 SQL checks pass; the test database has it, the real one gets it in T39.
 - [ ] **T33. Bills, payments and balances in the database.** Done when oldest-first, a cancelled bill's money and the limit pass their SQL checks, and the counter's own checks still pass.
 - [ ] **T34. Setting prices and credit.** Done when Prem Sir can set the normal percentage, a shop's own, a product's price for shops, and a shop's credit.
 - [ ] **T35. Making a bill for a shop.** Done when the office sells 10 Harpic, part cash and part baki, on a laptop and a phone, and a bill over the limit is stopped.
