@@ -8,9 +8,12 @@ import { getLang } from "@/lib/i18n-server";
 import { loadPrinterSwitches } from "@/lib/labels";
 import { purchasesOn } from "@/lib/purchases";
 import { loadCompany, salesVatOn } from "@/lib/sales";
+import { can } from "@/lib/permissions";
+import { normalShopPct } from "@/lib/shops";
 import { loadPlaces } from "@/lib/stock";
 import { CompanyDetailsForm } from "./company-details";
 import { CompanySwitches } from "./company-switches";
+import { ShopPricesCard } from "./shop-prices";
 import { SummaryTimeSetting } from "./summary-time";
 import { placeRows, printerRows, salesRows } from "./settings-ui";
 
@@ -18,7 +21,8 @@ import { placeRows, printerRows, salesRows } from "./settings-ui";
 // rule is "Suppliers and purchase bills", then VAT on sales and each place's
 // switches (T23), then the printers (T16). Below it, the company's details
 // for receipts (T23c), then when the bell shows the daily sales summary (T25).
-// Everyone logged in can read them; only Super Admin changes them.
+// Everyone logged in can read them; only Super Admin changes them. The Shop
+// prices card (T34) is only for people allowed to "Change prices".
 
 export default function GeneralSettingsPage() {
   return (
@@ -29,8 +33,8 @@ export default function GeneralSettingsPage() {
 }
 
 async function GeneralSettings() {
-  const [me, lang, suppliersOn, printers, vatOn, places, company, summaryTime] = await Promise.all([
-    getCurrentUser(), getLang(), purchasesOn(), loadPrinterSwitches(), salesVatOn(), loadPlaces(), loadCompany(), loadSummaryTime(),
+  const [me, lang, suppliersOn, printers, vatOn, places, company, summaryTime, canPrice] = await Promise.all([
+    getCurrentUser(), getLang(), purchasesOn(), loadPrinterSwitches(), salesVatOn(), loadPlaces(), loadCompany(), loadSummaryTime(), can("prices.edit"),
   ]);
   const { settings: text, nav } = messagesFor(lang);
   const isAdmin = me.role === "super_admin";
@@ -68,6 +72,8 @@ async function GeneralSettings() {
           </>
         )}
       </section>
+
+      {canPrice && <ShopPricesCard pct={await normalShopPct()} text={text} />}
 
       <section aria-labelledby="company-details" className="mt-4 rounded-card bg-surface p-4 shadow-card md:p-5">
         <h2 id="company-details" className="text-heading">{text.companyTitle}</h2>

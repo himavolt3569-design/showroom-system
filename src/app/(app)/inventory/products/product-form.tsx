@@ -14,6 +14,7 @@ import { formatRs } from "@/lib/format";
 import type { PhotoCredit } from "@/lib/photo-search";
 import { fill, type Messages } from "@/lib/i18n";
 import { profitOnCost } from "@/lib/profit";
+import { shopPrice } from "@/lib/shop-bill-rules";
 import { bestPrice, compareSizes, discountText, PACK_UNITS, paisaToRs, paisaToText, priceAfterDiscount, rsToPaisa, UNITS, unitFromSize, type Unit } from "@/lib/product-rules";
 import { emptySize, type ProductForm as Form, type ProductProblem, type SizeForm, type SizeProblem } from "@/lib/validation/product";
 import { pickOrAddBrand, pickOrAddCategory, pickOrAddSubCategory, type PickResult } from "../categories/actions";
@@ -53,6 +54,8 @@ type Props = {
   subCategories: SubOption[];
   brands: NamedOption[];
   canPrice: boolean;
+  /** The normal % off MRP for shops (T34), for the "Price for shops" hint. */
+  shopPct: number;
   /** Super Admin only (T11): the cost field and profit on cost. */
   showCost?: boolean;
   /** "Move stock": a new size can get its first stock here. */
@@ -69,7 +72,7 @@ let nextKey = 0;
 const key = () => `new-${++nextKey}`;
 
 
-export function ProductForm({ start, categories, subCategories, brands, canPrice, showCost = false, canStock, dates, text, catalogText }: Props) {
+export function ProductForm({ start, categories, subCategories, brands, canPrice, shopPct, showCost = false, canStock, dates, text, catalogText }: Props) {
   const router = useRouter();
   const id = useId();
   const [form, setForm] = useState<Form>(start.form);
@@ -334,6 +337,7 @@ export function ProductForm({ start, categories, subCategories, brands, canPrice
               code={size.id ? sizeCodes[size.id] : undefined}
               problems={sizeProblems[index] ?? []}
               canPrice={canPrice}
+              shopPct={shopPct}
               showCost={showCost}
               canStock={canStock && !size.id}
               dates={dates}
@@ -417,8 +421,8 @@ function Field({ id, label, hint, className = "", children }: { id: string; labe
   );
 }
 
-function SizeCard({ index, size, code, problems, canPrice, showCost, canStock, dates, canRemove, categoryName, subSizes, takenSizes, text, onChange, onRemove }: {
-  index: number; size: SizeForm; code?: string; problems: SizeProblem[]; canPrice: boolean; showCost: boolean; canRemove: boolean;
+function SizeCard({ index, size, code, problems, canPrice, shopPct, showCost, canStock, dates, canRemove, categoryName, subSizes, takenSizes, text, onChange, onRemove }: {
+  index: number; size: SizeForm; code?: string; problems: SizeProblem[]; canPrice: boolean; shopPct: number; showCost: boolean; canRemove: boolean;
   canStock: boolean; dates: Dates;
   /** The product's category, and its sub-categories to pick a size from. */
   categoryName: string | null; subSizes: string[]; takenSizes: string[];
@@ -434,6 +438,10 @@ function SizeCard({ index, size, code, problems, canPrice, showCost, canStock, d
   // The counter sells at MRP minus the discount (developer, 2026-12-15). The
   // price is worked out only when MRP or the discount is typed, so a saved one stays to the paisa.
   const discount = size.discount ?? discountText(mrp, price);
+  const normalShop = shopPrice(mrp !== null && mrp > 0 ? mrp : null, null, null, shopPct);
+  const shopHint = normalShop
+    ? fill(text.shopPriceHint, { pct: shopPct, rs: formatRs(paisaToRs(normalShop.price)) })
+    : text.shopPriceHintNoMrp;
   const priceFor = (mrpText: string, discountText: string) => {
     const paisa = rsToPaisa(mrpText);
     const p = priceAfterDiscount(paisa !== null && Number.isFinite(paisa) ? paisa : null, discountText);
@@ -625,7 +633,7 @@ function SizeCard({ index, size, code, problems, canPrice, showCost, canStock, d
 
       <More
         label={canStock ? text.moreNewSize : text.moreSize}
-        open={Boolean(has("badLowStock", "badBarcode", "sameBarcode", "badBatchNo", "badExpiry", "badQtyPrice", "sameSetQty", "setDearer", "setAboveMrp", "setNeedsPrice"))}
+        open={Boolean(has("badLowStock", "badBarcode", "sameBarcode", "badBatchNo", "badExpiry", "badQtyPrice", "sameSetQty", "setDearer", "setAboveMrp", "setNeedsPrice", "badShopPrice", "shopPriceAboveMrp"))}
       >
         <div className="grid gap-4 sm:grid-cols-2">
           {canStock && (
@@ -641,6 +649,19 @@ function SizeCard({ index, size, code, problems, canPrice, showCost, canStock, d
               </Field>
             </>
           )}
+          {/* T34: what every external shop pays; empty = MRP minus the normal % (or the shop's own). */}
+          <Field id={field("shop-price")} label={`${text.shopPrice} (${text.optional})`} hint={shopHint}>
+            <input
+              id={field("shop-price")}
+              inputMode="decimal"
+              autoComplete="off"
+              value={size.shopPrice ?? ""}
+              disabled={!canPrice}
+              onChange={(e) => onChange({ shopPrice: e.target.value })}
+              aria-invalid={has("badShopPrice", "shopPriceAboveMrp")}
+              className={input}
+            />
+          </Field>
           <Field id={field("barcode")} label={`${text.barcode} (${text.optional})`} hint={text.barcodeHint}>
             <input
               id={field("barcode")}

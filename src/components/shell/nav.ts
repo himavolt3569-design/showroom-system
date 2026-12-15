@@ -31,7 +31,8 @@ const PURCHASE = ["purchase.manage"] as const;
  */
 export const NAV: NavItem[] = [
   { key: "dashboard", href: "/", icon: House, phase: 1 },
-  { key: "branches", href: "/branches", icon: Store, phase: 1, permissions: ["shops.manage"] },
+  // "Add and edit shops", or the keys of may_see_shop_money() (T32): they open external shops, read-only (T34).
+  { key: "branches", href: "/branches", icon: Store, phase: 1, permissions: ["shops.manage", "shops.sell", "cash.collect", "shops.credit", "sales.cancel", "sales.view_all"] },
   { key: "pos", href: "/pos", icon: ShoppingCart, phase: 1, permissions: ["sales.create"] },
   {
     key: "inventory",

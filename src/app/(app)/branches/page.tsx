@@ -5,6 +5,7 @@ import { PageSkeleton } from "@/components/coming-soon";
 import { NumberCard } from "@/components/number-card";
 import { fill, messagesFor } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
+import { can } from "@/lib/permissions";
 import { canSeeShops, loadShops } from "@/lib/shops";
 import { heroButton } from "../settings/staff/staff-ui";
 import { ShopList } from "./shop-list";
@@ -12,7 +13,8 @@ import { KIND_ICON, ShopClosed } from "./shop-ui";
 
 // Branches (T28): own showrooms and external shops in one list. The number
 // cards filter it (?show=showroom or external). Copies the Branches drawings
-// (T26). Behind "Add and edit shops".
+// (T26). Behind "Add and edit shops"; people who work with shops' money see
+// external shops only, with no Add (T34).
 
 export default function BranchesPage({ searchParams }: PageProps<"/branches">) {
   return (
@@ -23,7 +25,7 @@ export default function BranchesPage({ searchParams }: PageProps<"/branches">) {
 }
 
 async function BranchesContent({ searchParams }: Pick<PageProps<"/branches">, "searchParams">) {
-  const [lang, params, allowed] = await Promise.all([getLang(), searchParams, canSeeShops()]);
+  const [lang, params, allowed, manages] = await Promise.all([getLang(), searchParams, canSeeShops(), can("shops.manage")]);
   const text = messagesFor(lang).branches;
 
   const header = (
@@ -32,7 +34,7 @@ async function BranchesContent({ searchParams }: Pick<PageProps<"/branches">, "s
         <h1 className="text-title">{text.title}</h1>
         <p className="text-body-sm text-text-muted">{text.subtitle}</p>
       </div>
-      {allowed && (
+      {manages && (
         <Link href="/branches/new" className={heroButton}>
           <Plus size={20} strokeWidth={2} aria-hidden="true" />
           {text.add}
@@ -57,13 +59,14 @@ async function BranchesContent({ searchParams }: Pick<PageProps<"/branches">, "s
     <>
       {header}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-3.5">
-        <div className="grid max-md:col-span-2">
+        <div className={`grid ${manages ? "max-md:col-span-2" : ""}`}>
           <NumberCard
             icon={Boxes} label={text.allCard} value={String(shops.length)} tone="green" href="/branches" active={!show}
             note={off ? fill(text.offNote, { count: off }) : undefined} hint={show ? text.showAll : undefined}
           />
         </div>
-        <NumberCard {...card("showroom")} label={text.showroomsCard} tone="blue" />
+        {/* RLS gives them no showrooms: a 0 card would only puzzle them. */}
+        {manages && <NumberCard {...card("showroom")} label={text.showroomsCard} tone="blue" />}
         <NumberCard {...card("external")} label={text.externalCard} tone="sand" />
       </div>
       <ShopList

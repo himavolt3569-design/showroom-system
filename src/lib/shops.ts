@@ -1,13 +1,15 @@
 import "server-only";
-import { can } from "./permissions";
+import { cache } from "react";
+import { getCurrentUser } from "./auth";
+import { getMyPermissions } from "./permissions";
 import { createAdminClient } from "./supabase/admin";
 import { warnIfCut } from "./supabase/max-rows";
 import { createClient } from "./supabase/server";
 import { sortShops, type ShopKind, type Spot } from "./validation/shop";
 
 // Branches (T28): own showrooms and external shops, one list
-// (supabase/migrations/*_shops.sql). "Add and edit shops" opens them; RLS gives
-// anyone else no rows.
+// (supabase/migrations/*_shops.sql). "Add and edit shops" opens them all;
+// people who work with shops' money read external shops only (T32's RLS).
 
 const SHOP_BUCKET = "shop-files";
 
@@ -26,18 +28,40 @@ export type Shop = {
   active: boolean;
   /** Its stock place: always for a showroom, never for an external shop. */
   locationId: string | null;
+  /** This shop's own % off MRP (T34); null = the normal one. Always null for a showroom. */
+  pricePct: number | null;
+  creditOn: boolean;
+  /** Paisa. Kept while credit is off, for next time. */
+  creditLimit: number | null;
+  creditDays: number | null;
 };
 
 type ShopRow = {
   id: string; kind: ShopKind; name: string; contact_name: string | null; phone: string | null; address: string | null;
   pan_vat: string | null; lat: number | string | null; lng: number | string | null; note: string | null;
   photo_path: string | null; is_active: boolean; location_id: string | null;
+  price_pct: number | string | null; credit_on: boolean; credit_limit_paisa: number | string | null; credit_days: number | null;
 };
 
-const SHOP_COLUMNS = "id, kind, name, contact_name, phone, address, pan_vat, lat, lng, note, photo_path, is_active, location_id";
+const SHOP_COLUMNS = "id, kind, name, contact_name, phone, address, pan_vat, lat, lng, note, photo_path, is_active, location_id, price_pct, credit_on, credit_limit_paisa, credit_days";
 
-/** "Add and edit shops". An own showroom is still only Super Admin's to change. */
-export const canSeeShops = (): Promise<boolean> => can("shops.manage");
+/** The permissions of may_see_shop_money() (T32): each reads external shops. */
+const SHOP_MONEY = ["shops.sell", "cash.collect", "shops.credit", "sales.cancel", "sales.view_all"] as const;
+
+/** "Add and edit shops" (every branch), or one of SHOP_MONEY (external shops only, read-only). */
+export async function canSeeShops(): Promise<boolean> {
+  const mine = await getMyPermissions();
+  return mine.has("shops.manage") || SHOP_MONEY.some((key) => mine.has(key));
+}
+
+/** What external shops pay off MRP when neither the size nor the shop has its own (T32), read once per request. */
+export const normalShopPct = cache(async (): Promise<number> => {
+  await getCurrentUser();
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("company_settings").select("shop_pct").maybeSingle();
+  if (error) throw new Error(`Couldn't read the shop percentage: ${error.message}`);
+  return data ? Number(data.shop_pct) : 25;
+});
 
 /** The rows with short-lived links to their photos (a private bucket). */
 async function withPhotos(rows: ShopRow[]): Promise<Shop[]> {
@@ -50,6 +74,8 @@ async function withPhotos(rows: ShopRow[]): Promise<Shop[]> {
     id: r.id, kind: r.kind, name: r.name, contactName: r.contact_name, phone: r.phone, address: r.address, panVat: r.pan_vat,
     spot: r.lat !== null && r.lng !== null ? { lat: Number(r.lat), lng: Number(r.lng) } : null,
     note: r.note, photoUrl: urls.get(r.photo_path) || null, active: r.is_active, locationId: r.location_id,
+    pricePct: r.price_pct === null ? null : Number(r.price_pct), creditOn: r.credit_on,
+    creditLimit: r.credit_limit_paisa === null ? null : Number(r.credit_limit_paisa), creditDays: r.credit_days,
   }));
 }
 

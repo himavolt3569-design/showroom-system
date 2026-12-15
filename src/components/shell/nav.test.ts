@@ -41,6 +41,11 @@ describe("canSeeLink", () => {
     expect(findLink("branches").phase).toBe(1);
     expect(canSeeLink(findLink("branches"), ["shops.manage"])).toBe(true);
     expect(canSeeLink(findLink("branches"), ["stock.view"])).toBe(false);
+    // People who work with shops' money open external shops (T34).
+    for (const key of ["shops.sell", "cash.collect", "shops.credit", "sales.cancel", "sales.view_all"]) {
+      expect(canSeeLink(findLink("branches"), [key])).toBe(true);
+    }
+    expect(canSeeLink(findLink("branches"), ["sales.view_own", "prices.edit"])).toBe(false);
   });
 
   it("shows Stock Transfer only while there are two or more places", () => {

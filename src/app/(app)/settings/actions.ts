@@ -3,10 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { SUMMARY_TIMES } from "@/lib/alert-rules";
 import { requireSuperAdmin } from "@/lib/auth";
+import { can } from "@/lib/permissions";
+import { checkPct } from "@/lib/shop-bill-rules";
 import { createClient } from "@/lib/supabase/server";
 
 // Settings → General (T15). Super Admin only, as himself (RLS checks it again,
-// and the change log names him).
+// and the change log names him). The shops' percentage needs "Change prices" (T34).
 
 /** Switches suppliers and purchase bills on or off for everyone. */
 export async function setSuppliersOn(on: boolean): Promise<{ ok: boolean }> {
@@ -103,5 +105,20 @@ export async function setCompanyDetails(d: CompanyDetails): Promise<{ ok: true }
   }
   revalidatePath("/settings");
   revalidatePath("/sales", "layout");
+  return { ok: true };
+}
+
+/** What external shops pay off MRP by default (T34). Needs "Change prices"; set_normal_shop_pct() checks it again. */
+export async function setNormalShopPct(text: string): Promise<{ ok: true } | { ok: false; reason: "badPct" | "failed" }> {
+  if (!(await can("prices.edit"))) return { ok: false, reason: "failed" };
+  const pct = checkPct(String(text ?? ""));
+  if (pct === null) return { ok: false, reason: "badPct" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_normal_shop_pct", { p_pct: pct });
+  if (error) {
+    console.error("setNormalShopPct:", error.code, error.message);
+    return { ok: false, reason: error.message === "bad_pct" ? "badPct" : "failed" };
+  }
+  revalidatePath("/settings");
   return { ok: true };
 }

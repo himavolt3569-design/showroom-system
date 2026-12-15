@@ -9,7 +9,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { fill, messagesFor } from "@/lib/i18n";
 import { getDates } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
-import { canSeeShops, loadShop, loadShopDocuments } from "@/lib/shops";
+import { canSeeShops, loadShop, loadShopDocuments, normalShopPct } from "@/lib/shops";
 import { isUuid } from "@/lib/staff";
 import { canSeeStock, loadPlaces, loadStockSummary } from "@/lib/stock";
 import { loadTransfers } from "@/lib/transfers";
@@ -19,12 +19,15 @@ import { heroButton, secondaryButton } from "../../settings/staff/staff-ui";
 import { BackLink, SupplierPhoto } from "../../suppliers/supplier-ui";
 import { KindLabel, ShopClosed, ShopStatus } from "../shop-ui";
 import { Documents } from "./documents";
+import { PriceCredit } from "./price-credit";
 import { SwitchShop } from "./switch-shop";
 
 // One branch (T29): its details, map, papers, and Switch off / on. An own
 // showroom also shows its stock, its last slips, "Send stock" and "Open
 // counter". Copies the Branches drawings (T26); the small map is the
-// developer's choice (2026-12-13).
+// developer's choice (2026-12-13). An external shop has its Price and credit
+// card (T34). Without "Add and edit shops" (people who work with shops' money)
+// it is read-only: no Edit, papers or Switch off.
 
 const SLIPS = 5;
 
@@ -46,11 +49,12 @@ async function BranchContent({ params }: Pick<PageProps<"/branches/[id]">, "para
   const shop = isUuid(id) ? await loadShop(id) : null;
   if (!shop) notFound();
   const isAdmin = me.role === "super_admin";
-  const mayEdit = isAdmin || shop.kind === "external";
+  const external = shop.kind === "external";
 
   const placeId = shop.locationId;
   const seesStock = placeId !== null && (await canSeeStock());
-  const [papers, places, stock, transfers, canMove, canSell] = await Promise.all([
+  const [manages, papers, places, stock, transfers, canMove, canSell, canPrice, canCredit, normalPct] = await Promise.all([
+    can("shops.manage"),
     loadShopDocuments(shop.id),
     loadPlaces(),
     // A switched-off showroom is empty: no numbers to show.
@@ -59,7 +63,11 @@ async function BranchContent({ params }: Pick<PageProps<"/branches/[id]">, "para
     seesStock ? loadTransfers() : null,
     can("stock.move"),
     can("sales.create"),
+    can("prices.edit"),
+    can("shops.credit"),
+    external ? normalShopPct() : 25,
   ]);
+  const mayEdit = manages && (isAdmin || external);
   // Null for an external shop and a showroom that is off: nothing can be sent or sold there.
   const place = places.find((p) => p.id === placeId);
   const here = stock?.sizes.filter((s) => s.onHand > 0) ?? [];
@@ -139,7 +147,12 @@ async function BranchContent({ params }: Pick<PageProps<"/branches/[id]">, "para
           {shop.spot && <div className="mt-3"><SpotMap spot={shop.spot} label={fill(text.mapOf, { name: shop.name })} /></div>}
         </section>
 
-        <Documents shopId={shop.id} papers={papers} mayEdit={mayEdit} text={text} />
+        {(manages || external) && (
+          <div className="flex flex-col gap-4">
+            {manages && <Documents shopId={shop.id} papers={papers} mayEdit={mayEdit} text={text} />}
+            {external && <PriceCredit shop={shop} normalPct={normalPct} canPrice={canPrice} canCredit={canCredit} text={text} />}
+          </div>
+        )}
       </div>
 
       {slips && (
@@ -156,7 +169,7 @@ async function BranchContent({ params }: Pick<PageProps<"/branches/[id]">, "para
         </section>
       )}
 
-      {shop.kind === "external" && (
+      {external && (
         <section className="mt-4 flex items-center gap-3.5 rounded-card bg-surface p-4 shadow-card md:p-5">
           <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-control bg-card-blue text-card-blue-ink">
             <ReceiptText size={22} strokeWidth={1.9} />

@@ -89,6 +89,21 @@ describe("checkProduct", () => {
     });
   });
 
+  it("sends the price for shops only when the form has the box (T34)", () => {
+    const shop = (shopPrice: string, over: Partial<SizeForm> = {}) => checkProduct(form({ sizes: [size({ shopPrice, ...over })] }), { prices: true });
+    expect(shop("112")).toMatchObject({ ok: true, payload: { variants: [{ shop_price_paisa: 11200 }] } });
+    expect(shop("")).toMatchObject({ ok: true, payload: { variants: [{ shop_price_paisa: null }] } });
+    // No MRP is fine: the shop price is then the only one shops can be billed at.
+    expect(shop("90", { mrp: "", price: "", qtyPrices: [] })).toMatchObject({ ok: true, payload: { variants: [{ shop_price_paisa: 9000 }] } });
+    expect(shop("0")).toMatchObject({ ok: false, sizeProblems: [["badShopPrice"]] });
+    expect(shop("x")).toMatchObject({ ok: false, sizeProblems: [["badShopPrice"]] });
+    expect(shop("161")).toMatchObject({ ok: false, sizeProblems: [["shopPriceAboveMrp"]] });
+    expect(shop("160")).toMatchObject({ ok: true });
+    // Without "Change prices" it is neither checked nor sent.
+    const blocked = checkProduct(form({ sizes: [size({ shopPrice: "999" })] }), { prices: false });
+    expect(blocked.ok && blocked.payload.variants[0]).not.toHaveProperty("shop_price_paisa");
+  });
+
   it("refuses a commission over 100%", () => {
     expect(checkProduct(form({ commissionPct: "120" }), { prices: true })).toMatchObject({ problems: ["badCommission"] });
   });

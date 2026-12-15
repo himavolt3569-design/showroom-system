@@ -26,6 +26,8 @@ export type SizeForm = {
   discount?: string;
   qtyPrices: { qty: string; price: string }[];
   barcode: string;
+  /** The rupee price every external shop pays (T34). Left out = not touched. */
+  shopPrice?: string;
   /** What one unit cost Prem Sir (T11). Only on his form; nobody else's has it. */
   cost?: string;
   /** Low on stock at or below this many (T13). Empty = 10. */
@@ -37,7 +39,7 @@ export type SizeForm = {
 };
 
 /** A new, empty size row. */
-export const emptySize = (): SizeForm => ({ size: "", unit: "piece", packSize: "1", mrp: "", price: "", qtyPrices: [], barcode: "", lowStock: "10" });
+export const emptySize = (): SizeForm => ({ size: "", unit: "piece", packSize: "1", mrp: "", price: "", qtyPrices: [], barcode: "", lowStock: "10", shopPrice: "" });
 
 export type ProductForm = {
   id?: string;
@@ -56,7 +58,7 @@ export type ProductProblem = "badName" | "noCategory" | "badDescription" | "badC
 export type SizeProblem =
   | "badSize" | "sameSize" | "badUnit" | "badPackSize" | "badMrp" | "badPrice" | "priceNeedsMrp" | "priceAboveMrp"
   | "badBarcode" | "sameBarcode" | "badQtyPrice" | "setNeedsPrice" | "setAboveMrp" | "setDearer" | "sameSetQty"
-  | "badCost" | "badLowStock" | "badStockQty" | "badBatchNo" | "badExpiry";
+  | "badCost" | "badLowStock" | "badStockQty" | "badBatchNo" | "badExpiry" | "badShopPrice" | "shopPriceAboveMrp";
 
 /** What save_product() takes (supabase/migrations/*_products.sql). */
 export type ProductPayload = {
@@ -77,6 +79,8 @@ export type ProductPayload = {
     price_paisa: number | null;
     qty_prices: QtyPrice[];
     barcode: string | null;
+    /** What every external shop pays (T34), or null for MRP minus a percentage. Left out = keep the saved one. */
+    shop_price_paisa?: number | null;
     /** Super Admin only (T11): paisa, or null to clear. Left out = keep the saved cost. */
     cost_paisa?: number | null;
     /** Low on stock at or below this many (T13). */
@@ -187,6 +191,14 @@ export function checkProduct(form: ProductForm, { prices, costs = false, stock =
       sets.sort((a, b) => a.qty - b.qty);
     }
 
+    let shopPrice: number | null = null;
+    const sendsShopPrice = prices && s.shopPrice !== undefined;
+    if (sendsShopPrice) {
+      shopPrice = rsToPaisa(s.shopPrice ?? "");
+      if (shopPrice !== null && !(shopPrice > 0)) found.push("badShopPrice");
+      else if (shopPrice && mrp && shopPrice > mrp) found.push("shopPriceAboveMrp");
+    }
+
     let cost: number | null = null;
     if (costs) {
       cost = rsToPaisa(s.cost ?? "");
@@ -209,6 +221,7 @@ export function checkProduct(form: ProductForm, { prices, costs = false, stock =
       price_paisa: price,
       qty_prices: sets,
       barcode: barcode || null,
+      ...(sendsShopPrice ? { shop_price_paisa: shopPrice } : {}),
       ...(costs ? { cost_paisa: cost } : {}),
       low_stock_at: lowStock ?? 0,
     });

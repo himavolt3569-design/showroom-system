@@ -756,7 +756,9 @@
       "badStockQty": "Stock: type a whole number from 1 to 10,00,000.",
       "badBatchNo": "Type the batch number (up to 40 letters).",
       "badExpiry": "Pick a real expiry date.",
-      "badLowStock": "Low stock is a whole number from 0 to 10,00,000."
+      "badLowStock": "Low stock is a whole number from 0 to 10,00,000.",
+      "badShopPrice": "Type the price for shops in rupees, e.g. 112 or 112.50. Leave it empty to use the % off MRP.",
+      "shopPriceAboveMrp": "The price for shops can't be above the MRP."
     },
     "reasons": {
       "notAllowed": "You aren't allowed to change products.",
@@ -833,8 +835,8 @@
     "lowStockHint": "Shows as Low stock at or below this many. Usually 10.",
     "stockQty": "Stock now ({unit})",
     "moreProduct": "More: brand, sub-category, description…",
-    "moreNewSize": "More: expiry date, barcode, price by quantity…",
-    "moreSize": "More: barcode, low stock, price by quantity…",
+    "moreNewSize": "More: expiry date, price for shops, barcode, price by quantity…",
+    "moreSize": "More: price for shops, barcode, low stock, price by quantity…",
     "stockBatch": "Batch number",
     "stockBatchHint": "Needed if there is an expiry date.",
     "stockExpiry": "Expiry date",
@@ -853,7 +855,10 @@
     "noStockAccess": "Needs \"See stock\"",
     "deleteHasStock": "It still has stock. Take all its stock out first.",
     "outNote": "{count} out of stock",
-    "openStock": "Tap to see them on the Stock page"
+    "openStock": "Tap to see them on the Stock page",
+    "shopPrice": "Price for shops",
+    "shopPriceHint": "Empty: {pct}% off MRP, {rs}. Every shop pays this price.",
+    "shopPriceHintNoMrp": "Empty: shops can't be billed for it until it has an MRP. Every shop pays this price."
   },
   "expiry": {
     "title": "Expiry Alerts",
@@ -1209,7 +1214,13 @@
     "summaryTimeNote": "\"Next morning\" shows yesterday's sales. A time shows today's sales from then, and adds any later sales.",
     "summaryNextMorning": "Next morning",
     "summaryAt": "At {time}",
-    "summarySaved": "Saved."
+    "summarySaved": "Saved.",
+    "shopTitle": "Shop prices",
+    "shopNote": "What external shops pay, when a product has no price of its own for shops.",
+    "shopPct": "Shops get off MRP",
+    "shopExample": "Example: MRP Rs 200, the shop pays {rs}. Bills already made stay as they were.",
+    "shopSave": "Save",
+    "shopBadPct": "Type a % from 0 to 99.99, with at most 2 decimals."
   },
   "suppliers": {
     "title": "Suppliers",
@@ -2388,7 +2399,7 @@
     "slips": "Last slips",
     "seeAll": "See all",
     "noSlips": "No stock has been sent here yet.",
-    "billsNext": "Bills and credit come next.",
+    "billsNext": "Bills and payments come next.",
     "switchOff": "Switch off",
     "switchOn": "Switch on",
     "switchOffTitle": "Switch off {name}?",
@@ -2417,6 +2428,33 @@
     "find": "Find",
     "finding": "Finding…",
     "noPlaces": "No place found. Try the street or area, then tap the exact spot on the map.",
-    "findFailed": "The search isn't working right now. Check the internet, or tap the map."
+    "findFailed": "The search isn't working right now. Check the internet, or tap the map.",
+    "priceCredit": "Price and credit",
+    "change": "Change",
+    "pays": "What it pays",
+    "normalPrice": "The normal price",
+    "normalPriceNote": "{pct}% off MRP, as every other shop",
+    "ownPct": "Its own percentage",
+    "ownPctNote": "Such as 28% off MRP, for this shop only",
+    "ownPctLabel": "% off MRP",
+    "ownPctValue": "Its own: {pct}% off MRP",
+    "setPriceNote": "A product with a set price for shops costs the same in both.",
+    "credit": "Credit (baki)",
+    "creditOffNote": "Off: the shop pays each bill in full.",
+    "creditOnNote": "On: the shop may owe up to its limit, and pays each bill within its days.",
+    "creditValue": "Up to {rs}, {days} days to pay",
+    "limit": "Limit (Rs)",
+    "days": "Days to pay",
+    "close": "Close",
+    "priceLocked": "Only people allowed to \"Change prices\" can change the price.",
+    "creditLocked": "Only people allowed to \"Manage shop credit\" can change credit.",
+    "moneyFails": {
+      "notAllowed": "You aren't allowed to change this. Ask Prem Sir.",
+      "shopGone": "This shop isn't there any more. Go back to Branches.",
+      "notExternal": "Only an external shop has its own price and credit.",
+      "badPct": "Type a % from 0 to 99.99, with at most 2 decimals.",
+      "badCredit": "Type a limit in rupees, and 1 to 365 days to pay.",
+      "failed": "Couldn't save. Check the internet and try again."
+    }
   }
 }

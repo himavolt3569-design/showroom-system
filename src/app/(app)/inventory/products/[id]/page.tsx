@@ -8,6 +8,7 @@ import { formatRs } from "@/lib/format";
 import { fill, messagesFor, type Messages } from "@/lib/i18n";
 import { getDates } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
+import { normalShopPct } from "@/lib/shops";
 import { discountPct, paisaToRs, paisaToText } from "@/lib/product-rules";
 import { loadProduct, type Product } from "@/lib/products";
 import { isUuid } from "@/lib/staff";
@@ -120,6 +121,7 @@ async function ProductContent({ params, searchParams }: Pick<PageProps<"/invento
                   qtyPrices: s.qtyPrices.map((q) => ({ qty: String(q.qty), price: paisaToText(q.price) })),
                   barcode: s.barcode ?? "",
                   lowStock: String(s.lowStockAt),
+                  shopPrice: paisaToText(s.shopPrice),
                   ...(showCost ? { cost: paisaToText(costs.get(s.id) ?? null) } : {}),
                 })),
               },
@@ -133,6 +135,7 @@ async function ProductContent({ params, searchParams }: Pick<PageProps<"/invento
             }}
             {...(await loadChoices())}
             canPrice={canPrice}
+            shopPct={await normalShopPct()}
             showCost={showCost}
             canStock={canMoveStock}
             dates={dates}

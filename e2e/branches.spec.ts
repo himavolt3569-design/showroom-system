@@ -283,7 +283,7 @@ test("a branch's page shows its details and where it is", async ({ page }) => {
   await expect(page.getByRole("heading", { name: shop })).toBeVisible();
   const main = page.getByRole("main");
   await expect(main.getByText("Hari Sharma")).toBeVisible();
-  await expect(main.getByText("Bills and credit come next.")).toBeVisible();
+  await expect(main.getByText("Bills and payments come next.")).toBeVisible();
   await expect(main.getByRole("link", { name: "Open in Google Maps" })).toHaveAttribute("href", "https://www.google.com/maps/search/?api=1&query=27.7172,85.324");
   const map = page.getByRole("group", { name: `Map: where ${shop} is` });
   await map.scrollIntoViewIfNeeded();

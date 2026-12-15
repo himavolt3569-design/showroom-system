@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { canSeeShops, mayEditShop, uploadShopFile } from "@/lib/shops";
+import { can } from "@/lib/permissions";
+import { mayEditShop, uploadShopFile } from "@/lib/shops";
 import { isUuid } from "@/lib/staff";
 import { createClient } from "@/lib/supabase/server";
 import { checkDocName, checkShop, MAX_PAPER_BYTES, type ShopProblem } from "@/lib/validation/shop";
@@ -46,7 +47,7 @@ export async function saveShop(_previous: ShopFormState, formData: FormData): Pr
   const photo = file instanceof File && file.size > 0 ? file : null;
   const id = read("id");
 
-  if (!(await canSeeShops())) return { status: "invalid", problems: ["notAllowed"] };
+  if (!(await can("shops.manage"))) return { status: "invalid", problems: ["notAllowed"] };
   if (id && !isUuid(id)) return { status: "invalid", problems: ["shopGone"] };
   const check = checkShop({
     kind: read("kind"), name: read("name"), contactName: read("contactName"), phone: read("phone"),
@@ -111,7 +112,7 @@ export async function addShopDocument(shopId: string, formData: FormData): Promi
 
 /** Moves a paper to Deleted items; the file stays, so it can be restored. */
 export async function removeShopDocument(id: string): Promise<ShopResult> {
-  if (!isUuid(id) || !(await canSeeShops())) return { ok: false, reason: "notAllowed" };
+  if (!isUuid(id) || !(await can("shops.manage"))) return { ok: false, reason: "notAllowed" };
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("shop_documents").update({ deleted_at: new Date().toISOString() }).eq("id", id).is("deleted_at", null).select("shop_id");
@@ -125,7 +126,7 @@ export async function removeShopDocument(id: string): Promise<ShopResult> {
 
 /** Switches a branch off or on: set_shop_active() lets only Super Admin, and says why it can't. */
 export async function switchShop(id: string, on: boolean): Promise<ShopResult> {
-  if (!isUuid(id) || !(await canSeeShops())) return { ok: false, reason: "notAllowed" };
+  if (!isUuid(id) || !(await can("shops.manage"))) return { ok: false, reason: "notAllowed" };
   const supabase = await createClient();
   const { error } = await supabase.rpc("set_shop_active", { p_id: id, p_on: on });
   if (error) return pageFail(error, "switchShop");

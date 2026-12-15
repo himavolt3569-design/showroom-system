@@ -3,7 +3,7 @@ import { PageSkeleton } from "@/components/coming-soon";
 import { getCurrentUser } from "@/lib/auth";
 import { messagesFor } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
-import { canSeeShops } from "@/lib/shops";
+import { can } from "@/lib/permissions";
 import { BackLink } from "../../suppliers/supplier-ui";
 import { ShopForm } from "../shop-form";
 import { ShopClosed } from "../shop-ui";
@@ -19,7 +19,7 @@ export default function NewBranchPage() {
 }
 
 async function NewBranch() {
-  const [me, lang, allowed] = await Promise.all([getCurrentUser(), getLang(), canSeeShops()]);
+  const [me, lang, allowed] = await Promise.all([getCurrentUser(), getLang(), can("shops.manage")]);
   const messages = messagesFor(lang);
   const text = messages.branches;
   return (

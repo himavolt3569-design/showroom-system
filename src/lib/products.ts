@@ -21,6 +21,8 @@ export type ProductSize = {
   barcode: string | null;
   /** Low on stock at or below this many (T13). */
   lowStockAt: number;
+  /** The rupee price every external shop pays (T34); null = MRP minus a percentage. */
+  shopPrice: number | null;
 };
 
 export type Product = {
@@ -49,6 +51,7 @@ export type Product = {
 type SizeRow = {
   id: string; code: string; size: string | null; unit: Unit; pack_size: number; mrp_paisa: number | null;
   price_paisa: number | null; qty_prices: QtyPrice[]; barcode: string | null; sort: number; low_stock_at: number;
+  shop_price_paisa: number | null;
 };
 type ProductRow = {
   id: string; code: string; name: string; category_id: string; sub_category_id: string | null; brand_id: string | null;
@@ -59,7 +62,7 @@ type ProductRow = {
 
 const COLUMNS = `id, code, name, category_id, sub_category_id, brand_id, description, commission_pct, expiry_warn_days, photo_path, photo_credit,
   categories(name, photo_path), sub_categories(name), brands(name),
-  product_variants(id, code, size, unit, pack_size, mrp_paisa, price_paisa, qty_prices, barcode, sort, low_stock_at)`;
+  product_variants(id, code, size, unit, pack_size, mrp_paisa, price_paisa, qty_prices, barcode, sort, low_stock_at, shop_price_paisa)`;
 
 function toProduct(row: ProductRow): Product {
   return {
@@ -85,6 +88,7 @@ function toProduct(row: ProductRow): Product {
         mrp: v.mrp_paisa === null ? null : Number(v.mrp_paisa),
         price: v.price_paisa === null ? null : Number(v.price_paisa),
         qtyPrices: v.qty_prices, barcode: v.barcode, lowStockAt: v.low_stock_at,
+        shopPrice: v.shop_price_paisa === null ? null : Number(v.shop_price_paisa),
       })),
   };
 }

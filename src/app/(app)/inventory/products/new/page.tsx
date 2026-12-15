@@ -4,6 +4,7 @@ import { canSeeCosts } from "@/lib/costs";
 import { messagesFor } from "@/lib/i18n";
 import { getDates } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
+import { normalShopPct } from "@/lib/shops";
 import { emptySize } from "@/lib/validation/product";
 import { ProductForm } from "../product-form";
 import { BackLink, loadChoices } from "../product-ui";
@@ -39,6 +40,7 @@ async function NewProductContent() {
           }}
           {...(await loadChoices())}
           canPrice={canPrice}
+          shopPct={await normalShopPct()}
           showCost={showCost}
           canStock={canStock}
           dates={dates}

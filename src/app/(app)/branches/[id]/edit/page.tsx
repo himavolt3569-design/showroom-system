@@ -4,7 +4,8 @@ import { PageSkeleton } from "@/components/coming-soon";
 import { getCurrentUser } from "@/lib/auth";
 import { fill, messagesFor } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
-import { canSeeShops, loadShop } from "@/lib/shops";
+import { can } from "@/lib/permissions";
+import { loadShop } from "@/lib/shops";
 import { isUuid } from "@/lib/staff";
 import { BackLink } from "../../../suppliers/supplier-ui";
 import { ShopForm } from "../../shop-form";
@@ -23,7 +24,7 @@ export default function EditBranchPage({ params, searchParams }: Props) {
 }
 
 async function EditBranch({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
-  const [{ id }, { photo }, me, lang, allowed] = await Promise.all([params, searchParams, getCurrentUser(), getLang(), canSeeShops()]);
+  const [{ id }, { photo }, me, lang, allowed] = await Promise.all([params, searchParams, getCurrentUser(), getLang(), can("shops.manage")]);
   const messages = messagesFor(lang);
   const text = messages.branches;
   const isAdmin = me.role === "super_admin";
