@@ -8,7 +8,7 @@
   - **Two databases.** The live site uses the **real** one. `pnpm dev` and `pnpm test:e2e` use the **test** one. **Never put test data in the real one:** sales and stock lines can't be deleted, and branch names are never freed. The test one has all 28 migrations; the real one has 27 (T32's goes there in T39).
   - **Last full check of everything: 2026-12-13, at `da95964`** (e2e 108 passed, 0 failed, 84 skipped on purpose, 32 minutes). **After T32 (2026-12-14):** lint and `tsc` clean, 555 unit tests, 936 PGlite checks, and the browser tests for permissions, products, branches and records: 26 passed, 0 failed, 18 skipped on purpose (one screen size only). The other e2e files were not run again.
   - **Nobody but the AI that wrote it has reviewed part 1's code.** Suggested to the developer: `/code-review high 9f71ee8..main`.
-  - **Before you start:** run `git branch --show-current` and `git status`. Step A's branch is **`phase-2-selling-to-shops`**, made from `phase-2-shops`; it has step A's documents and T32 (T32 **not committed yet**: it waits for the developer's OK). It does **not** have the discount change, which went straight to `main`: **merge `main` into it before T34**, which changes the same product form. It is **not pushed**.
+  - **Before you start:** run `git branch --show-current` and `git status`. Step A's branch is **`phase-2-selling-to-shops`**, made from `phase-2-shops`; it has step A's documents, T32 (`e1951b9`) and `main` with the discount box (merged as `fd69ddb`, 2026-12-15: 558 unit tests, 936 SQL checks, lint and build all pass). It is **not pushed**.
 - **For:** the next session, human or AI, starting with no memory of this one. Read this first, then go to section 6. What to read for step A:
   1. [client-questions-2026-12-13.md](client-questions-2026-12-13.md): what Prem Sir has said about selling to shops, and the "if unsure" answers for the rest.
   2. [SPEC-draft.md](SPEC-draft.md) section 3: how money is split, selling and payment.
@@ -738,7 +738,7 @@ These are also the **rules** for new work.
 
 ### Start here: T33, bills, payments and balances in the database
 
-**1. Check first** that T32 is committed (`git log --grep T32`); if not, ask the developer to OK the commit. Then **merge `main` into `phase-2-selling-to-shops`** (it brings the discount box; ask before committing the merge). The plan is approved: don't ask again.
+**1. Check first:** T32 is committed (`e1951b9`) and `main` is merged in (`fd69ddb`). The plan is approved: don't ask again.
 
 **2. Build T33.** The plan has every step, the SQL checks to write first, and "How balances work", the one rule every page will use. In short:
    1. The SQL checks at the end of `pglite-run.mjs`, run from a scratch folder (how is at the top of that file). Today 936 pass.
