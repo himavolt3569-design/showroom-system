@@ -24,7 +24,7 @@ Each step gets its own design, drawings and plan, and goes live by itself. What 
 - [x] **T36. The two papers, and one bill's page.** Done when both print on A4 and the developer has the Bill for the accountant. Done 2026-12-15 (`9268a5e`). Waiting: the accountant's answer on the Bill.
 - [x] **T37. What a shop owes.** Done when a later payment lowers it, oldest bill first, and a wrong payment can be cancelled. Done 2026-12-15 (`c4a38ba`).
 - [x] **T38. Sold and received.** Done when every money page shows both, and they differ by the baki. Done 2026-12-15 (`12f2c05`): 1060 SQL checks pass.
-- [ ] **T39. Check everything and go live.** Done when all tests pass, both guides have a "Selling to shops" part, and the live site has it.
+- [x] **T39. Check everything and go live.** Done when all tests pass, both guides have a "Selling to shops" part, and the live site has it. **Live 2026-12-15** (`59b634b`): all tests pass, both guides, the accountant approved the Bill.
 
 No code before the design, the drawings and the plan are approved.
 
