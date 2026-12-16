@@ -166,6 +166,8 @@ export function BillForm({ shops, start, today, canCredit, dates, text }: {
     setProblem(null);
     setNote(null);
     setAllow(false);
+    // Another shop is another bill: an id from a Save whose answer was lost belongs to the first shop.
+    setBillId(crypto.randomUUID());
     startLoading(async () => {
       const fresh = await shopBillData(shopId);
       setSide(fresh);

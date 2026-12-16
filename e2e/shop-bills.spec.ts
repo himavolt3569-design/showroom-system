@@ -356,6 +356,36 @@ test("saved twice", async ({ page, isMobile }) => {
   expect(await liveBills()).toBe(bills + 1);
 });
 
+test("a lost answer, then another shop: Save makes that shop's bill", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Run once, on the laptop.");
+  // The other test shop, on credit so no payment is needed.
+  await db.from("shops").update({ credit_on: true, credit_limit_paisa: 2000000, credit_days: 30 }).eq("id", shopId);
+  await logInAsAdmin(page);
+  await startBill(page, 1);
+  const bills = await liveBills();
+  await page.route("**/sales/shop/new**", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    await route.fetch();
+    await route.abort();
+  });
+  await saveButton(page).click();
+  await expect(page.getByText(/^Couldn't save\. Check the internet and press Save again/)).toBeVisible({ timeout: 45_000 });
+  expect(await liveBills()).toBe(bills + 1);
+  await page.unrouteAll({ behavior: "wait" });
+
+  // Before the fix the bill kept the first shop's id: "You aren't allowed…".
+  await page.getByRole("combobox", { name: "Shop" }).click();
+  await page.getByRole("option", { name: shopName }).click();
+  await expect(page).toHaveURL(new RegExp(`shop=${shopId}`));
+  await expect(page.getByRole("region", { name: /^Bill \(1 items/ })).toBeVisible();
+  await saveButton(page).click();
+  await expect(page).toHaveURL(/\/sales\/S\d{4,}(\?print=1)?$/, { timeout: 45_000 });
+  const { data } = await db.from("sales").select("shop_id").eq("code", page.url().match(/S\d+/)![0]).single<{ shop_id: string }>();
+  expect(data?.shop_id).toBe(shopId);
+  expect(await liveBills()).toBe(bills + 1);
+  await db.from("shops").update({ credit_on: false }).eq("id", shopId);
+});
+
 test("two bills at once", async ({ isMobile }) => {
   test.skip(isMobile, "Run once, on the laptop.");
   const login = async () => {
@@ -396,6 +426,25 @@ test("a salesman can't make a shop bill", async ({ browser, isMobile }) => {
   await expect(staff.getByText("You can't make bills for shops.", { exact: false })).toBeVisible();
   await staff.context().close();
   await setStaffSwitch("sales.create", null);
+});
+
+test("a seller who sees only their own sales doesn't get others' shop bills", async ({ browser, isMobile }) => {
+  test.skip(isMobile, "Run once, on the laptop.");
+  const { data: other } = await db.from("sales").select("code").eq("shop_id", billShopId).is("cancelled_at", null)
+    .order("created_at", { ascending: false }).limit(1).single<{ code: string }>();
+  for (const key of switches) await setStaffSwitch(key, key === "shops.sell");
+  await setStaffSwitch("sales.create", true);
+  await setStaffSwitch("sales.view_own", true);
+  const staff = await logInAsStaff(browser);
+  // Prem Sir's bill is readable to "Sell to shops" (its own page opens), but it isn't in "your own" list.
+  await staff.goto(`/sales/${other!.code}`);
+  await expect(staff.getByRole("heading", { level: 1, name: `Sale ${other!.code}` })).toBeVisible();
+  await staff.goto("/sales/bills?period=all");
+  await expect(staff.getByRole("heading", { level: 1, name: "Sales" })).toBeVisible();
+  await staff.waitForLoadState("networkidle");
+  await expect(staff.getByRole("main").getByText(other!.code, { exact: true })).toHaveCount(0);
+  await staff.context().close();
+  for (const key of [...switches, "sales.create", "sales.view_own"]) await setStaffSwitch(key, null);
 });
 
 // ---------------------------------------------------------------- T36: the two papers
@@ -714,7 +763,8 @@ test("sold and received differ by the baki", async ({ page }, info) => {
   if (error) throw new Error(error.message);
   await page.reload();
   expect(await salesNumbers(page)).toEqual({ sold: before.sold + 150000, received: before.received + 50000, owed: before.owed + 100000 });
-  await expect(numberCard(page, "Received")).toContainText("Money that came in");
+  // Its note is the change from yesterday, or "Money that came in" when yesterday had none.
+  await expect(numberCard(page, "Received")).toContainText(/Money that came in|vs yesterday/);
 
   // A later cheque is received today, not sold.
   const { error: payError } = await db.from("shop_payments").insert({ shop_id: soldShop.id, kind: "payment", paid_on: nepalToday(), amount_paisa: 60000, method: "cheque", reference: "004513" });

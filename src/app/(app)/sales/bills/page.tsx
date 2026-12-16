@@ -88,6 +88,8 @@ async function SalesContent({ searchParams }: Pick<PageProps<"/sales/bills">, "s
   const place = places.find((p) => p.id === one(params.place)) ?? null;
   const askedPerson = one(params.person);
   const person = seesAll && askedPerson && UUID.test(askedPerson) ? askedPerson : null;
+  // Own sales only: RLS also lets shops' money people read every shop bill (T33), so ask for theirs.
+  const whose = seesAll ? person : me.id;
   const askedKind = one(params.kind);
   const kind: Kind = seesShopMoney && KINDS.includes(askedKind as Kind) ? (askedKind as Kind) : "all";
   const only = kind === "all" ? null : kind;
@@ -98,8 +100,8 @@ async function SalesContent({ searchParams }: Pick<PageProps<"/sales/bills">, "s
   const day = dayAd && dayText(dayAd) <= today ? dayText(dayAd) : null;
   const nextDay = dayAd ? new Date(Date.UTC(dayAd.year, dayAd.month - 1, dayAd.day + 1)).toISOString().slice(0, 10) : null;
   const [sales, personName] = await Promise.all([
-    day ? loadSales(`${day}T00:00:00+05:45`, place?.id ?? null, { person, to: `${nextDay}T00:00:00+05:45`, kind: only })
-      : loadSales(periodStart(period, today, dates.cal), place?.id ?? null, { person, kind: only }),
+    day ? loadSales(`${day}T00:00:00+05:45`, place?.id ?? null, { person: whose, to: `${nextDay}T00:00:00+05:45`, kind: only })
+      : loadSales(periodStart(period, today, dates.cal), place?.id ?? null, { person: whose, kind: only }),
     person ? loadPeopleNames([person]).then((names) => names.get(person) ?? messages.salesDashboard.unknownPerson) : null,
   ]);
 
