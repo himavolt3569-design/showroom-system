@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { billMoney, billState, checkCredit, checkPct, paysBills, shopPrice } from "./shop-bill-rules";
+import { billMoney, billState, checkCredit, checkPct, paysBills, pickBills, shopPrice } from "./shop-bill-rules";
 
 describe("shopPrice", () => {
   it("the typed price wins, then the shop's percentage, then the normal one", () => {
@@ -99,5 +99,25 @@ describe("billState (T37)", () => {
     expect(billState({ ...bill, stillOwed: 200000, lateDays: 3 })).toBe("late");
     expect(billState({ ...bill, stillOwed: 500000, lateDays: 1 })).toBe("late");
     expect(billState({ ...bill, stillOwed: 500000, lateDays: 4, cancelled: true })).toBe("cancelled");
+  });
+});
+
+describe("pickBills (T42)", () => {
+  // Keys are days as numbers (20830901 = 1 Poush 2083); keyOf reads them from the made-up "iso".
+  const keyOf = (iso: string) => Number(iso);
+  const bills = [
+    { code: "A", stillOwed: 0, lateDays: 0, state: "paid", createdAt: "20830905" },
+    { code: "B", stillOwed: 300, lateDays: 0, state: "part", createdAt: "20830820" },
+    { code: "C", stillOwed: 500, lateDays: 4, state: "late", createdAt: "20830710" },
+    { code: "D", stillOwed: 0, lateDays: 0, state: "cancelled", createdAt: "20830902" },
+  ];
+  const codes = (show: Parameters<typeof pickBills>[1]) => pickBills(bills, show, 20830901, keyOf).map((b) => b.code);
+
+  it("owing keeps the bills still owed", () => expect(codes("owing")).toEqual(["B", "C"]));
+  it("late keeps the late ones", () => expect(codes("late")).toEqual(["C"]));
+  it("month keeps this month's bills that are not cancelled", () => expect(codes("month")).toEqual(["A"]));
+  it("null keeps every bill", () => expect(codes(null)).toEqual(["A", "B", "C", "D"]));
+  it("the month's first day counts", () => {
+    expect(pickBills([{ ...bills[1], createdAt: "20830901" }], "month", 20830901, keyOf)).toHaveLength(1);
   });
 });

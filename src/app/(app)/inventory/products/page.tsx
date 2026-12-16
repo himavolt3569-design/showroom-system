@@ -91,6 +91,7 @@ async function ProductsContent({ searchParams }: Pick<PageProps<"/inventory/prod
         <NumberCard
           icon={Package} label={catalog.stockValue} value={stock ? moneyCard(stock.value) : "—"} tone="blue"
           note={stock ? stockValueNote(stock, messages.stock) : text.noStockAccess}
+          href={stock ? "/inventory/stock" : undefined}
         />
         <NumberCard
           icon={Tag} label={text.noPriceCard} value={String(unpriced)} tone="sand"

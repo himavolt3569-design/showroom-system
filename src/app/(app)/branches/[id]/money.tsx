@@ -6,7 +6,7 @@ import { NumberCard } from "@/components/number-card";
 import { formatDay, formatDayShort, formatIsoDay, monthLabel, monthStart, type Dates } from "@/lib/dates";
 import { fill, type Messages } from "@/lib/i18n";
 import { nepalDate } from "@/lib/nepali-date";
-import type { ShopMoney } from "@/lib/shop-bill-rules";
+import { pickBills, type ShopMoney } from "@/lib/shop-bill-rules";
 import type { ShopBill } from "@/lib/shop-bills";
 import { rs } from "../../suppliers/supplier-ui";
 
@@ -18,18 +18,28 @@ type Text = Messages["shopMoney"];
 type Preview = { oneSize: string; moreItems: string };
 
 const key = (d: { year: number; month: number; day: number }) => d.year * 10_000 + d.month * 100 + d.day;
+const dayKey = (iso: string) => key(nepalDate(new Date(iso)));
+
+export type BillShow = "owing" | "late" | "month";
+
+/** The bills a card shows (`?bills=`), by the same rules its number uses. */
+export function shownBills(bills: ShopBill[], show: BillShow | null, dates: Dates): ShopBill[] {
+  return pickBills(bills, show, key(monthStart(nepalDate(new Date()), dates.cal)), dayKey);
+}
 
 /** Owes (or "We owe this shop"), Late (red only when something is late), Credit left, Bought this month. */
-export function MoneyCards({ money, bills, credit, dates, text }: {
+export function MoneyCards({ money, bills, credit, dates, text, hrefs, active }: {
   money: ShopMoney; bills: ShopBill[]; credit: { on: boolean; limit: number | null }; dates: Dates; text: Text;
+  /** Each filtering card's address (it drops the filter when that card is on). */
+  hrefs: Record<BillShow, string>; active: BillShow | null;
 }) {
-  const owing = bills.filter((b) => b.stillOwed > 0);
-  const late = bills.filter((b) => b.lateDays > 0);
+  const owing = shownBills(bills, "owing", dates);
+  const late = shownBills(bills, "late", dates);
   const oldest = Math.max(0, ...late.map((b) => b.lateDays));
-  const today = nepalDate(new Date());
-  const from = key(monthStart(today, dates.cal));
-  const thisMonth = bills.filter((b) => b.state !== "cancelled" && key(nepalDate(new Date(b.createdAt))) >= from);
-  const month = monthLabel(today, dates).replace(/ \d+$/, "");
+  const thisMonth = shownBills(bills, "month", dates);
+  const month = monthLabel(nepalDate(new Date()), dates).replace(/ \d+$/, "");
+  // A card filters only when it has bills to show, or is on. (Its note shows, not a hint.)
+  const filter = (s: BillShow, count: number) => (count || active === s ? { href: hrefs[s], active: active === s } : {});
 
   return (
     <section aria-label={text.moneyCards} className="grid w-full grid-cols-2 gap-3 md:gap-3.5 xl:grid-cols-4">
@@ -37,11 +47,11 @@ export function MoneyCards({ money, bills, credit, dates, text }: {
         <NumberCard icon={Wallet} label={text.weOwe} value={rs(money.account)} note={text.weOweNote} tone="blue" />
       ) : (
         <NumberCard icon={ReceiptText} label={text.owes} value={rs(money.owes)}
-          note={owing.length === 1 ? text.notPaidOne : fill(text.notPaid, { count: owing.length })} tone="green" />
+          note={owing.length === 1 ? text.notPaidOne : fill(text.notPaid, { count: owing.length })} tone="green" {...filter("owing", owing.length)} />
       )}
       {money.late > 0 ? (
         <NumberCard icon={TriangleAlert} label={text.late} value={rs(money.late)}
-          note={late.length === 1 ? fill(text.lateOne, { days: oldest }) : fill(text.lateMany, { count: late.length, days: oldest })} tone="red" />
+          note={late.length === 1 ? fill(text.lateOne, { days: oldest }) : fill(text.lateMany, { count: late.length, days: oldest })} tone="red" {...filter("late", late.length)} />
       ) : (
         <NumberCard icon={Clock} label={text.late} value={rs(0)} note={text.nothingLate} tone="sage" />
       )}
@@ -52,7 +62,7 @@ export function MoneyCards({ money, bills, credit, dates, text }: {
         <NumberCard icon={CreditCard} label={text.creditLeft} value={text.creditOff} note={text.creditOffNote} tone="blue" />
       )}
       <NumberCard icon={ShoppingBag} label={text.boughtMonth} value={rs(thisMonth.reduce((sum, b) => sum + b.total, 0))}
-        note={fill(thisMonth.length === 1 ? text.billsInOne : text.billsIn, { count: thisMonth.length, month })} tone="sand" />
+        note={fill(thisMonth.length === 1 ? text.billsInOne : text.billsIn, { count: thisMonth.length, month })} tone="sand" {...filter("month", thisMonth.length)} />
     </section>
   );
 }

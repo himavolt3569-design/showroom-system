@@ -76,8 +76,14 @@ async function WriteOffsContent({ searchParams }: Pick<PageProps<"/inventory/wri
   const monthName = monthLabelOf(today, dates);
   const monthLoss = costs ? lossOf(approved, costs) : null;
 
-  const onlyWaiting = params.show === "pending";
-  const shown = onlyWaiting ? waiting : rows;
+  // ?show=pending, approved or refused (the last two this month, as their cards count); anything else: all.
+  const lists = { pending: waiting, approved, refused };
+  const show = params.show === "pending" || params.show === "approved" || params.show === "refused" ? params.show : null;
+  const shown = show ? lists[show] : rows;
+  const href = (s: keyof typeof lists) => (s === show ? "/inventory/write-offs" : `/inventory/write-offs?show=${s}`);
+  const hint = (s: keyof typeof lists) => (s === show ? text.showAllAgain : text.showOnly);
+  // A card filters only when it has rows to show, or is on. (Its note, the month, shows instead of a hint.)
+  const filter = (s: keyof typeof lists) => (lists[s].length || s === show ? { href: href(s), active: s === show } : {});
 
   return (
     <>
@@ -85,11 +91,10 @@ async function WriteOffsContent({ searchParams }: Pick<PageProps<"/inventory/wri
       <div className={`grid grid-cols-2 gap-3 md:gap-3.5 ${monthLoss ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
         <NumberCard
           icon={Clock} label={text.waitingCard} value={String(waiting.length)} tone="green"
-          href={onlyWaiting ? "/inventory/write-offs" : "/inventory/write-offs?show=pending"}
-          active={onlyWaiting} hint={onlyWaiting ? text.showAllAgain : text.showOnly}
+          href={href("pending")} active={show === "pending"} hint={hint("pending")}
         />
-        <NumberCard icon={CircleCheck} label={text.approvedCard} value={String(approved.length)} tone="blue" note={monthName} />
-        <NumberCard icon={CircleOff} label={text.refusedCard} value={String(refused.length)} tone="sand" note={monthName} />
+        <NumberCard icon={CircleCheck} label={text.approvedCard} value={String(approved.length)} tone="blue" note={monthName} {...filter("approved")} />
+        <NumberCard icon={CircleOff} label={text.refusedCard} value={String(refused.length)} tone="sand" note={monthName} {...filter("refused")} />
         {monthLoss && (
           <NumberCard
             icon={TrendingDown} label={text.lossCard} value={moneyCard(monthLoss.total)} tone="sage"
@@ -99,9 +104,11 @@ async function WriteOffsContent({ searchParams }: Pick<PageProps<"/inventory/wri
       </div>
 
       <section aria-labelledby="write-off-list" className="mt-4 rounded-card bg-surface p-4 shadow-card md:p-5">
-        <h2 id="write-off-list" className="text-heading">{onlyWaiting ? text.listWaiting : text.listAll}</h2>
+        <h2 id="write-off-list" className="text-heading">
+          {show === "pending" ? text.listWaiting : show ? `${show === "approved" ? text.approvedCard : text.refusedCard} · ${monthName}` : text.listAll}
+        </h2>
         {shown.length === 0 ? (
-          <p className="mt-3 text-body-sm text-text-muted">{onlyWaiting ? text.noneWaiting : text.none}</p>
+          <p className="mt-3 text-body-sm text-text-muted">{show === "pending" ? text.noneWaiting : show ? text.noneThisMonth : text.none}</p>
         ) : (
           <WriteOffTable rows={shown} loss={costs ? (w) => lossOne(w, costs) : null} dates={dates} text={text} stock={messages.stock} />
         )}

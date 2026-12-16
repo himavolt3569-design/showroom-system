@@ -98,3 +98,15 @@ export function paysBills(amount: number, bills: { code: string; stillOwed: numb
   }
   return out;
 }
+
+// ---------------------------------------------------------------- Cards that filter (T42)
+
+/** Which bills a shop's money card shows (`?bills=`): still owed, late, or this month's (not cancelled). Null: all. */
+export function pickBills<T extends { stillOwed: number; lateDays: number; state: string; createdAt: string }>(
+  bills: T[], show: "owing" | "late" | "month" | null, monthStartKey: number, keyOf: (iso: string) => number,
+): T[] {
+  if (show === "owing") return bills.filter((b) => b.stillOwed > 0);
+  if (show === "late") return bills.filter((b) => b.lateDays > 0);
+  if (show === "month") return bills.filter((b) => b.state !== "cancelled" && keyOf(b.createdAt) >= monthStartKey);
+  return bills;
+}

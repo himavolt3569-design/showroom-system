@@ -21,7 +21,7 @@ import { heroButton, secondaryButton } from "../../settings/staff/staff-ui";
 import { BackLink, SupplierPhoto } from "../../suppliers/supplier-ui";
 import { KindLabel, ShopClosed, ShopStatus } from "../shop-ui";
 import { Documents } from "./documents";
-import { BillList, MoneyCards } from "./money";
+import { BillList, MoneyCards, shownBills, type BillShow } from "./money";
 import { PaymentDialog, PaymentList } from "./payment-dialog";
 import { PriceCredit } from "./price-credit";
 import { SwitchShop } from "./switch-shop";
@@ -36,16 +36,16 @@ import { SwitchShop } from "./switch-shop";
 
 const SLIPS = 5;
 
-export default function BranchPage({ params }: PageProps<"/branches/[id]">) {
+export default function BranchPage({ params, searchParams }: PageProps<"/branches/[id]">) {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <BranchContent params={params} />
+      <BranchContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function BranchContent({ params }: Pick<PageProps<"/branches/[id]">, "params">) {
-  const [{ id }, me, dates, allowed] = await Promise.all([params, getCurrentUser(), getDates(), canSeeShops()]);
+async function BranchContent({ params, searchParams }: Pick<PageProps<"/branches/[id]">, "params" | "searchParams">) {
+  const [{ id }, query, me, dates, allowed] = await Promise.all([params, searchParams, getCurrentUser(), getDates(), canSeeShops()]);
   const messages = messagesFor(dates.lang);
   const text = messages.branches;
   const back = <BackLink href="/branches" text={text.back} />;
@@ -87,6 +87,10 @@ async function BranchContent({ params }: Pick<PageProps<"/branches/[id]">, "para
   const here = stock?.sizes.filter((s) => s.onHand > 0) ?? [];
   const slips = transfers?.filter((t) => t.fromId === placeId || t.toId === placeId).slice(0, SLIPS);
   const stockHref = `/inventory/stock?place=${placeId}`;
+  // ?bills=owing, late or month: the money card that is on (T42). Anything else: every bill.
+  const billShow = (["owing", "late", "month"] as const).find((s) => s === query.bills) ?? null;
+  const billHrefs = Object.fromEntries((["owing", "late", "month"] as const)
+    .map((s) => [s, s === billShow ? `/branches/${shop.id}` : `/branches/${shop.id}?bills=${s}`])) as Record<BillShow, string>;
 
   return (
     <>
@@ -116,7 +120,7 @@ async function BranchContent({ params }: Pick<PageProps<"/branches/[id]">, "para
         )}
         {money && (
           <div className="w-full max-sm:order-1">
-            <MoneyCards money={money} bills={bills} credit={{ on: shop.creditOn, limit: shop.creditLimit }} dates={dates} text={moneyText} />
+            <MoneyCards money={money} bills={bills} credit={{ on: shop.creditOn, limit: shop.creditLimit }} dates={dates} text={moneyText} hrefs={billHrefs} active={billShow} />
           </div>
         )}
         {place && (
@@ -139,8 +143,8 @@ async function BranchContent({ params }: Pick<PageProps<"/branches/[id]">, "para
 
       {stock && (
         <div className="mb-4 grid grid-cols-2 gap-3 md:gap-3.5 xl:grid-cols-4">
-          <NumberCard icon={Package} label={text.itemsCard} value={here.length.toLocaleString("en-IN")} note={text.inHere} tone="green" />
-          <NumberCard icon={Boxes} label={text.piecesCard} value={here.reduce((sum, s) => sum + s.onHand, 0).toLocaleString("en-IN")} note={text.inHere} tone="blue" />
+          <NumberCard icon={Package} label={text.itemsCard} value={here.length.toLocaleString("en-IN")} note={text.inHere} href={`${stockHref}&show=in`} tone="green" />
+          <NumberCard icon={Boxes} label={text.piecesCard} value={here.reduce((sum, s) => sum + s.onHand, 0).toLocaleString("en-IN")} note={text.inHere} href={`${stockHref}&show=in`} tone="blue" />
           <NumberCard icon={TriangleAlert} label={text.lowCard} value={String(stock.low.length)} hint={text.seeWhich} href={`${stockHref}&show=low`} tone="sand" />
           <NumberCard icon={PackageX} label={text.outCard} value={String(stock.out.length)} hint={text.seeWhich} href={`${stockHref}&show=out`} tone="sage" />
         </div>
@@ -149,7 +153,7 @@ async function BranchContent({ params }: Pick<PageProps<"/branches/[id]">, "para
       {money && (
         <div className="mb-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
           <div className="min-w-0 lg:col-span-2">
-            <BillList bills={bills} dates={dates} text={moneyText} preview={messages.sales} />
+            <BillList bills={shownBills(bills, billShow, dates)} dates={dates} text={moneyText} preview={messages.sales} />
           </div>
           <section aria-labelledby="shop-payments" className="rounded-card bg-surface p-4 shadow-card md:p-5">
             <h2 id="shop-payments" className="text-heading">{moneyText.payments}</h2>

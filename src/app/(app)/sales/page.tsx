@@ -167,13 +167,13 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/sales">, "sea
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:gap-3.5 xl:grid-cols-4">
-        <NumberCard icon={Banknote} label={text.cardTotal} value={moneyCard(summary.total)} note={note(summary.total, previous?.total) ?? text.totalNote} tone="green" />
+        <NumberCard icon={Banknote} label={text.cardTotal} value={moneyCard(summary.total)} note={note(summary.total, previous?.total) ?? text.totalNote} tone="green" href={billsHref} />
         <NumberCard icon={HandCoins} label={text.cardReceived} value={moneyCard(summary.received)} note={note(summary.received, previous?.received) ?? text.receivedNote} tone="blue" />
         {owed ? (
           <NumberCard icon={Wallet} label={text.cardOwed} value={moneyCard(owed.owes)} href="/branches?show=owing"
             note={owed.late > 0 ? fill(text.owedLate, { amount: moneyCard(owed.late) }) : text.owedNote} tone="sand" />
         ) : (
-          <NumberCard icon={ReceiptText} label={text.cardBills} value={summary.bills.toLocaleString("en-IN")} note={note(summary.bills, previous?.bills)} tone="sand" />
+          <NumberCard icon={ReceiptText} label={text.cardBills} value={summary.bills.toLocaleString("en-IN")} note={note(summary.bills, previous?.bills)} tone="sand" href={billsHref} />
         )}
         {summary.profit !== null ? (
           <NumberCard

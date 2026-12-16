@@ -226,3 +226,184 @@ test.describe("T41: stock in every place", () => {
     await expect(page.getByText(/^Only:/)).toHaveCount(0);
   });
 });
+
+// ---------------------------------------------------------------- T42
+
+// T42: cards that filter their list (Write-offs and Counts' Approved and
+// Refused, a shop's Owes, Late and Bought this month) and cards that open
+// another page (Sales' Total and Bills, Products' Stock value, a branch's
+// Items and Pieces). Rows go straight into the database with the secret key.
+
+const visible = (page: Page, code: string) => page.getByRole("main").getByRole("link", { name: new RegExp(`\\b${code}\\b`) }).filter({ visible: true });
+
+test.describe("T42: cards that filter and cards that open", () => {
+  let companyId = "";
+  let sizeId = "";
+  let categoryId = "";
+  let adminId = "";
+
+  test.beforeAll(async () => {
+    const { data: company } = await db.from("locations").select("id").eq("is_default", true).single<{ id: string }>();
+    companyId = company!.id;
+    const { data: size } = await db.from("product_variants").select("id").eq("product_id", productId).single<{ id: string }>();
+    sizeId = size!.id;
+    const { data: cat } = await db.rpc("pick_or_add_category", { p_name: `E2E Opens ${suffix}` });
+    categoryId = (cat as { id: string }).id;
+    const { data: me } = await db.from("profiles").select("id").eq("email", adminEmail).single<{ id: string }>();
+    adminId = me!.id;
+  });
+
+  async function writeOff(refuse: boolean): Promise<string> {
+    const { data, error } = await db.from("write_offs").insert({
+      location_id: companyId, variant_id: sizeId, qty: 1, reason: "damaged", photo_path: "e2e/none.webp", requested_by: adminId,
+    }).select("id, code").single<{ id: string; code: string }>();
+    if (error) throw new Error(error.message);
+    if (refuse) {
+      const { error: no } = await db.from("write_offs").update({ status: "refused", decided_by: adminId, decided_at: new Date().toISOString(), decision_note: "E2E no" }).eq("id", data!.id);
+      if (no) throw new Error(no.message);
+    }
+    return data!.code;
+  }
+
+  test("Refused filters write-offs and Back keeps it", async ({ page }) => {
+    const waiting = await writeOff(false);
+    const refused = await writeOff(true);
+    await logInAsAdmin(page);
+    await page.goto("/inventory/write-offs");
+    await expect(visible(page, waiting)).toHaveCount(1);
+    await expect(visible(page, refused)).toHaveCount(1);
+
+    const card = page.getByRole("link", { name: /^Refused/ });
+    await card.click();
+    await expect(page).toHaveURL(/\/inventory\/write-offs\?show=refused$/);
+    await expect(page.getByRole("link", { name: /^Refused/ })).toHaveAttribute("aria-current", "true");
+    await expect(visible(page, refused)).toHaveCount(1);
+    await expect(visible(page, waiting)).toHaveCount(0);
+
+    await visible(page, refused).click();
+    await expect(page).toHaveURL(/\/inventory\/write-offs\/[0-9a-f-]{36}$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\?show=refused$/);
+    await expect(visible(page, refused)).toHaveCount(1);
+    await expect(visible(page, waiting)).toHaveCount(0);
+
+    await page.getByRole("link", { name: /^Refused/ }).click();
+    await expect(page).toHaveURL(/\/inventory\/write-offs$/);
+    await expect(visible(page, waiting)).toHaveCount(1);
+    await expect(visible(page, refused)).toHaveCount(1);
+  });
+
+  test("?show=nonsense on Write-offs shows all", async ({ page }) => {
+    await logInAsAdmin(page);
+    await page.goto("/inventory/write-offs?show=nonsense");
+    await expect(page.getByRole("heading", { level: 2, name: "All write-offs" })).toBeVisible();
+    await expect(page.getByRole("main").locator("[aria-current]")).toHaveCount(0);
+  });
+
+  test("Approved filters counts and Back keeps it", async ({ page }) => {
+    const now = new Date().toISOString();
+    const count = async (status: "approved" | "refused") => {
+      const { data, error } = await db.from("stock_counts").insert({
+        location_id: companyId, category_id: categoryId, status, started_by: adminId, sent_by: adminId, sent_at: now,
+        decided_by: adminId, decided_at: now, decision_note: status === "refused" ? "E2E no" : null,
+      }).select("code").single<{ code: string }>();
+      if (error) throw new Error(error.message);
+      return data!.code;
+    };
+    const approved = await count("approved");
+    const refused = await count("refused");
+    await logInAsAdmin(page);
+    await page.goto("/inventory/counts");
+    await page.getByRole("link", { name: /^Approved/ }).click();
+    await expect(page).toHaveURL(/\/inventory\/counts\?show=approved$/);
+    await expect(page.getByRole("link", { name: /^Approved/ })).toHaveAttribute("aria-current", "true");
+    await expect(visible(page, approved)).toHaveCount(1);
+    await expect(visible(page, refused)).toHaveCount(0);
+
+    await visible(page, approved).click();
+    await expect(page).toHaveURL(/\/inventory\/counts\/[0-9a-f-]{36}$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\?show=approved$/);
+    await expect(visible(page, approved)).toHaveCount(1);
+    await expect(visible(page, refused)).toHaveCount(0);
+
+    // Prem Sir has no Refused card (his fourth card is the money), but the address still works.
+    await page.goto("/inventory/counts?show=refused");
+    await expect(visible(page, refused)).toHaveCount(1);
+    await expect(visible(page, approved)).toHaveCount(0);
+  });
+
+  test("a shop's Late card shows only late bills", async ({ page }) => {
+    const name = `E2E Opens Shop ${suffix}`;
+    const { data: shop, error } = await db.from("shops").insert({
+      kind: "external", name, contact_name: "Hari Sharma", phone: "9800000003", price_pct: 25, credit_on: true, credit_limit_paisa: 2000000, credit_days: 30,
+    }).select("id").single<{ id: string }>();
+    if (error) throw new Error(error.message);
+    const day = (n: number) => new Date(Date.now() + (5 * 60 + 45) * 60_000 + n * 86400_000).toISOString().slice(0, 10);
+    const bill = async (paisa: number, dueOn: string) => {
+      const { data, error: billError } = await db.from("sales").insert({
+        location_id: companyId, subtotal_paisa: paisa, discount_paisa: 0, total_paisa: paisa, vat_charged: false, vat_paisa: 0, change_paisa: 0,
+        customer_name: name, sold_by: adminId, shop_id: shop!.id, credit_days: 30, due_on: dueOn, from_account_paisa: 0,
+      }).select("code").single<{ code: string }>();
+      if (billError) throw new Error(billError.message);
+      return data!.code;
+    };
+    const late = await bill(30000, day(-15));
+    const notYet = await bill(20000, day(20));
+
+    await logInAsAdmin(page);
+    await page.goto(`/branches/${shop!.id}`);
+    const cards = page.getByRole("region", { name: "What it owes" });
+    await expect(visible(page, late)).toHaveCount(1);
+    await expect(visible(page, notYet)).toHaveCount(1);
+
+    await cards.getByRole("link", { name: /^Late/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/branches/${shop!.id}\\?bills=late$`));
+    await expect(cards.getByRole("link", { name: /^Late/ })).toHaveAttribute("aria-current", "true");
+    await expect(visible(page, late)).toHaveCount(1);
+    await expect(visible(page, notYet)).toHaveCount(0);
+
+    await cards.getByRole("link", { name: /^Owes/ }).click();
+    await expect(page).toHaveURL(/\?bills=owing$/);
+    await expect(visible(page, late)).toHaveCount(1);
+    await expect(visible(page, notYet)).toHaveCount(1);
+
+    await cards.getByRole("link", { name: /^Owes/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/branches/${shop!.id}$`));
+    await page.goto(`/branches/${shop!.id}?bills=nonsense`);
+    await expect(visible(page, late)).toHaveCount(1);
+    await expect(visible(page, notYet)).toHaveCount(1);
+  });
+
+  test("Sales Total opens Bills with the same period and place", async ({ page }) => {
+    await logInAsAdmin(page);
+    await page.goto(`/sales?period=year&place=${companyId}`);
+    const main = page.getByRole("main");
+    const total = main.getByRole("link", { name: /^Total Sales/ });
+    const value = (await total.textContent())!.match(/Rs [\d,.]+[KLC]?/)![0];
+    await total.click();
+    await expect(page).toHaveURL(new RegExp(`/sales/bills\\?period=year&place=${companyId}$`));
+    await expect(main.getByText(/^Total sales/).locator("..")).toContainText(value);
+    await page.goBack();
+    await main.getByRole("link", { name: /^Bills/ }).first().click();
+    await expect(page).toHaveURL(new RegExp(`/sales/bills\\?period=year&place=${companyId}$`));
+  });
+
+  test("Products Stock value opens Stock", async ({ page }) => {
+    await logInAsAdmin(page);
+    await page.goto("/inventory/products");
+    await page.getByRole("main").getByRole("link", { name: /^Total Stock Value/ }).click();
+    await expect(page).toHaveURL(/\/inventory\/stock$/);
+  });
+
+  test("a branch's Items card opens its Stock", async ({ page }) => {
+    const { data: shop } = await db.from("shops").select("id").eq("name", showroom).single<{ id: string }>();
+    await logInAsAdmin(page);
+    await page.goto(`/branches/${shop!.id}`);
+    const main = page.getByRole("main");
+    await expect(main.getByRole("link", { name: /^Pieces/ })).toHaveAttribute("href", `/inventory/stock?place=${showroomPlace}&show=in`);
+    await main.getByRole("link", { name: /^Items/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/inventory/stock\\?place=${showroomPlace}&show=in$`));
+    await expect(main.getByRole("link", { name: new RegExp(`^${stocked}`) }).first()).toBeVisible();
+  });
+});

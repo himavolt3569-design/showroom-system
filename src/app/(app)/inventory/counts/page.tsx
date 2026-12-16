@@ -22,7 +22,7 @@ import { CountTable } from "./count-ui";
 // (pictures and "name · size × qty" in each row). Open and waiting counts
 // come first. Prem Sir also sees the difference at his cost.
 
-type Show = "all" | "open" | "waiting";
+type Show = "all" | "open" | "waiting" | "approved" | "refused";
 
 export default function CountsPage({ searchParams }: PageProps<"/inventory/counts">) {
   return (
@@ -95,10 +95,15 @@ async function CountsContent({ searchParams }: Pick<PageProps<"/inventory/counts
     }
   }
 
-  const show: Show = params.show === "open" || params.show === "waiting" ? params.show : "all";
-  const shown = show === "open" ? open : show === "waiting" ? waiting : rows;
+  // Approved and refused: this month, as their cards count. Anything else in the address: all.
+  const lists = { all: rows, open, waiting, approved, refused };
+  const show: Show = (["open", "waiting", "approved", "refused"] as const).find((s) => s === params.show) ?? "all";
+  const shown = lists[show];
   const href = (s: Show) => (s === show ? "/inventory/counts" : `/inventory/counts?show=${s}`);
   const hint = (s: Show) => (s === show ? text.showAllAgain : text.showOnly);
+  // Approved and Refused filter only when they have rows to show, or are on.
+  const filter = (s: "approved" | "refused") => (lists[s].length || s === show ? { href: href(s), active: s === show } : {});
+  const decided = show === "approved" || show === "refused";
 
   return (
     <>
@@ -112,7 +117,7 @@ async function CountsContent({ searchParams }: Pick<PageProps<"/inventory/counts
           icon={Clock} label={text.waitingCard} value={String(waiting.length)} tone="blue"
           href={href("waiting")} active={show === "waiting"} hint={hint("waiting")}
         />
-        <NumberCard icon={CircleCheck} label={text.approvedCard} value={String(approved.length)} tone="sand" note={monthName} />
+        <NumberCard icon={CircleCheck} label={text.approvedCard} value={String(approved.length)} tone="sand" note={monthName} {...filter("approved")} />
         {monthValue ? (
           <NumberCard
             icon={TrendingDown} label={text.valueCard} tone="sage"
@@ -120,16 +125,17 @@ async function CountsContent({ searchParams }: Pick<PageProps<"/inventory/counts
             note={monthValue.noCost ? fill(text.noCostNote, { count: monthValue.noCost }) : monthName}
           />
         ) : (
-          <NumberCard icon={CircleOff} label={text.refusedCard} value={String(refused.length)} tone="sage" note={monthName} />
+          <NumberCard icon={CircleOff} label={text.refusedCard} value={String(refused.length)} tone="sage" note={monthName} {...filter("refused")} />
         )}
       </div>
 
       <section aria-labelledby="count-list" className="mt-4 rounded-card bg-surface p-4 shadow-card md:p-5">
         <h2 id="count-list" className="text-heading">
-          {show === "open" ? text.listOpen : show === "waiting" ? text.listWaiting : text.listAll}
+          {show === "open" ? text.listOpen : show === "waiting" ? text.listWaiting
+            : decided ? `${show === "approved" ? text.approvedCard : text.refusedCard} · ${monthName}` : text.listAll}
         </h2>
         {shown.length === 0 ? (
-          <p className="mt-3 text-body-sm text-text-muted">{show === "open" ? text.noneOpen : show === "waiting" ? text.noneWaiting : text.none}</p>
+          <p className="mt-3 text-body-sm text-text-muted">{show === "open" ? text.noneOpen : show === "waiting" ? text.noneWaiting : decided ? text.noneThisMonth : text.none}</p>
         ) : (
           <CountTable rows={shown} value={value} dates={dates} text={text} />
         )}

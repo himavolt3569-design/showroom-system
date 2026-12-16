@@ -96,6 +96,7 @@ async function CategoriesContent({ searchParams }: Pick<PageProps<"/inventory/ca
         <NumberCard
           icon={Package} label={text.stockValue} value={stock ? moneyCard(stock.value) : "—"} tone="sand"
           note={stock ? stockValueNote(stock, messagesFor(lang).stock) : productsText.noStockAccess}
+          href={stock ? "/inventory/stock" : undefined}
         />
         <NumberCard
           icon={Bell} label={text.lowStock} value={stock ? String(stock.low.length + stock.out.length) : "—"} tone="sage"

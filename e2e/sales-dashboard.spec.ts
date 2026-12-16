@@ -91,8 +91,9 @@ async function soldToday(by: string | null) {
 }
 
 /** A number card: the first grid on the page holds them. */
+// A card is a div, or a link (<a>) when it opens a list (T42: Total Sales and Bills open Bills).
 const card = (page: Page, label: string) =>
-  page.getByRole("main").locator("div.grid").first().locator(":scope > div").filter({ has: page.getByText(label, { exact: true }) });
+  page.getByRole("main").locator("div.grid").first().locator(":scope > div, :scope > a").filter({ has: page.getByText(label, { exact: true }) });
 
 test.beforeAll(async () => {
   await clearTestRows(db);
