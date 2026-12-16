@@ -1,15 +1,16 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-16, **after step A went live and two review fixes followed** (`main` = `fda0f7f`, live 2026-12-16 11:51). The long version, with the session notes of T12–T21, is in git at `e30d859`.
+- **Written:** 2026-12-16, **after the design and plan of "Everything opens" were approved** (local branch `phase-2-everything-opens` = `bc94951` + this handoff; `main` = `b2ae5d6`, live is `fda0f7f`). The long version, with the session notes of T12–T21, is in git at `e30d859`.
 - **State right now:**
   - **Live on https://pasalpal.com** (`fda0f7f`, production, Ready; step A first went live as `59b634b`): all of Phase 1 (T1–T25), Phase 2 part 1, shops and showrooms (T26–T31), the discount box on the product form, and **step A, selling to shops (T32–T39)**. https://showroomsystem.vercel.app shows the same site. `/api/health` ok; `/sales/shop/new`, `/branches` and `/sales` send a logged-out visitor to the login page.
-  - **Step A went live on 2026-12-15** with the developer's OK at each step: the real database was **backed up** to `~/Backups/pasalpal-real-2026-12-15T2249-before-shop-bills` (38 tables, 372 rows, 2 logins, 18 photos); the **dry run** listed exactly the three migrations; they were **pushed** (the real database has all 30, matching the folder; its data was unchanged: 1 sale, 2 products, 1 shop, 0 shop payments, normal shop % 25); `phase-2-selling-to-shops` was **fast-forwarded into `main`** and pushed as `himavolt3569-design`; Vercel put it live by itself. **The accountant approved the Bill as it is** (the developer, 2026-12-15): real shop bills are allowed. **Next:** the developer sets it up on the live site (section 6), then **step B (agents)** starts with its design.
+  - **Step A went live on 2026-12-15** with the developer's OK at each step: the real database was **backed up** to `~/Backups/pasalpal-real-2026-12-15T2249-before-shop-bills` (38 tables, 372 rows, 2 logins, 18 photos); the **dry run** listed exactly the three migrations; they were **pushed** (the real database has all 30, matching the folder; its data was unchanged: 1 sale, 2 products, 1 shop, 0 shop payments, normal shop % 25); `phase-2-selling-to-shops` was **fast-forwarded into `main`** and pushed as `himavolt3569-design`; Vercel put it live by itself. **The accountant approved the Bill as it is** (the developer, 2026-12-15): real shop bills are allowed. **Next:** the developer sets it up on the live site (section 6), then "Everything opens" (T40–T44) is built; step B (agents) waits (section 6).
   - **The real system is in use.** On 2026-12-15 (the backup) it had 2 logins, 2 products, 1 branch or shop, 3 stock places and one sale (S0001, Rs 55.50, still live; maybe a test, the developer decides whether to cancel it).
   - **Two databases.** The live site uses the **real** one. `pnpm dev` and `pnpm test:e2e` use the **test** one. **Never put test data in the real one:** sales and stock lines can't be deleted, and branch names are never freed. Both have all 30 migrations.
   - **Last full check of everything: 2026-12-13, at `da95964`** (e2e 108 passed, 0 failed, 84 skipped on purpose, 32 minutes). **After T32 (2026-12-14):** lint and `tsc` clean, 555 unit tests, 936 PGlite checks, and the browser tests for permissions, products, branches and records: 26 passed, 0 failed, 18 skipped on purpose (one screen size only). The other e2e files were not run again. **After T33 (2026-12-15):** lint and `tsc` clean, 558 unit tests, **1041 PGlite checks** (936 old + 105 new), 0 failed. No browser tests: T33 has no screens. **After T34 (2026-12-15):** lint and `tsc` clean, **563 unit tests**, and the browser tests `shop-bills`, `branches` and `products` on a laptop: **20 passed, 0 failed**. Screenshots (laptop, phone, Nepali) were sent to the developer, who said to commit. **After T35 (2026-12-15):** lint and `tsc` clean, **567 unit tests**, and the browser tests `shop-bills` and `counter` on laptop and phone: **15 passed, 0 failed, 13 skipped on purpose**; after a last layout change `shop-bills` again: 11 passed, 0 failed. Screenshots sent; the developer said to commit. **After T36 (2026-12-15):** lint and `tsc` clean, **567 unit tests**, and the browser tests `shop-bills` and `sales` on laptop and phone: **24 passed, 0 failed, 16 skipped on purpose**. Screenshots (laptop, phone, Nepali) and both papers as PDF (English and Nepali) were sent; the developer said to commit. **After T37 (2026-12-15):** lint and `tsc` clean, **572 unit tests**, and the browser tests `shop-bills` and `branches` on laptop and phone: **37 passed, 1 failed, 18 skipped on purpose**. The one failure was an old Branches test (`an own showroom gets a stock place…`) clashing with `shop-bills` over the shared staff login (section 5); `branches` alone: **16 passed, 0 failed**. All five new T37 tests passed on both sizes. Screenshots (laptop, phone, Nepali) were sent; the developer said to commit. **After T38 (2026-12-15):** lint and `tsc` clean, **574 unit tests**, **1060 PGlite checks** (1044 old + 16 new), 0 failed, and the browser tests `shop-bills`, `sales`, `sales-dashboard`, `dashboard` and `alerts` on laptop and phone: **53 passed, 0 failed, 25 skipped on purpose** (laptop-only tests; 12 minutes). Screenshots (laptop, phone, Nepali) were sent; the developer said to commit. **T39, full check (2026-12-15, at `12f2c05` + the T39 changes):** lint and `tsc` clean, **574 unit tests**, **1060 PGlite checks**, `pnpm build`, and the **whole** e2e: **138 passed, 1 failed, 93 skipped on purpose** (41 minutes). The failure was `dates.spec`'s "This month card opens the same bills", outdated by T38; fixed in `59b634b`, `dates.spec` again: **6 passed, 0 failed**. Click-through on the test database (laptop, 360px phone, English and Nepali): the Success story, a later payment, the limit stop, every page of "Sold and received": no wrong total, no sideways scrolling.
   - **Code review of step A** (`/code-review high e890947..dbc34ff`, run by the AI on 2026-12-16 at the developer's request): 2 real findings, **both fixed and live** in `fda0f7f`; 2 small ones left (section 4). Part 1 has had no review: `/code-review high 9f71ee8..e890947` (typed in Claude's message box, not the terminal).
-  - **Before you start:** run `git branch --show-current` and `git status`. Step A's branch is **`phase-2-selling-to-shops`**, made from `phase-2-shops`; it has step A's documents, T32 (`e1951b9`), `main` with the discount box (merged as `fd69ddb`), T33 (`64ec720`), T34 (`a506844`), T35 (`7b58629`), T36 (`9268a5e`), T37 (`c4a38ba`), T38 (`12f2c05`) and T39's checks (`59b634b`). **It is merged into `main` (a fast-forward) and `main` is pushed**; the branch itself is not pushed. New work starts on a new branch from `main`.
-- **For:** the next session, human or AI, starting with no memory of this one. Read this first, then go to section 6. What to read for step A:
+  - **Next work: "Everything opens"** (step 2 of the connected system), chosen by the developer on 2026-12-16 over step B (agents). Its [design](superpowers/specs/2026-12-16-everything-opens-design.md), [drawings](https://claude.ai/artifact/2oCKovLqs35wuavHpeT26y) and [plan](superpowers/plans/2026-12-16-everything-opens.md) (T40–T44) are **approved**. No code yet. They are committed on the **local** branch `phase-2-everything-opens` (from `main`, not pushed).
+  - **Before you start:** run `git branch --show-current` and `git status`: you should be on `phase-2-everything-opens`. Step A's old branch is **`phase-2-selling-to-shops`**, made from `phase-2-shops`; it has step A's documents, T32 (`e1951b9`), `main` with the discount box (merged as `fd69ddb`), T33 (`64ec720`), T34 (`a506844`), T35 (`7b58629`), T36 (`9268a5e`), T37 (`c4a38ba`), T38 (`12f2c05`) and T39's checks (`59b634b`). **It is merged into `main` (a fast-forward) and `main` is pushed**; the branch itself is not pushed. New work starts on a new branch from `main`.
+- **For:** the next session, human or AI, starting with no memory of this one. Read this first, then go to section 6. **For T40–T44 read the plan and the design above first.** Background, from step A:
   0. **New, 2026-12-15:** [requirements-2026-12-15-connected-system.md](requirements-2026-12-15-connected-system.md): the developer's requirements for "everything opens, everything is traceable", today's state against them, four open clashes, and the order agreed ("shops first").
   1. [client-questions-2026-12-13.md](client-questions-2026-12-13.md): what Prem Sir has said about selling to shops, and the "if unsure" answers for the rest.
   2. [SPEC-draft.md](SPEC-draft.md) section 3: how money is split, selling and payment.
@@ -45,6 +46,15 @@
 **Agreed on 2026-12-15, and live:** on the product form the second price box is **"Discount % (off MRP)"**, not "Selling price". The counter sells at **MRP minus the discount**; empty means 0%, so **with no discount the counter sells at MRP**. Under the box: "Customer pays Rs 180", and for Prem Sir also "Profit Rs 60 (50% on cost)" from the cost he types. The client asked for it ("MRP is what people buy at"). How it is built: the form works out the same `price_paisa` the counter always used, so **the database, counter, receipts and labels did not change**. Setting the discount needs "Change prices", which only Super Admin has by default (no role has it). T34 put "Price for shops (optional)" on this same form, under each size's More.
 
 **Agreed on 2026-12-15: after step A, "a connected system".** The developer sent a long list of requirements (in [requirements-2026-12-15-connected-system.md](requirements-2026-12-15-connected-system.md)): every card, number and row opens its page; opening and editing are separate; a dashboard for each branch; stock of every product in every branch; barcodes for single units; transfers by unit and pending transfers. **Barcodes, the developer's answer:** products that need it are **tracked one by one** (one label and one record per unit, where it is and whether it is sold); the rest stay **counted by quantity**, as today. **Order, chosen by the developer ("shops first"):** finish step A (T35–T39), then "everything opens", the branch dashboard, all stock by branch, single units, pending transfers. **Still open, ask before the branch dashboard:** deleting a branch (clashes with "nothing is deleted"), payments and subscription (Prem Sir owns the system; nobody pays for features), products per branch (clashes with one catalogue), settings per branch.
+
+**Agreed on 2026-12-16: "Everything opens" comes next** (the developer chose it over step B). The design's decisions, don't ask again:
+
+- **A card that counts part of the list under it filters that list** (`?show=…` in the address, filtered on the server; tap again for all; ring and tick as `NumberCard` already does). **A card that counts the whole list stays a plain number.** A card about another page opens it with the same filters. A card whose list would show a different number stays plain (Suppliers' Bought and Paid, Sales' Received).
+- **A product opens read-only for everyone;** the form is at `/inventory/products/<id>/edit` behind an Edit button (only "Edit products"), with Delete. Saving returns to the product page.
+- **The product page shows stock in every place** (company stock and showrooms that are on; sizes added up; each number opens Stock for that place and product) **and its 10 latest stock moves**, each opening its bill or slip. Only for people who can see stock.
+- **The Stock page takes `?product=`.** **Search boxes keep `?q=`** so Back keeps them (Products, Stock, Suppliers, Branches).
+- **One read-only migration:** `stock_movement_list` gets `p_product` (default empty). Found while planning; the developer approved it with the plan.
+- **Left out:** a product's sales on its page, the all-branches Stock view (step 4), units (step 5), the branch dashboard (step 3).
 
 **Agreed on 2026-12-14 for step A** (the design has the details; don't ask again):
 
@@ -387,6 +397,17 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 ## 3. Files involved
 
+**"Everything opens" (T40–T44)** will touch these (the plan's Files table has the full list):
+
+| File | Task |
+|---|---|
+| `docs/superpowers/specs/2026-12-16-everything-opens-design.md`, `docs/superpowers/plans/2026-12-16-everything-opens.md` | Done: the design and plan |
+| `src/app/(app)/inventory/products/[id]/page.tsx`, new `[id]/edit/page.tsx`, `product-form.tsx` | T40 |
+| new `supabase/migrations/<time>_product_moves.sql`, `supabase/checks/pglite-run.mjs`, `src/lib/stock.ts`, `src/lib/stock-rules.ts`, new `[id]/product-stock.tsx`, the Stock page | T41 |
+| Write-offs, Counts, Products, Categories, Sales, one branch, `branches/[id]/money.tsx`, `src/lib/shop-bill-rules.ts` | T42 |
+| new `src/lib/use-search-text.ts`, the four lists' search boxes | T43 |
+| new `e2e/everything-opens.spec.ts`; product-editing steps in `products`, `batches`, `costs`, `stock`, `shop-bills` specs | T40–T43 |
+
 **Step A makes these** (all exist now; each task's full list is in the plan):
 
 | File | Task | What it will hold |
@@ -586,6 +607,8 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 ## 4. What changed
 
+**2026-12-16, design session for "Everything opens"** (`bc94951`, local branch `phase-2-everything-opens`, not pushed). No code. The developer chose the connected system over step B, then approved, one question at a time: cards filter their list, a read-only product page with its own Edit page, stock in every place, `?q=` searches; the approach (Edit address, filters in the address); the design; the drawings; the plan with its one migration. Found on the way: **the Dashboard cards the requirements file lists as "numbers only" already open pages** (Stock value, Stock, Profit); about 40 cards elsewhere opened nothing, many already filter (Stock, Expiry, Counts' Open and Waiting, Branches).
+
 **Review fixes (2026-12-16), `fda0f7f`, live.** Built on the branch `fix-shop-review` (fast-forwarded into `main`; not pushed by itself).
 - **Bills page:** people who see only their own sales now get only their own bills (`person: me.id` in `sales/bills/page.tsx`). Before, RLS let anyone with "Sell to shops" or "Collect cash" read every shop bill, so a Salesman with "Sell to shops" saw everyone's shop bills in "your own" list and total.
 - **New shop bill:** picking another shop makes a new bill id (`bill-form.tsx`). After a lost answer, the old id belonged to the first shop and Save said "You aren't allowed" until a reload.
@@ -705,6 +728,7 @@ These are also the **rules** for new work.
 
 | What failed | Why, and the rule now |
 |---|---|
+| **Design 2026-12-16: "no migration" was promised, then a migration was needed** | `stock_movement_list` takes a place but no product, so a product's latest moves can't be read reliably (filtering the newest 500 lines in the browser could miss them). Found only while writing the plan. **Rule:** before a design says "no database change", read the SQL function each new list uses (`supabase/migrations/`, the latest `create function`), not only its TypeScript loader. |
 | **Review fixes: a T38 test failed the day after it was written** | The Received card's note is the change from yesterday when yesterday had money, else "Money that came in"; the test expected only the second. **Rule:** a card's note depends on the day before; test both or neither. |
 | **The developer typed `/code-review` in the terminal** | The AI had put it in a `bash` block. **Rule:** Claude's own commands (`/code-review`, `/ship`…) are typed in Claude's message box; never put them in a `bash` block. |
 | **T39: the full e2e had one failure, `dates.spec` "This month"** | T38 removed the Bills card from Sales and changed only `sales-dashboard.spec`/`dashboard.spec`. **Rule:** when a card goes away, `grep -rn '"<its label>"' e2e/` for every test that reads it. |
@@ -880,17 +904,15 @@ These are also the **rules** for new work.
 
 ## 6. Next step
 
-### Start here: ask what comes next, after the developer's live set-up
+### Start here: T40, the product page reads and the form moves to Edit
 
-**1. Check first:** `git log origin/main --oneline -3`: `main` has step A (`59b634b`), the review fixes (`fda0f7f`) and this handoff. Step A is **live and done**.
+**1. Check first:** `git branch --show-current` is `phase-2-everything-opens`, `git status` is clean, `git log --oneline -2` shows the handoff and `bc94951` (design and plan). `main` is `b2ae5d6`; live is `fda0f7f` (step A and its review fixes).
 
-**2. The developer, on the live site (not the AI):** company details (name, address, phone, PAN: they print on the shop's Bill), **Settings → General → Shop prices**, switch on "Sell to shops" / "Collect cash" for the right staff, open the first real shop with its credit. **No test bill** (bills can't be deleted). Read the Nepali "पसललाई बेच्दा" in the guide. Tell Prem Sir: real shop bills are fine now (the accountant approved the Bill).
+**2. Build T40** from the [plan](superpowers/plans/2026-12-16-everything-opens.md) (read its Global Constraints and Review Focus, and the [design](superpowers/specs/2026-12-16-everything-opens-design.md)). Test first: the failing browser tests in `e2e/everything-opens.spec.ts`, then the code. Read `node_modules/next/dist/docs/` for nested dynamic routes and `PageProps` before writing the edit page. T40 has **no migration**. After it: lint, `tsc`, unit tests and the e2e files the plan names; screenshots (laptop, phone, Nepali) to the developer; commit only on their OK; then this handoff again. **One task per session:** T41 (with the migration) is the next session's.
 
-**3. Ask the developer first which comes next** (the documents disagree): the "connected system" work (section 1: the order the developer chose on 2026-12-15, "shops first", then "everything opens", the branch dashboard…; item 4 below), or **step B, agents** (T39's plan, and Prem Sir asked for agents "asap"). Best guess: ask, offering the connected system first, as the developer chose it most recently.
+**3. The developer, on the live site, still (from step A):** company details (name, address, phone, PAN: they print on the shop's Bill), **Settings → General → Shop prices**, switch on "Sell to shops" / "Collect cash" for the right staff, open the first real shop with its credit. **No test bill.** Tell Prem Sir real shop bills are fine (the accountant approved the Bill).
 
-**If step B, agents** ([todo-phase-2.md](../tasks/todo-phase-2.md), section 1 here): first **design, drawings and plan**, each approved by the developer, **no code before**. Start from section 1 ("an agent logs in on his phone and sees only his own shops; the office loads his bag in the morning; he makes the bill at the shop, takes payments, returns unsold goods in the evening"; the bag is a small stock place loaded and emptied with transfer slips; `sales.agent_id` is already there, empty). Ask the developer one question at a time. Still open for step C, from Prem Sir: does the agent keep his commission from the cash (if unsure: yes, and the system shows what he must hand over); has he found an agent.
-
-**4. If the connected system:** the work in [requirements-2026-12-15-connected-system.md](requirements-2026-12-15-connected-system.md), in its section 10 order. Ask the developer about the open clashes (C1–C4) before the branch dashboard.
+**After "Everything opens" (T44 live):** the connected system's step 3, the branch dashboard: first ask the developer about the clashes C1–C4 in [requirements-2026-12-15-connected-system.md](requirements-2026-12-15-connected-system.md). **Step B, agents,** waits; Prem Sir asked for it "asap", so ask the developer again after T44 which comes first.
 
 **Waiting on others:**
 
@@ -912,13 +934,10 @@ These are also the **rules** for new work.
 After every commit this file is rewritten and this prompt is updated for the next task.
 
 ```
-Read docs/HANDOFF.md first. Step A (selling to shops) is live.
-
-First ask me what comes next: the "connected system" work or step B
-(agents); section 6 says why. Then design first: use
-superpowers:brainstorming, ask me one question at a time, then write the
-design, the drawings and the plan for my approval. No code before I
-approve the plan. No subagents.
+Read docs/HANDOFF.md first, then the "Everything opens" plan and design
+it links. Build task T40 only (the product page reads; the form moves
+to its own Edit page), on the branch phase-2-everything-opens. Test
+first, one task, no subagents.
 
 Stop and ask me before you:
 - push anything (a migration or a branch)
@@ -926,8 +945,9 @@ Stop and ask me before you:
 - merge into main
 - commit
 
-At the end, rewrite docs/HANDOFF.md and give me the prompt for the next
-session.
+At the end, show me the test results in simple English and screenshots
+(laptop, phone, Nepali), then rewrite docs/HANDOFF.md and give me the
+prompt for the next session.
 ```
 
 ### A. Finish the Phase 1 handover (the developer and Prem Sir)
