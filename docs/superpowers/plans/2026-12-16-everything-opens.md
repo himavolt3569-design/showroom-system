@@ -60,17 +60,17 @@
 **Interfaces:**
 - Produces: route `/inventory/products/[id]/edit`; `ProductView` (already in `[id]/page.tsx`) shown to everyone with `products.view` or `products.edit`; new message keys `products.edit` ("Edit"), `products.backToProduct` ("Back to the product").
 
-- [ ] **Step 1: Write the failing browser tests** in `e2e/everything-opens.spec.ts`:
+- [x] **Step 1: Write the failing browser tests** in `e2e/everything-opens.spec.ts`:
   - `a product opens read-only for Prem Sir, with Edit`: open `/inventory/products/<id>` as Super Admin → no `input[name=name]`, the "Edit" link is visible, its `href` ends `/edit`; the cost shows in the sizes card.
   - `Edit opens the form; Save returns to the product`: click Edit → the form; change the description to `E2E desc <suffix>` → Save → URL is `/inventory/products/<id>` (no `/edit`) and the description shows.
   - `no Edit for people who can only view`: as staff with `products.view` only → no Edit link; going to `…/edit` shows the no-access text and no form.
   - `Delete is on the edit page only`: the product page has no Delete button; `…/edit` has it.
-- [ ] **Step 2: Run them** — `pnpm test:e2e e2e/everything-opens.spec.ts --project=laptop`. Expected: FAIL (editors land in the form; `/edit` is 404).
-- [ ] **Step 3: Move the form.** `edit/page.tsx` holds what the `canEdit` branch of `[id]/page.tsx` renders today (form, `BatchesCard`, `DeleteProduct`), with a back link to `/inventory/products/<id>` (`text.backToProduct`) and the existing no-access box when `!canEdit`. `[id]/page.tsx` always renders `ProductView` + `BatchesCard`, and an Edit link (pencil, `secondaryButton` look, at the title's right) when `canEdit`. Keep the "Added P0042" / photo / stock notices on the read-only page. Remove `ProductView`'s "readOnly" line for people who can edit.
-- [ ] **Step 4: After save.** In `product-form.tsx`, when an existing product is saved, `router.push("/inventory/products/<id>")` in place of `router.refresh()`; its Cancel link goes to `/inventory/products/<id>` when editing (still `/inventory/products` when adding).
-- [ ] **Step 5: Update the old specs** that open a product to change it: their `goto` becomes `…/<id>/edit`. Don't change what they assert.
-- [ ] **Step 6: Run** `pnpm lint && pnpm exec tsc --noEmit && pnpm test` and `pnpm test:e2e e2e/everything-opens.spec.ts e2e/products.spec.ts e2e/batches.spec.ts e2e/costs.spec.ts e2e/stock.spec.ts e2e/shop-bills.spec.ts`. Expected: all pass (skips only where they skip today).
-- [ ] **Step 7: Screenshots** (laptop, phone, Nepali) to the developer; commit on their OK: `feat: a product opens read-only; Edit has its own page`.
+- [x] **Step 2: Run them** — `pnpm test:e2e e2e/everything-opens.spec.ts --project=laptop`. Expected: FAIL (editors land in the form; `/edit` is 404).
+- [x] **Step 3: Move the form.** `edit/page.tsx` holds what the `canEdit` branch of `[id]/page.tsx` renders today (form, `BatchesCard`, `DeleteProduct`), with a back link to `/inventory/products/<id>` (`text.backToProduct`) and the existing no-access box when `!canEdit`. `[id]/page.tsx` always renders `ProductView` + `BatchesCard`, and an Edit link (pencil, `secondaryButton` look, at the title's right) when `canEdit`. Keep the "Added P0042" / photo / stock notices on the read-only page. Remove `ProductView`'s "readOnly" line for people who can edit.
+- [x] **Step 4: After save.** In `product-form.tsx`, when an existing product is saved, `router.push("/inventory/products/<id>")` in place of `router.refresh()`; its Cancel link goes to `/inventory/products/<id>` when editing (still `/inventory/products` when adding).
+- [x] **Step 5: Update the old specs** that open a product to change it: their `goto` becomes `…/<id>/edit`. Don't change what they assert.
+- [x] **Step 6: Run** `pnpm lint && pnpm exec tsc --noEmit && pnpm test` and `pnpm test:e2e e2e/everything-opens.spec.ts e2e/products.spec.ts e2e/batches.spec.ts e2e/costs.spec.ts e2e/stock.spec.ts e2e/shop-bills.spec.ts`. Expected: all pass (skips only where they skip today).
+- [x] **Step 7: Screenshots** (laptop, phone, Nepali) to the developer; commit on their OK: `feat: a product opens read-only; Edit has its own page`.
 
 ### Task T41: Stock in every place, latest moves, Stock for one product
 
