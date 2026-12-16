@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_LOW_STOCK, groupOnHand, mayTakeOut, stockAlertOrder, stockState, stockValue, sumMovements } from "./stock-rules";
+import { DEFAULT_LOW_STOCK, groupOnHand, mayTakeOut, placeTotals, stockAlertOrder, stockState, stockValue, sumMovements } from "./stock-rules";
 
 describe("sumMovements", () => {
   it("stock on hand is the sum of every in and out", () => {
@@ -89,5 +89,27 @@ describe("stockValue", () => {
 
   it("is zero with no stock", () => {
     expect(stockValue([])).toEqual({ paisa: 0, unpriced: 0 });
+  });
+});
+
+describe("placeTotals", () => {
+  const places = [
+    { id: "co", name: "Company" },
+    { id: "ktm", name: "Kathmandu" },
+    { id: "pkr", name: "Pokhara" },
+  ];
+  const sizes = new Map([
+    ["co", [{ productId: "p", onHand: 10 }, { productId: "p", onHand: 5 }, { productId: "x", onHand: 99 }]],
+    ["ktm", [{ productId: "p", onHand: -2 }]],
+  ]);
+  it("adds a product's sizes per place, 0 where nothing, in the places' order", () => {
+    expect(placeTotals(places, sizes, "p")).toEqual([
+      { id: "co", name: "Company", onHand: 15 },
+      { id: "ktm", name: "Kathmandu", onHand: -2 },
+      { id: "pkr", name: "Pokhara", onHand: 0 },
+    ]);
+  });
+  it("ignores other products", () => {
+    expect(placeTotals(places, sizes, "nope").map((p) => p.onHand)).toEqual([0, 0, 0]);
   });
 });

@@ -12,12 +12,16 @@ import { can } from "@/lib/permissions";
 import { discountPct, paisaToRs } from "@/lib/product-rules";
 import { loadProduct, type Product } from "@/lib/products";
 import { isUuid } from "@/lib/staff";
+import { canSeeStock, loadMovements, loadProductStock } from "@/lib/stock";
 import { BackLink, ProductTitle } from "../product-ui";
 import { BatchesCard } from "./batches-card";
+import { ProductStock } from "./product-stock";
 
 // One product (T9), read-only for everyone (T40): its sizes, prices and batches
 // (T12). With "Move stock" batches may still be added. Changing it and Delete
 // are on …/edit, behind the Edit link only "Add and edit products" sees.
+// With "See stock" or "Move stock": its stock in every place and its latest
+// moves (T41); nobody else's page reads them.
 
 export default function ProductPage({ params, searchParams }: PageProps<"/inventory/products/[id]">) {
   return (
@@ -31,8 +35,8 @@ async function ProductContent({ params, searchParams }: Pick<PageProps<"/invento
   const [{ id }, query, dates] = await Promise.all([params, searchParams, getDates()]);
   const messages = messagesFor(dates.lang);
   const text = messages.products;
-  const [canView, canEdit, showCost, canMoveStock, canPrint] = await Promise.all([
-    can("products.view"), can("products.edit"), canSeeCosts(), can("stock.move"), can("barcodes.print"),
+  const [canView, canEdit, showCost, canMoveStock, canPrint, showStock] = await Promise.all([
+    can("products.view"), can("products.edit"), canSeeCosts(), can("stock.move"), can("barcodes.print"), canSeeStock(),
   ]);
 
   if (!canView && !canEdit) {
@@ -50,10 +54,11 @@ async function ProductContent({ params, searchParams }: Pick<PageProps<"/invento
   if (!product) notFound();
   // Prem Sir's costs (T11). Nobody else's page reads them, so they never reach their browser.
   const sizeIds = product.sizes.map((s) => s.id);
-  const [costs, batches, today] = await Promise.all([
+  const [costs, batches, today, stock] = await Promise.all([
     showCost ? loadCosts(sizeIds) : new Map<string, number | null>(),
     loadBatches(sizeIds),
     nepalToday(),
+    showStock ? Promise.all([loadProductStock(product.id), loadMovements(10, "all", product.id)]) : null,
   ]);
 
   const added = typeof query.added === "string" && query.added === product.code;
@@ -87,6 +92,7 @@ async function ProductContent({ params, searchParams }: Pick<PageProps<"/invento
       ))}
 
       <ProductView product={product} costs={costs} showReadOnly={!canEdit} text={text} />
+      {stock && <ProductStock productId={product.id} places={stock[0]} moves={stock[1]} dates={dates} text={text} stockText={messages.stock} />}
       <BatchesCard
         sizes={product.sizes.map((s, i) => ({ id: s.id, label: `${s.size ?? fill(text.sizeN, { n: i + 1 })} (${s.code})` }))}
         batches={batches}

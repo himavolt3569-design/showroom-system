@@ -5,7 +5,7 @@ import { canSeeCosts, loadAllCosts } from "./costs";
 import { can } from "./permissions";
 import { loadPictures } from "./pictures";
 import type { Unit } from "./product-rules";
-import { stockState, stockValue, type StockState } from "./stock-rules";
+import { placeTotals, stockState, stockValue, type StockState } from "./stock-rules";
 import { createClient } from "./supabase/server";
 import { warnIfCut } from "./supabase/max-rows";
 
@@ -83,6 +83,7 @@ export type Movement = {
   batchNo: string | null;
   byName: string | null;
   /** For a purchase line (T15): our number of the bill it came from. */
+  billId: string | null;
   billCode: string | null;
   /** For a transfer line (T23): the slip, and the place at its other end. */
   transferId: string | null;
@@ -145,25 +146,29 @@ const order = (p: StockPile) => `${p.batchId === null ? "2" : p.expiresOn ? "0" 
 type MovementRow = {
   id: string; created_at: string; kind: Movement["kind"]; reason: Movement["reason"]; note: string | null; qty: number;
   location_name: string; variant_id: string; variant_code: string; size: string | null; unit: Unit;
-  product_id: string; product_code: string; product_name: string; batch_no: string | null; created_by_name: string | null; bill_code: string | null;
+  product_id: string; product_code: string; product_name: string; batch_no: string | null; created_by_name: string | null; bill_id: string | null; bill_code: string | null;
   transfer_id: string | null; transfer_code: string | null; other_place: string | null;
   sale_id: string | null; sale_code: string | null;
   write_off_id: string | null; write_off_code: string | null;
   count_id: string | null; count_code: string | null;
 };
 
-/** The newest stock lines first, at one place or all. */
-export async function loadMovements(limit = 50, place: PlaceChoice = "all"): Promise<Movement[]> {
+/** The newest stock lines first, at one place or all; of one product when given (T41). */
+export async function loadMovements(limit = 50, place: PlaceChoice = "all", productId?: string): Promise<Movement[]> {
   const supabase = await createClient();
   const [{ data, error }, picture] = await Promise.all([
-    supabase.rpc("stock_movement_list", { p_limit: limit, ...(place === "all" ? {} : { p_location: place }) }),
+    supabase.rpc("stock_movement_list", {
+      p_limit: limit,
+      ...(place === "all" ? {} : { p_location: place }),
+      ...(productId ? { p_product: productId } : {}),
+    }),
     loadPictures(),
   ]);
   if (error) throw new Error(`Couldn't read stock movements: ${error.message}`);
   return (data as MovementRow[]).map((r) => ({
     id: r.id, at: r.created_at, kind: r.kind, reason: r.reason, note: r.note, qty: r.qty, locationName: r.location_name,
     variantId: r.variant_id, variantCode: r.variant_code, size: r.size, unit: r.unit,
-    productId: r.product_id, productCode: r.product_code, productName: r.product_name, photoUrl: picture(r.product_id), batchNo: r.batch_no, byName: r.created_by_name, billCode: r.bill_code,
+    productId: r.product_id, productCode: r.product_code, productName: r.product_name, photoUrl: picture(r.product_id), batchNo: r.batch_no, byName: r.created_by_name, billId: r.bill_id, billCode: r.bill_code,
     transferId: r.transfer_id, transferCode: r.transfer_code, otherPlace: r.other_place,
     saleId: r.sale_id, saleCode: r.sale_code,
     writeOffId: r.write_off_id, writeOffCode: r.write_off_code,
@@ -200,6 +205,17 @@ export async function loadPlaces(): Promise<Place[]> {
 /** Every place's name, deleted ones too (old sales and slips keep theirs). */
 export async function loadPlaceNames(): Promise<Map<string, string>> {
   return new Map((await loadAllPlaces()).map((r) => [r.id, r.name]));
+}
+
+/**
+ * One product's stock at each place that holds company stock (T41): the
+ * default place and the showrooms that are on; external shops hold none.
+ */
+export async function loadProductStock(productId: string): Promise<{ id: string; name: string; onHand: number }[]> {
+  const places = (await loadPlaces()).filter((p) => p.kind !== "shop");
+  // shortcut: one stock_sizes call per place; make it one query when there are many showrooms.
+  const sizes = await Promise.all(places.map((p) => loadStockSizes(p.id)));
+  return placeTotals(places, new Map(places.map((p, i) => [p.id, sizes[i]])), productId);
 }
 
 /** May the logged-in person see stock? "See stock" or "Move stock". */

@@ -2912,5 +2912,26 @@ await check("the bell: sold and received; a day with only a payment gets one for
   ok("the manager's own: only the payment he took", own.length === 1 && own[0].key === `mysales:${place}:${yesterday}` && Number(own[0].received_paisa) === 5000, JSON.stringify(own));
 });
 
+await check("stock_movement_list for one product (T41)", async ({ q }) => {
+  const { wh, sr } = await places(q);
+  const other = (await q(null, `insert into public.products (name, category_id) values ('Vim', $1) returning id`, [cat]))[0].id;
+  const O1 = (await q(null, `insert into public.product_variants (product_id, size, unit) values ($1, '200g', 'bottle') returning id`, [other]))[0].id;
+  await moveIn(q, "store", { variant_id: S1, qty: 8 });
+  await moveIn(q, "store", { variant_id: S2, batch_id: B2, qty: 5 });
+  await moveIn(q, "store", { variant_id: O1, qty: 3 });
+  await transfer(q, "store", { from_location_id: wh.id, to_location_id: sr.id, items: [{ variant_id: S1, batch_id: null, qty: 2 }] });
+  const mine = await q("store", `select product_id from public.stock_movement_list(50, null, $1)`, [prod]);
+  ok("only Harpic's lines, both sizes", mine.length === 4 && mine.every((r) => r.product_id === prod), JSON.stringify(mine));
+  const here = await q("store", `select location_id, product_id from public.stock_movement_list(50, $1, $2)`, [sr.id, prod]);
+  ok("one place and one product", here.length === 1 && here[0].location_id === sr.id && here[0].product_id === prod, JSON.stringify(here));
+  ok("the other product alone", (await q("store", `select id from public.stock_movement_list(50, null, $1)`, [other])).length === 1);
+  ok("without a product: every line, as before", (await q("store", `select id from public.stock_movement_list(50)`)).length === 5);
+  ok("two arguments still work", (await q("store", `select id from public.stock_movement_list(50, $1)`, [wh.id])).length === 4);
+  await grant(q, "store", "stock.view", false);
+  await grant(q, "store", "stock.move", false);
+  ok("no See stock or Move stock: nothing", (await q("store", `select id from public.stock_movement_list(50, null, $1)`, [prod])).length === 0);
+  ok("anon can't call it", (await q(null, `select has_function_privilege('anon', 'public.stock_movement_list(integer, uuid, uuid)', 'execute') as v`))[0].v === false);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

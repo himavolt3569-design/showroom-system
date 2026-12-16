@@ -62,3 +62,16 @@ export function stockValue(rows: readonly { onHand: number; unitPaisa: number | 
   }
   return { paisa, unpriced };
 }
+
+/** One product's stock at each place (T41): one row per place, in `places` order, 0 where nothing. */
+export function placeTotals(
+  places: readonly { id: string; name: string }[],
+  sizesByPlace: ReadonlyMap<string, readonly { productId: string; onHand: number }[]>,
+  productId: string,
+): { id: string; name: string; onHand: number }[] {
+  return places.map((p) => ({
+    id: p.id,
+    name: p.name,
+    onHand: (sizesByPlace.get(p.id) ?? []).reduce((sum, s) => (s.productId === productId ? sum + s.onHand : sum), 0),
+  }));
+}

@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Bell, Boxes, ClipboardCheck, Package, PackageX } from "lucide-react";
+import { ArrowLeftRight, Bell, Boxes, ClipboardCheck, Package, PackageX, X } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
@@ -19,7 +19,9 @@ import { StockWorkspace, type StockStart } from "./stock-workspace";
 // cards that filter, then white cards. Stock in and out with "Move stock";
 // reading needs "See stock" or "Move stock". Value is at selling price, or at
 // cost for Prem Sir only. Since T23 a place picker (`?place=<id>`) chooses the
-// Main warehouse (the default) or the Showroom.
+// Main warehouse (the default) or the Showroom. Since T41 `?product=<id>`
+// narrows the list, its cards and the moves to one product (from the product
+// page); an unknown product is ignored. The forms can still pick any size.
 
 type Show = "all" | "low" | "out" | "in";
 const SHOWS: readonly Show[] = ["low", "out", "in"];
@@ -55,22 +57,31 @@ async function StockContent({ searchParams }: Pick<PageProps<"/inventory/stock">
 
   const places = await loadPlaces();
   const place = places.find((p) => p.id === one(params.place)) ?? places.find((p) => p.isDefault) ?? places[0];
-  const [summary, piles, moves] = await Promise.all([
-    loadStockSummary(place.id), loadStockPiles(place.id), loadMovements(20, place.id),
+  const asked = UUID.test(one(params.product)) ? one(params.product) : undefined;
+  const [summary, piles, askedMoves] = await Promise.all([
+    loadStockSummary(place.id), loadStockPiles(place.id), loadMovements(20, place.id, asked),
   ]);
-  const { sizes, low, out } = summary!;
+  const { sizes } = summary!;
+  // Only a live product counts; otherwise the whole list, as before.
+  const only = asked ? sizes.find((s) => s.productId === asked) : undefined;
+  const product = only?.productId;
+  const mine = <T extends { productId: string }>(rows: T[]) => (product ? rows.filter((r) => r.productId === product) : rows);
+  const moves = asked && !product ? await loadMovements(20, place.id) : askedMoves;
+  const low = mine(summary!.low);
+  const out = mine(summary!.out);
 
   const show: Show = SHOWS.find((s) => s === params.show) ?? "all";
   // The default place keeps a short address.
-  const address = (placeId: string, s: Show) => {
+  const address = (placeId: string, s: Show, productId: string | null | undefined = product) => {
     const query = new URLSearchParams();
     if (placeId !== places.find((p) => p.isDefault)?.id) query.set("place", placeId);
     if (s !== "all") query.set("show", s);
+    if (productId) query.set("product", productId);
     const text = query.toString();
     return text ? `/inventory/stock?${text}` : "/inventory/stock";
   };
-  const inStock = sizes.filter((s) => s.onHand > 0);
-  const listed = (show === "low" ? low : show === "out" ? out : show === "in" ? inStock : sizes)
+  const inStock = mine(sizes).filter((s) => s.onHand > 0);
+  const listed = (show === "low" ? low : show === "out" ? out : show === "in" ? inStock : mine(sizes))
     .map((s) => ({ ...s, name: s.productName }))
     .sort(show === "all" ? () => 0 : stockAlertOrder);
   const href = (s: Show) => address(place.id, s === show ? "all" : s);
@@ -105,6 +116,20 @@ async function StockContent({ searchParams }: Pick<PageProps<"/inventory/stock">
           )}
         </div>
       </div>
+
+      {only && (
+        <p className="mb-3 inline-flex max-w-full items-center gap-1 rounded-full bg-green-tint py-1 pr-1 pl-4 text-body-sm font-semibold text-green">
+          <span className="truncate">{fill(text.onlyProduct, { name: only.productName })}</span>
+          <Link
+            href={address(place.id, show, null)}
+            aria-label={text.everyProduct}
+            title={text.everyProduct}
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface"
+          >
+            <X size={18} strokeWidth={2} aria-hidden="true" />
+          </Link>
+        </p>
+      )}
 
       <div className="grid grid-cols-2 gap-3 md:gap-3.5 xl:grid-cols-4">
         <NumberCard
