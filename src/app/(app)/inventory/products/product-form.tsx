@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, CircleAlert, CircleCheck, ListChecks, Lock, Plus, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, CircleAlert, ListChecks, Lock, Plus, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type ReactNode } from "react";
@@ -87,14 +87,12 @@ export function ProductForm({ start, categories, subCategories, brands, canPrice
   const [problems, setProblems] = useState<ProductProblem[]>([]);
   const [sizeProblems, setSizeProblems] = useState<SizeProblem[][]>([]);
   const [reason, setReason] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
   const [sizeCodes, setSizeCodes] = useState(start.sizeCodes);
   const [pending, startSaving] = useTransition();
   const isNew = !start.form.id;
   const [newPhoto, setNewPhoto] = useState<PendingPhoto | null>(null);
 
   const set = (patch: Partial<Form>) => {
-    setSaved(false);
     setForm((f) => ({ ...f, ...patch }));
   };
   const setSize = (index: number, patch: Partial<SizeForm>) =>
@@ -129,14 +127,13 @@ export function ProductForm({ start, categories, subCategories, brands, canPrice
           const photoSaved = newPhoto ? (await savePendingPhoto(result.id, newPhoto)).ok : true;
           router.push(`/inventory/products/${result.id}?added=${encodeURIComponent(result.code)}${photoSaved ? "" : "&photo=failed"}${result.stockFailed ? "&stock=failed" : ""}`);
         } else {
-          // Sizes added just now get their ids, so the next save changes them instead of adding them again.
+          // Sizes added just now get their ids, so a second click before the page moves changes them instead of adding them again.
           if (result.sizes.length === form.sizes.length) {
             setForm((f) => ({ ...f, sizes: f.sizes.map((s, i) => ({ ...s, id: result.sizes[i].id })) }));
             setSizeCodes(Object.fromEntries(result.sizes.map((s) => [s.id, s.code])));
           }
-          setSaved(true);
-          if (result.stockFailed) setReason(text.stockFailed);
-          router.refresh();
+          // T40: back to the read-only product page, which says "Saved." (and if stock failed).
+          router.push(`/inventory/products/${form.id}?saved=1${result.stockFailed ? "&stock=failed" : ""}`);
         }
         return;
       }
@@ -214,7 +211,6 @@ export function ProductForm({ start, categories, subCategories, brands, canPrice
               onPick={(option) => {
                 if (option.id !== category?.id) setSubCategory(null);
                 setCategory(option);
-                setSaved(false);
               }}
               onAdd={async (name) => {
                 const option = await addCatalog(() => pickOrAddCategory(name));
@@ -242,7 +238,6 @@ export function ProductForm({ start, categories, subCategories, brands, canPrice
                 placeholder={category ? undefined : text.pickCategoryFirst}
                 onPick={(option) => {
                   setSubCategory(option);
-                  setSaved(false);
                 }}
                 onClear={() => setSubCategory(null)}
                 onAdd={async (name) => {
@@ -265,7 +260,6 @@ export function ProductForm({ start, categories, subCategories, brands, canPrice
                 value={brand}
                 onPick={(option) => {
                   setBrand(option);
-                  setSaved(false);
                 }}
                 onClear={() => setBrand(null)}
                 onAdd={async (name) => {
@@ -378,18 +372,12 @@ export function ProductForm({ start, categories, subCategories, brands, canPrice
           </ul>
         </div>
       )}
-      {saved && (
-        <p role="status" className="flex items-center gap-2 text-body-sm text-good">
-          <CircleCheck size={18} strokeWidth={2} aria-hidden="true" />
-          {text.saved}
-        </p>
-      )}
 
       <div className="flex flex-wrap gap-3">
         <button type="submit" disabled={pending} className={primaryButton}>
           {pending ? text.saving : text.save}
         </button>
-        <Link href="/inventory/products" className={secondaryButton}>{text.cancel}</Link>
+        <Link href={isNew ? "/inventory/products" : `/inventory/products/${start.form.id}`} className={secondaryButton}>{text.cancel}</Link>
       </div>
     </form>
   );

@@ -173,6 +173,7 @@ test("removing a size on the edit page deletes it; deleting the product moves it
   await page.goto("/inventory/products");
   await page.getByRole("link", { name: product }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: product })).toBeVisible();
+  await page.getByRole("link", { name: "Edit", exact: true }).click();
 
   // Remove the photo: saved at once on a saved product.
   await page.getByRole("button", { name: "Remove photo" }).click();
@@ -186,10 +187,13 @@ test("removing a size on the edit page deletes it; deleting the product moves it
   expect(sizes!.find((s) => s.size === "1L")?.deleted_at).not.toBeNull();
   expect(sizes!.find((s) => s.size === "500ml")?.deleted_at).toBeNull();
 
-  // A size added on the edit page, saved twice, is there once (the form learns its id).
+  // A size added on the edit page, saved twice, is there once.
+  await page.goto(`${page.url().split("?")[0]}/edit`);
   await page.getByRole("button", { name: "Add another size" }).click();
   await sizeCard(page, 1).getByLabel("Size (optional)", { exact: true }).fill("2L");
   await page.getByRole("button", { name: "Save product" }).click();
+  await expect(page.getByRole("main").getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+  await page.goto(`${page.url().split("?")[0]}/edit`);
   await expect(sizeCard(page, 1).getByText(/Our code P\d{4}-\d/)).toBeVisible();
   await page.getByRole("button", { name: "Save product" }).click();
   await expect(page.getByRole("main").getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
@@ -204,6 +208,7 @@ test("removing a size on the edit page deletes it; deleting the product moves it
 
   await page.goto("/inventory/products");
   await page.getByRole("link", { name: product }).first().click();
+  await page.getByRole("link", { name: "Edit", exact: true }).click();
   await page.getByRole("button", { name: "Delete product" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await expect(page).toHaveURL("/inventory/products");
@@ -229,7 +234,7 @@ test("staff: see-only gets a read-only page; edit without prices gets locked pri
   await expect(page.getByText("Rs 45")).toBeVisible();
 
   await setStaffSwitch("products.edit", true);
-  await page.reload();
+  await page.goto(`/inventory/products/${soap!.id}/edit`);
   await expect(page.getByText("Prices need \"Change prices\".", { exact: false })).toBeVisible();
   await expect(sizeCard(page, 0).getByLabel("MRP (Rs)")).toBeDisabled();
   await sizeCard(page, 0).getByLabel("Size (optional)", { exact: true }).fill("125g");
@@ -292,7 +297,7 @@ test("stock typed on the product form can be sold at once; saving again doesn't 
   await expect(page.getByRole("complementary", { name: "Current Bill (1)" })).toContainText(name);
 
   // Editing: a saved size has no stock box, a new one does. Save twice: added once.
-  await page.goto(productUrl);
+  await page.goto(`${productUrl}/edit`);
   await expect(sizeCard(page, 0).getByLabel("Stock now (Piece)")).toHaveCount(0);
   await page.getByRole("button", { name: "Add another size" }).click();
   const second = sizeCard(page, 1);
@@ -300,6 +305,7 @@ test("stock typed on the product form can be sold at once; saving again doesn't 
   await second.getByLabel("Stock now (Piece)").fill("12");
   await page.getByRole("button", { name: "Save product" }).click();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  await page.goto(`${productUrl}/edit`);
   await expect(second.getByLabel("Stock now (Piece)")).toHaveCount(0);
   await more(second);
   await second.getByLabel("Low stock at").fill("5");

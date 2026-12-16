@@ -76,7 +76,7 @@ test.afterAll(async () => {
 
 test("batches on the product page, and Expired / Expiring soon on Expiry Alerts", async ({ page }) => {
   await logInAsAdmin(page);
-  await page.goto(`/inventory/products/${productId}`);
+  await page.goto(`/inventory/products/${productId}/edit`);
   const card = page.getByRole("region", { name: "Batches" });
   await expect(card.getByText("No batches yet.")).toBeVisible();
   await expect(page.getByLabel("Warn before expiry (days)")).toHaveValue("30");
@@ -128,7 +128,7 @@ test("batches on the product page, and Expired / Expiring soon on Expiry Alerts"
   await expect(table.getByRole("row").filter({ hasText: "E2E LOT 20" })).toHaveCount(0);
 
   // With 10 warning days, the 20-day batch is no longer "soon".
-  await page.goto(`/inventory/products/${productId}`);
+  await page.goto(`/inventory/products/${productId}/edit`);
   await page.locator("summary").filter({ hasText: "More: brand" }).click();
   await page.getByLabel("Warn before expiry (days)").fill("10");
   await page.getByRole("button", { name: "Save product" }).click();

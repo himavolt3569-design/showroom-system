@@ -161,7 +161,7 @@ test("stock in and out on the Stock page, never below zero, shown on Products", 
   await expect(main.getByRole("region", { name: "Recent Stock Movements" }).getByRole("row").filter({ hasText: product }).first()).toContainText("+6 packets");
 
   // A product with stock can't be deleted.
-  await page.goto(`/inventory/products/${productId}`);
+  await page.goto(`/inventory/products/${productId}/edit`);
   await page.getByRole("button", { name: "Delete product" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await expect(main.getByText("It still has stock. Take all its stock out first.")).toBeVisible();

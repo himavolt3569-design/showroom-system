@@ -2,15 +2,30 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { loadBrands, loadCategories, loadSubCategories } from "@/lib/catalog";
 import type { Messages } from "@/lib/i18n";
+import type { Product } from "@/lib/products";
 
 // Small server pieces shared by the add and edit product pages (T9).
 
-export function BackLink({ text }: { text: Messages["products"] }) {
+export function BackLink({ text, href = "/inventory/products", label = text.back }: { text: Messages["products"]; href?: string; label?: string }) {
   return (
-    <Link href="/inventory/products" className="mt-1 inline-flex h-9 items-center gap-1.5 rounded-control pr-2 text-body-sm font-medium text-green hover:underline">
+    <Link href={href} className="mt-1 inline-flex h-9 items-center gap-1.5 rounded-control pr-2 text-body-sm font-medium text-green hover:underline">
       <ArrowLeft size={18} strokeWidth={1.9} aria-hidden="true" />
-      {text.back}
+      {label}
     </Link>
+  );
+}
+
+/** The product's name, code and where it belongs: on its page and its edit page (T40). */
+export function ProductTitle({ product }: { product: Product }) {
+  return (
+    <div className="mt-2 mb-4 min-w-0">
+      <h1 className="text-title break-words">{product.name}</h1>
+      <p className="text-body-sm text-text-muted">
+        {product.code} · {product.categoryName}
+        {product.subCategoryName && ` › ${product.subCategoryName}`}
+        {product.brandName && ` · ${product.brandName}`}
+      </p>
+    </div>
   );
 }
 

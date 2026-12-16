@@ -70,7 +70,7 @@ test.afterAll(async () => {
 
 test("Prem Sir sets a cost and sees the profit on cost", async ({ page }) => {
   await logInAsAdmin(page);
-  await page.goto(`/inventory/products/${productId}`);
+  await page.goto(`/inventory/products/${productId}/edit`);
   const card = page.locator("form ol > li").first();
   const cost = card.getByLabel("Cost (Rs)");
   await expect(cost).toHaveValue("");
@@ -93,7 +93,7 @@ test("Prem Sir sets a cost and sees the profit on cost", async ({ page }) => {
   const { data } = await db.from("product_costs").select("cost_paisa").eq("variant_id", sizeId).single();
   expect(data).toEqual({ cost_paisa: 5000 });
 
-  await page.reload();
+  await page.goto(`/inventory/products/${productId}/edit`);
   await expect(page.locator("form ol > li").first().getByLabel("Cost (Rs)")).toHaveValue("50");
   await expect(page.getByText("Profit Rs 20 (40% on cost)")).toBeVisible();
 
@@ -109,7 +109,7 @@ test("staff with every product, price and log switch get no cost, not even throu
 
   // In the app: no cost field, no profit.
   const page = await logInAsStaff(browser);
-  await page.goto(`/inventory/products/${productId}`);
+  await page.goto(`/inventory/products/${productId}/edit`);
   await expect(page.getByRole("button", { name: "Save product" })).toBeVisible();
   await expect(page.getByLabel("Cost (Rs)")).toHaveCount(0);
   await expect(page.getByText(/on cost\)/)).toHaveCount(0);

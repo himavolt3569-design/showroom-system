@@ -158,7 +158,7 @@ test("Prem Sir sets a shop's price and credit", async ({ page, isMobile }) => {
 test("a price for shops on a product", async ({ page, isMobile }) => {
   test.skip(isMobile, "T34's checks run once, on the laptop.");
   await logInAsAdmin(page);
-  await page.goto(`/inventory/products/${productId}`);
+  await page.goto(`/inventory/products/${productId}/edit`);
   const size = page.locator("form ol > li").first();
   await size.locator("summary").filter({ hasText: "More:" }).first().click();
   const box = size.getByLabel("Price for shops (optional)");
@@ -176,7 +176,7 @@ test("a price for shops on a product", async ({ page, isMobile }) => {
   const { data } = await db.from("product_variants").select("shop_price_paisa").eq("product_id", productId).is("deleted_at", null).single();
   expect(data).toEqual({ shop_price_paisa: 15500 });
 
-  await page.reload();
+  await page.goto(`/inventory/products/${productId}/edit`);
   await size.locator("summary").filter({ hasText: "More:" }).first().click();
   await expect(size.getByLabel("Price for shops (optional)")).toHaveValue("155");
 });
