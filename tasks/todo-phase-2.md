@@ -12,6 +12,16 @@ Phase 1's list is [todo.md](todo.md). After each task the developer clicks throu
 
 Each step gets its own design, drawings and plan, and goes live by itself. What is agreed is in [the handoff](../docs/HANDOFF.md), section 1.
 
+## Everything opens (step 2 of the connected system)
+
+- [x] **Design** [approved by the developer, 2026-12-16](../docs/superpowers/specs/2026-12-16-everything-opens-design.md)
+- [x] **Plan** [approved 2026-12-16](../docs/superpowers/plans/2026-12-16-everything-opens.md)
+- [x] **T40. The product page reads; the form moves to Edit.** Done 2026-12-16 (`831b9e2`).
+- [x] **T41. Stock in every place, latest moves, Stock for one product.** Done 2026-12-16 (`26e3112`): 1067 SQL checks pass; the test database has the migration, the real one gets it in T44.
+- [x] **T42. Every card filters its list or opens one.** Done 2026-12-16 (`e00ef04`).
+- [x] **T43. Back keeps the search.** Done 2026-12-17 (`270b705`).
+- [ ] **T44. Check everything and go live.** Done when all tests pass, both guides have the Products part, and the live site has it.
+
 ## A. Selling to shops
 
 - [x] **Design** [approved by the developer, 2026-12-14](../docs/superpowers/specs/2026-12-14-selling-to-shops-design.md)

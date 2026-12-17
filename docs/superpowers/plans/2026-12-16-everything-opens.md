@@ -137,7 +137,7 @@
 **Files:**
 - Modify: the user guide (English and Nepali: "Products" — Edit is a button; a card can be tapped to show only those), `docs/HANDOFF.md`, `tasks/todo-phase-2.md`, `docs/requirements-2026-12-15-connected-system.md` (step 2 done; the Dashboard rows it lists as missing were already done)
 
-- [ ] **Step 1: Full check:** `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm test`, the PGlite checks, `pnpm build`, the **whole** `pnpm test:e2e` (about 45 minutes, in the background). Expected: 0 failed; any failure is explained or fixed.
-- [ ] **Step 2: Click-through on the test database**, laptop and 360px phone, English and Nepali: every "New" card in the design's table, a product as Prem Sir and as view-only staff, Back after a search. No sideways scrolling.
+- [x] **Step 1: Full check:** `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm test`, the PGlite checks, `pnpm build`, the **whole** `pnpm test:e2e` (about 45 minutes, in the background). Expected: 0 failed; any failure is explained or fixed.
+- [x] **Step 2: Click-through on the test database**, laptop and 360px phone, English and Nepali: every "New" card in the design's table, a product as Prem Sir and as view-only staff, Back after a search. No sideways scrolling.
 - [ ] **Step 3: Commit the docs** on the developer's OK.
 - [ ] **Step 4: Going live, each only with the developer's OK in chat:** back up the real database (as before step A, to `~/Backups/pasalpal-real-<date>-before-product-moves`); `supabase db push --dry-run` lists exactly the one migration; push it; fast-forward `phase-2-everything-opens` into `main`; push `main` as `himavolt3569-design`; check https://pasalpal.com `/api/health` and that `/inventory/products/<id>/edit` sends a logged-out visitor to login.

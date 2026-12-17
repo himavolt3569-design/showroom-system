@@ -157,6 +157,16 @@ payment.
 - **The bell** (top bar): low stock, expiring items and the daily sales summary.
 - **Inventory → Expiry Alerts:** what expires soon.
 - **Scan** (top bar): scan any label to see its price, stock and expiry.
+- **Products:** tap a product to see it: its sizes and prices, **Stock in every
+  place** (tap a place to see that stock) and its **Latest stock moves** (tap one
+  to open its bill or slip; **See all** shows every move). To change it, tap
+  **Edit**; only people allowed to "Add and edit products" see that button. **Delete
+  product** is on the Edit page too.
+- **Cards:** a card that says "show only these" shows just those rows when you
+  tap it; tap it again to see all. Some cards open another page, for example
+  **Total Stock Value** opens Stock.
+- **Search stays:** after you search a list and open a row, **Back** brings you
+  to the same list with the same search.
 
 ---
 

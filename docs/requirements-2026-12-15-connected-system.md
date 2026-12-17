@@ -34,10 +34,10 @@
 
 | Requirement | Gap today |
 |---|---|
-| **Every card and number opens something** (section 1, 9) | Most cards open a filtered list, but some are still numbers only: on the Dashboard **Stock value**, **Stock** and **Profit**; and the cards on the Products, Categories, Stock and Expiry pages need a check, one by one |
-| **View and edit are two actions** (section 1, 5) | Opening a product **as someone who may edit it lands straight in the edit form**. There is no read-only product page for them |
+| ~~**Every card and number opens something** (section 1, 9)~~ | ✅ **Done in step 2 ("Everything opens", T40–T44).** Every card was checked one by one (the design's table): a card that counts part of its list filters it, one that counts another page opens it, the rest are plain numbers. The Dashboard's Stock value, Stock and Profit already opened their pages |
+| ~~**View and edit are two actions** (section 1, 5)~~ | ✅ **Done in step 2 (T40).** A product opens read-only for everyone; **Edit** (`/inventory/products/<id>/edit`) shows only with "Add and edit products" |
 | **A branch dashboard** (section 2) | A showroom's page shows its details, stock numbers and last 5 slips. **Not yet:** its sales and bills, its staff, its stock movements, best sellers. An external shop's page gets bills and money in T35–T37 |
-| **Product page: stock in every branch** (section 5, 7) | The product page shows stock and batches, but **not a "branch by branch" table** that opens each branch's stock |
+| ~~**Product page: stock in every branch** (section 5, 7)~~ | ✅ **Done in step 2 (T41).** "Stock in every place", each opening Stock for that place and product, and the latest stock moves |
 | **Global inventory view by branch** (section 7) | The Stock page shows one place at a time. **Not yet:** all places side by side, "Total 50 · Kathmandu 20 · Pokhara 15 · Lalitpur 15", each number clickable |
 | **Unit-level barcodes** (section 6, 8) | **Not built.** Today stock is counted **by quantity**, per size and batch. Labels identify a **size** or a **batch**, not one single unit. There is no "unit 002 is in Pokhara, sold" |
 | **Transfers of named units; pending transfers** (section 8) | Transfers move quantities, and are done at once. **Not yet:** picking unit numbers, "pending until received" |
@@ -205,7 +205,7 @@ Each is one step with its own design, drawings, plan, tests and the developer's 
 | # | Step | Why this order | Size |
 |---|---|---|---|
 | 1 | **Finish step A (T35–T39):** bills for shops, the two papers, what each shop owes, go live | Already approved and half built; Prem Sir asked to sell to shops | 5 tasks |
-| 2 | **"Everything opens":** every card and number clickable, read-only product page with an Edit button, product page with branch-by-branch stock, keep filters on Back | Small, safe, and fixes the most common "where do I click?" | Small |
+| 2 ✅ | **Done (T40–T44). "Everything opens":** every card and number clickable, read-only product page with an Edit button, product page with branch-by-branch stock, keep filters on Back | Small, safe, and fixes the most common "where do I click?" | Small |
 | 3 | **Branch dashboard:** sales, bills, stock, movements and staff per branch; Remove (C1) | Builds on step 2's links | Medium |
 | 4 | **All stock by branch** (section 7) | Uses the same stock lines | Small |
 | 5 | **Unit-level tracking** (sections 6 and 8): one-by-one products, unit labels, unit pages, transfers by unit | The biggest change: new tables, labels, counter, transfers | Large |
