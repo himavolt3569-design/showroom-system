@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireSuperAdmin } from "@/lib/auth";
+import { agentFail, type AgentResult } from "@/lib/agents";
+import { getCurrentUser, requireSuperAdmin } from "@/lib/auth";
 import { getStaff, isUuid, makeHandover, uploadStaffPhoto, type Handover } from "@/lib/staff";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -257,4 +258,20 @@ export async function resetStaffPassword(id: string): Promise<LoginActionResult>
 
   revalidatePath(STAFF_PATH);
   return { ok: true, handover: await makeHandover(target.fullName, target.email, password) };
+}
+
+/**
+ * Agent on (T46): makes their bag, "<name>'s bag", or switches it back on.
+ * Off: refused while the bag holds goods or they still have shops. Super
+ * Admin only; set_agent() checks it again and the change log names them.
+ */
+export async function setAgent(profileId: string, on: boolean): Promise<AgentResult> {
+  const me = await getCurrentUser();
+  if (me.role !== "super_admin" || !isUuid(profileId) || typeof on !== "boolean") return { ok: false, problem: "not_allowed" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_agent", { p_profile: profileId, p_on: on });
+  if (error) return agentFail("setAgent", error);
+  // A bag is a place: every place picker and the menu change with it.
+  revalidatePath("/", "layout");
+  return { ok: true };
 }

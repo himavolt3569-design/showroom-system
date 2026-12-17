@@ -5,6 +5,7 @@ import { Suspense, type ReactNode } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
 import { NumberCard } from "@/components/number-card";
 import { SpotMap } from "@/components/spot-map";
+import { loadAgents, myBag } from "@/lib/agents";
 import { getCurrentUser } from "@/lib/auth";
 import { fill, messagesFor } from "@/lib/i18n";
 import { getDates } from "@/lib/i18n-server";
@@ -24,6 +25,7 @@ import { Documents } from "./documents";
 import { BillList, MoneyCards, shownBills, type BillShow } from "./money";
 import { PaymentDialog, PaymentList } from "./payment-dialog";
 import { PriceCredit } from "./price-credit";
+import { ShopAgent } from "./shop-agent";
 import { SwitchShop } from "./switch-shop";
 
 // One branch (T29): its details, map, papers, and Switch off / on. An own
@@ -73,6 +75,9 @@ async function BranchContent({ params, searchParams }: Pick<PageProps<"/branches
     external ? normalShopPct() : 25,
     can("shops.sell"),
   ]);
+  // The office picks an external shop's agent (T46); an agent never does.
+  const picksAgent = external && manages && !(await myBag());
+  const agents = picksAgent ? await loadAgents() : [];
   const seesMoney = external && (await canSeeShopMoney());
   const [bills, payments, money, today, canCollect, canCancel] = seesMoney
     ? await Promise.all([loadShopBills(shop.id), loadShopPayments(shop.id), loadShopMoney(shop.id), nepalToday(), can("cash.collect"), can("sales.cancel")])
@@ -190,12 +195,14 @@ async function BranchContent({ params, searchParams }: Pick<PageProps<"/branches
               )}
             </Row>
             <Row label={text.note}>{shop.note}</Row>
+            {external && !picksAgent && <Row label={messages.agents.pickerLabel}>{shop.agentName ?? messages.agents.noAgent}</Row>}
           </dl>
           {shop.spot && <div className="mt-3"><SpotMap spot={shop.spot} label={fill(text.mapOf, { name: shop.name })} /></div>}
         </section>
 
         {(manages || external) && (
           <div className="flex flex-col gap-4">
+            {picksAgent && <ShopAgent shopId={shop.id} agentId={shop.agentId} agents={agents} text={messages.agents} />}
             {manages && <Documents shopId={shop.id} papers={papers} mayEdit={mayEdit} text={text} />}
             {external && <PriceCredit shop={shop} normalPct={normalPct} canPrice={canPrice} canCredit={canCredit} text={text} />}
           </div>

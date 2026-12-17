@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { personNames } from "./agents";
 import { getCurrentUser } from "./auth";
 import { getMyPermissions } from "./permissions";
 import { createAdminClient } from "./supabase/admin";
@@ -34,6 +35,9 @@ export type Shop = {
   /** Paisa. Kept while credit is off, for next time. */
   creditLimit: number | null;
   creditDays: number | null;
+  /** The shop's agent now (T46); null = the office serves it. Always null for a showroom. */
+  agentId: string | null;
+  agentName: string | null;
 };
 
 type ShopRow = {
@@ -41,9 +45,10 @@ type ShopRow = {
   pan_vat: string | null; lat: number | string | null; lng: number | string | null; note: string | null;
   photo_path: string | null; is_active: boolean; location_id: string | null;
   price_pct: number | string | null; credit_on: boolean; credit_limit_paisa: number | string | null; credit_days: number | null;
+  agent_id: string | null;
 };
 
-const SHOP_COLUMNS = "id, kind, name, contact_name, phone, address, pan_vat, lat, lng, note, photo_path, is_active, location_id, price_pct, credit_on, credit_limit_paisa, credit_days";
+const SHOP_COLUMNS = "id, kind, name, contact_name, phone, address, pan_vat, lat, lng, note, photo_path, is_active, location_id, price_pct, credit_on, credit_limit_paisa, credit_days, agent_id";
 
 /** The permissions of may_see_shop_money() (T32): each reads external shops. */
 const SHOP_MONEY = ["shops.sell", "cash.collect", "shops.credit", "sales.cancel", "sales.view_all"] as const;
@@ -76,12 +81,14 @@ async function withPhotos(rows: ShopRow[]): Promise<Shop[]> {
     ? await createAdminClient().storage.from(SHOP_BUCKET).createSignedUrls(paths, 60 * 60)
     : { data: [] };
   const urls = new Map((data ?? []).map((item) => [item.path, item.signedUrl]));
+  const agents = await personNames(rows.flatMap((r) => r.agent_id ?? []));
   return rows.map((r) => ({
     id: r.id, kind: r.kind, name: r.name, contactName: r.contact_name, phone: r.phone, address: r.address, panVat: r.pan_vat,
     spot: r.lat !== null && r.lng !== null ? { lat: Number(r.lat), lng: Number(r.lng) } : null,
     note: r.note, photoUrl: urls.get(r.photo_path) || null, active: r.is_active, locationId: r.location_id,
     pricePct: r.price_pct === null ? null : Number(r.price_pct), creditOn: r.credit_on,
     creditLimit: r.credit_limit_paisa === null ? null : Number(r.credit_limit_paisa), creditDays: r.credit_days,
+    agentId: r.agent_id, agentName: r.agent_id ? agents.get(r.agent_id) ?? null : null,
   }));
 }
 

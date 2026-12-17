@@ -2721,5 +2721,33 @@
     "statusOwes": "Owes {amount}",
     "statusLate": "Late",
     "statusPaid": "Paid"
+  },
+  "agents": {
+    "switchTitle": "Agent: carries goods to shops",
+    "switchLabel": "Agent",
+    "switchText": "Gets a bag, sees only their own shops, and starts on the agent's Home.",
+    "bag": "Bag",
+    "bagPieces": "{name} · {count} pieces",
+    "shops": "Shops",
+    "shopsNone": "No shops yet",
+    "shopsCount": "{count} shops · owe {amount}",
+    "shopsOne": "1 shop · owes {amount}",
+    "offNote": "Can't switch off while the bag holds goods or they still have shops. Empty the bag and give the shops to someone else first.",
+    "fails": {
+      "bag_not_empty": "Can't switch off: the bag still holds goods. Move them back to Company with a stock transfer first.",
+      "has_shops": "Can't switch off: they still have shops. Give the shops to another agent or to the office first.",
+      "not_allowed": "You can't change this.",
+      "not_an_agent": "That person isn't an agent any more. Reload the page.",
+      "failed": "Couldn't save. Check the connection and try again."
+    },
+    "pickerLabel": "Agent",
+    "noAgent": "No agent (the office serves it)",
+    "pickerNote": "Only the office can change this. A new agent takes over from now on; old bills and payments keep the agent who made them. What the shop owes stays with the shop.",
+    "saving": "Saving…",
+    "saved": "Saved.",
+    "agentOf": "Agent: {name}",
+    "filterLabel": "Agent",
+    "everyAgent": "Every agent",
+    "noAgentFilter": "No agent"
   }
 }

@@ -4,18 +4,22 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
 import { permissionGroups } from "@/components/permission-groups";
 import { SwitchList } from "@/components/switch-list";
+import { loadAgentOf } from "@/lib/agents";
 import { getCurrentUser } from "@/lib/auth";
 import { formatDay } from "@/lib/dates";
 import { fill, messagesFor } from "@/lib/i18n";
 import { getDates } from "@/lib/i18n-server";
 import { nepalDate } from "@/lib/nepali-date";
 import { loadPermissionSetup, loadPersonSwitches } from "@/lib/permissions";
+import { loadBalances } from "@/lib/shop-bills";
 import { getStaff } from "@/lib/staff";
 import { resetPersonSwitch, setPersonSwitch } from "../../permissions/actions";
+import { rs } from "../../../suppliers/supplier-ui";
 import { updateStaff } from "../actions";
 import { LoginCard } from "../login-card";
 import { StaffForm } from "../staff-form";
 import { BackLink, NoAccess, RoleLabel, StatusBadge } from "../staff-ui";
+import { AgentCard } from "./agent-card";
 
 // One staff member: details and role, their login, and their own permission
 // switches (T6 layer 3: Manager A ≠ Manager B).
@@ -30,7 +34,7 @@ export default function StaffMemberPage({ params }: PageProps<"/settings/staff/[
 
 async function StaffMemberContent({ params }: Pick<PageProps<"/settings/staff/[id]">, "params">) {
   const [{ id }, me, dates] = await Promise.all([params, getCurrentUser(), getDates()]);
-  const { staff: text, permissions: ptext } = messagesFor(dates.lang);
+  const { staff: text, permissions: ptext, agents: atext } = messagesFor(dates.lang);
 
   if (me.role !== "super_admin") {
     return (
@@ -44,9 +48,14 @@ async function StaffMemberContent({ params }: Pick<PageProps<"/settings/staff/[i
   const [member, setup] = await Promise.all([getStaff(id), loadPermissionSetup()]);
   if (!member) notFound();
   const isStaff = member.role !== "super_admin";
-  const switches = isStaff
-    ? await loadPersonSwitches({ id: member.id, roleId: member.roleId, isActive: member.isActive, isSuperAdmin: false }, setup)
-    : [];
+  const [switches, agent] = isStaff
+    ? await Promise.all([
+      loadPersonSwitches({ id: member.id, roleId: member.roleId, isActive: member.isActive, isSuperAdmin: false }, setup),
+      loadAgentOf(member.id),
+    ])
+    : [[], null];
+  const balances = agent?.shopIds.length ? await loadBalances() : null;
+  const owes = agent?.shopIds.reduce((sum, id) => sum + (balances?.get(id)?.owes ?? 0), 0) ?? 0;
 
   const offDate = member.switchedOffAt ? formatDay(nepalDate(new Date(member.switchedOffAt)), dates) : null;
   const roleName = member.roleName ?? text.noRole;
@@ -88,6 +97,15 @@ async function StaffMemberContent({ params }: Pick<PageProps<"/settings/staff/[i
           text={text}
         />
         <LoginCard member={member} isMe={member.id === me.id} offDate={offDate} text={text} />
+        {isStaff && (
+          <AgentCard
+            key={agent?.bag.id ?? "off"}
+            profileId={member.id}
+            bag={agent?.bag ?? null}
+            shops={agent ? { count: agent.shopIds.length, owes: rs(owes) } : null}
+            text={atext}
+          />
+        )}
 
         <section className="rounded-card bg-surface p-5 shadow-card md:p-6 lg:col-span-2">
           <h2 className="flex items-center gap-2 text-heading">

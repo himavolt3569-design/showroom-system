@@ -18,6 +18,7 @@ export async function clearTestRows(db: SupabaseClient) {
   await closeTestCounts(db, ids);
   await emptyTestStock(db, ids);
   await clearTestShops(db);
+  await clearTestAgents(db);
   await db.from("products").update(gone).ilike("name", "E2E %").is("deleted_at", null);
   if (ids.length) await db.from("products").update(gone).in("category_id", ids).is("deleted_at", null);
   await db.from("sub_categories").update(gone).ilike("name", "E2E %").is("deleted_at", null);
@@ -47,11 +48,38 @@ async function clearTestShops(db: SupabaseClient) {
       if (error) console.warn(`Couldn't cancel test ${table}: ${error.message}`);
     }
   }
+  // Agents (T46): no test shop keeps one, switched on or off.
+  await db.from("shops").update({ agent_id: null }).ilike("name", "E2E %").not("agent_id", "is", null);
   const { data: shops } = await db.from("shops").update({ is_active: false }).ilike("name", "E2E %").eq("is_active", true).select("location_id");
   const places = ((shops ?? []) as { location_id: string | null }[]).flatMap((s) => s.location_id ?? []);
   if (!places.length) return;
   const { error } = await db.from("locations").update({ deleted_at: new Date().toISOString() }).in("id", places);
   if (error) console.warn(`Couldn't switch off test showrooms: ${error.message}`);
+}
+
+/**
+ * Test agents (T46): an "E2E …" person's bag is emptied with an "out" line
+ * per pile ("E2E cleanup"), their shops are given back to the office, and the
+ * bag is switched off (never deleted), as set_agent() would. The other tests
+ * expect one place.
+ */
+async function clearTestAgents(db: SupabaseClient) {
+  const { data: people } = await db.from("profiles").select("id").ilike("full_name", "E2E %");
+  const ids = ((people ?? []) as { id: string }[]).map((p) => p.id);
+  if (!ids.length) return;
+  const { data: bags } = await db.from("locations").select("id").in("agent_id", ids).is("deleted_at", null);
+  const bagIds = ((bags ?? []) as { id: string }[]).map((b) => b.id);
+  if (!bagIds.length) return;
+  const { data: piles } = await db.from("stock_on_hand").select("location_id, variant_id, batch_id, qty").in("location_id", bagIds).gt("qty", 0);
+  for (const p of (piles ?? []) as { location_id: string; variant_id: string; batch_id: string | null; qty: number }[]) {
+    const { error } = await db.from("stock_movements").insert({
+      location_id: p.location_id, variant_id: p.variant_id, batch_id: p.batch_id, qty: -p.qty, kind: "out", reason: "other", note: "E2E cleanup",
+    });
+    if (error) console.warn(`Couldn't empty a test bag: ${error.message}`);
+  }
+  await db.from("shops").update({ agent_id: null }).in("agent_id", ids);
+  const { error } = await db.from("locations").update({ deleted_at: new Date().toISOString() }).in("id", bagIds);
+  if (error) console.warn(`Couldn't switch off test bags: ${error.message}`);
 }
 
 /**

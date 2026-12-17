@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
 import { NumberCard } from "@/components/number-card";
+import { loadAgents, myBag } from "@/lib/agents";
 import { fill, messagesFor } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
@@ -18,6 +19,7 @@ import { KIND_ICON, ShopClosed } from "./shop-ui";
 // (T26). Behind "Add and edit shops"; people who work with shops' money see
 // external shops only, with no Add (T34). People who may see shops' money
 // also get the Owes us column and the Shops owe us card (?show=owing, T37).
+// The office can list one agent's shops, or those with none (?agent=, T46).
 
 export default function BranchesPage({ searchParams }: PageProps<"/branches">) {
   return (
@@ -29,7 +31,7 @@ export default function BranchesPage({ searchParams }: PageProps<"/branches">) {
 
 async function BranchesContent({ searchParams }: Pick<PageProps<"/branches">, "searchParams">) {
   const [lang, params, allowed, manages, seesMoney] = await Promise.all([getLang(), searchParams, canSeeShops(), can("shops.manage"), canSeeShopMoney()]);
-  const text = messagesFor(lang).branches;
+  const { branches: text, agents: agentText } = messagesFor(lang);
 
   const header = (
     <div className="mt-2 mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -47,12 +49,20 @@ async function BranchesContent({ searchParams }: Pick<PageProps<"/branches">, "s
   );
   if (!allowed) return <>{header}<ShopClosed why={text.noAccess} /></>;
 
-  const [shops, balances] = await Promise.all([loadShops(), seesMoney ? loadBalances() : null]);
+  const [all, balances, bag] = await Promise.all([loadShops(), seesMoney ? loadBalances() : null, myBag()]);
+  // An agent's list is already only his shops (the database's rule): no filter for him.
+  const agents = bag ? [] : await loadAgents();
+  const agent = typeof params.agent === "string" && (params.agent === "none" || agents.some((a) => a.id === params.agent)) ? params.agent : "";
+  const shops = agent ? all.filter((s) => s.kind === "external" && s.agentId === (agent === "none" ? null : agent)) : all;
+  const agentFilter = agents.length ? {
+    value: agent,
+    options: [{ value: "", label: agentText.everyAgent }, ...agents.map((a) => ({ value: a.id, label: a.name })), { value: "none", label: agentText.noAgentFilter }],
+  } : null;
   const show = params.show === "showroom" || params.show === "external" || (balances && params.show === "owing") ? params.show : null;
   const owing = (id: string) => (balances?.get(id)?.owes ?? 0) > 0;
-  const all = [...(balances?.values() ?? [])];
-  const owesTotal = all.reduce((sum, m) => sum + m.owes, 0);
-  const lateTotal = all.reduce((sum, m) => sum + m.late, 0);
+  const money = [...(balances?.values() ?? [])];
+  const owesTotal = money.reduce((sum, m) => sum + m.owes, 0);
+  const lateTotal = money.reduce((sum, m) => sum + m.late, 0);
   const off = shops.filter((s) => !s.active).length;
   const card = (kind: "showroom" | "external") => ({
     icon: KIND_ICON[kind],
@@ -89,6 +99,8 @@ async function BranchesContent({ searchParams }: Pick<PageProps<"/branches">, "s
         title={text.titles[show ?? "all"]}
         empty={show ? text.noneOfKind : text.none}
         text={text}
+        agentText={agentText}
+        agentFilter={agentFilter}
       />
     </>
   );

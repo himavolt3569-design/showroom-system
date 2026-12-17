@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { agentFail, myBag, type AgentResult } from "@/lib/agents";
 import { can } from "@/lib/permissions";
 import { SHOP_METHODS, type ShopMethod } from "@/lib/shop-bill-rules";
 import { isUuid } from "@/lib/staff";
@@ -112,5 +113,21 @@ export async function cancelShopPayment(id: string, reason: string): Promise<Sho
   const { error } = await supabase.rpc("cancel_shop_payment", { p_id: id, p_reason: why });
   if (error) return fail("cancelShopPayment", error);
   revalidatePath("/branches", "layout");
+  return { ok: true };
+}
+
+/**
+ * An external shop's agent (T46); null = no agent, the office serves it.
+ * "Add and edit shops", never an agent: set_shop_agent() checks both again.
+ * Old bills and payments keep the agent who made them.
+ */
+export async function setShopAgent(shopId: string, agentId: string | null): Promise<AgentResult> {
+  if (!isUuid(shopId) || (agentId !== null && !isUuid(agentId))) return { ok: false, problem: "not_allowed" };
+  if (!(await can("shops.manage")) || (await myBag())) return { ok: false, problem: "not_allowed" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_shop_agent", { p_shop: shopId, p_agent: agentId });
+  if (error) return agentFail("setShopAgent", error);
+  revalidatePath("/branches", "layout");
+  revalidatePath("/settings/staff", "layout");
   return { ok: true };
 }
