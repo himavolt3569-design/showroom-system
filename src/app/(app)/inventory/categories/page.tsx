@@ -125,7 +125,7 @@ async function CategoriesContent({ searchParams }: Pick<PageProps<"/inventory/ca
           )}
           {canEdit && withoutPhoto > 0 && <FindMissingPhotos count={withoutPhoto} text={text} />}
 
-          <div className="mt-4 grid items-start gap-4 lg:grid-cols-[335fr_953fr]">
+          <div className="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-[335fr_953fr]">
             <section className="rounded-card bg-surface px-4 py-3.5 shadow-card">
               <h2 className="flex items-center gap-2 text-heading">
                 <SlidersHorizontal size={22} strokeWidth={1.9} aria-hidden="true" className="text-green" />

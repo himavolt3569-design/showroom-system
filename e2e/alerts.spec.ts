@@ -138,7 +138,8 @@ test("a click opens the place's low stock and marks it read; Mark all read clear
   ({ bell, panel } = await openBell(page));
   await expect(ours(panel).getByText("Not read yet")).toHaveCount(0);
   const markAll = panel.getByRole("button", { name: "Mark all read" });
-  if (await markAll.isVisible()) await markAll.click();
+  // The save runs in the background: wait for it, or the reload below cancels it.
+  if (await markAll.isVisible()) await Promise.all([page.waitForResponse((r) => !!r.request().headers()["next-action"] && (r.request().postData() ?? "").includes("[[")) /* the save sends the keys */, markAll.click()]);
   await expect(panel.getByText("Not read yet")).toHaveCount(0);
   await expect(bell).toHaveAccessibleName("Notifications");
   await page.reload();

@@ -58,12 +58,15 @@ function LiveBell({ alerts: fromPage, text, dates, id }: Props) {
   }
   const panel = useRef<HTMLDivElement>(null);
   const busy = useRef(false);
+  // Marked read here: a refresh that was already on its way mustn't show them unread again.
+  const readHere = useRef(new Set<string>());
 
   const refresh = useCallback(async () => {
     if (busy.current) return;
     busy.current = true;
     try {
-      setAlerts(await refreshAlerts());
+      const fresh = await refreshAlerts();
+      setAlerts(fresh.map((a) => (readHere.current.has(a.key) ? { ...a, read: true } : a)));
     } catch {
       // Offline or the server is busy: keep what is shown; the next try fixes it.
     } finally {
@@ -90,6 +93,7 @@ function LiveBell({ alerts: fromPage, text, dates, id }: Props) {
   const markRead = (keys: string[]) => {
     if (keys.length === 0) return;
     const set = new Set(keys);
+    for (const k of keys) readHere.current.add(k);
     setAlerts((list) => list.map((a) => (set.has(a.key) ? { ...a, read: true } : a)));
     void markAlertsRead(keys);
   };
