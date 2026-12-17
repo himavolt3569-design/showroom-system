@@ -6,7 +6,7 @@ Phase 1's list is [todo.md](todo.md). After each task the developer clicks throu
 
 1. **Part 1: shops and showrooms.** Done and live (below).
 2. **A. Selling to shops:** shop prices, Bill + Delivery Slip, credit for each shop, payments, what each shop owes. **Next.**
-3. **B. Agents:** logins that show only their own shops, loading the bag, bills and payments on the phone, returning goods. **Design, drawings and plan approved 2026-12-17; T45 built; T46 next.**
+3. **B. Agents:** logins that show only their own shops, loading the bag, bills and payments on the phone, returning goods. **Design, drawings and plan approved 2026-12-17; T45 and T46 built and committed; T47 next.**
 4. **C. Agent money:** cash hand-over confirmed by the office, commission, mismatch warnings. No real agent starts before this is live.
 5. Later, order not agreed: routes and visit days, shop logins with "I received it", returns from shops, agent and shop dashboards, offline.
 
@@ -17,8 +17,8 @@ Each step gets its own design, drawings and plan, and goes live by itself. What 
 - [x] **Design** [approved by the developer, 2026-12-17](../docs/superpowers/specs/2026-12-17-agents-design.md)
 - [x] **Drawings** [approved 2026-12-17](https://claude.ai/artifact/Rrmegt8qqi6FeAzs4ckzYV)
 - [x] **Plan** [approved 2026-12-17](../docs/superpowers/plans/2026-12-17-agents.md)
-- [x] **T45. Agents in the database.** (built 2026-12-17: 1159 PGlite checks pass; commit and test-database push wait for the developer) Done when the PGlite checks show Ram sees only his shops and bag, sells only from his bag, and office calls are unchanged.
-- [ ] **T46. The office makes agents and gives them shops.** Done when Prem Sir switches someone to agent, a bag appears, and a shop gets an agent.
+- [x] **T45. Agents in the database.** (done 2026-12-17: 1159 PGlite checks pass; committed; on the test database) Done when the PGlite checks show Ram sees only his shops and bag, sells only from his bag, and office calls are unchanged.
+- [x] **T46. The office makes agents and gives them shops.** (done 2026-12-17, `85ad4f2`: 30 browser tests pass) Done when Prem Sir switches someone to agent, a bag appears, and a shop gets an agent.
 - [ ] **T47. The agent's bill and payments.** Done when an agent sells 10 Harpic from his bag, part baki, takes a payment, and can't open another agent's shop.
 - [ ] **T48. The agent's Home and menu.** Done when an agent lands on My bag, My shops and Today, and sees only his menu.
 - [ ] **T49. Check everything and go live.** Done when all tests pass, both guides have an "Agents" part, and the live site has it. No real agent works before step C is live.
