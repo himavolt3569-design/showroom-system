@@ -2,7 +2,7 @@
 
 import { ChevronRight, Search } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useSearchText } from "@/lib/use-search-text";
 import { nameKey } from "@/lib/catalog-rules";
 import { fill, type Messages } from "@/lib/i18n";
 import type { Supplier } from "@/lib/purchases";
@@ -14,7 +14,7 @@ import { BalanceText, SupplierPhoto } from "./supplier-ui";
 type Text = Messages["suppliers"];
 
 export function SupplierList({ suppliers, title, empty, text }: { suppliers: Supplier[]; title: string; empty: string; text: Text }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useSearchText();
   const key = nameKey(query);
   const shown = key
     ? suppliers.filter((s) => [s.name, s.phone ?? "", s.panVat ?? "", s.contactName ?? "", s.address ?? ""].some((v) => nameKey(v).includes(key)))

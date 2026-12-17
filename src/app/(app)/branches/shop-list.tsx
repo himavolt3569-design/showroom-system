@@ -2,7 +2,7 @@
 
 import { ChevronRight, Search } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useSearchText } from "@/lib/use-search-text";
 import { nameKey } from "@/lib/catalog-rules";
 import { fill, type Messages } from "@/lib/i18n";
 import type { ShopMoney } from "@/lib/shop-bill-rules";
@@ -19,7 +19,7 @@ const shopHref = (id: string) => `/branches/${id}`;
 export function ShopList({ shops, balances, title, empty, text }: {
   shops: Shop[]; balances: Record<string, ShopMoney> | null; title: string; empty: string; text: Messages["branches"];
 }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useSearchText();
   const key = nameKey(query);
   const shown = key ? shops.filter((s) => [s.name, s.contactName ?? "", s.phone ?? ""].some((v) => nameKey(v).includes(key))) : shops;
 

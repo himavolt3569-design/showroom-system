@@ -4,6 +4,7 @@ import { ArrowDownToLine, ArrowUpFromLine, Barcode, ChevronRight, CircleAlert, C
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
+import { useSearchText } from "@/lib/use-search-text";
 import { Select } from "@/components/select";
 import { nameKey } from "@/lib/catalog-rules";
 import { formatDay, type Dates } from "@/lib/dates";
@@ -310,7 +311,7 @@ function StockList({ sizes, piles, canMove, canOpen, canPrint, title, onPick, te
   sizes: StockSize[]; piles: StockPile[]; canMove: boolean; canOpen: boolean; canPrint: boolean; title: string;
   onPick: (kind: Kind, variantId: string) => void; text: Text;
 }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useSearchText();
   const key = nameKey(query);
   const shown = key
     ? sizes.filter((s) => [s.productName, s.productCode, s.variantCode, s.size ?? "", s.categoryName].some((v) => nameKey(v).includes(key)))

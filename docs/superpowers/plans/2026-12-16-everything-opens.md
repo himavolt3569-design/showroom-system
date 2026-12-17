@@ -126,11 +126,11 @@
 **Interfaces:**
 - Produces: `useSearchText(): [string, (text: string) => void]` — starts from `?q=` (`useSearchParams`), and on change writes `q` with `window.history.replaceState` (kept, other params untouched; empty text removes `q`). Filtering stays in the browser as today.
 
-- [ ] **Step 1: Failing browser test** `search survives Back on Products, Stock, Suppliers and Branches`: for each list type a word that matches one `E2E` row, open that row, press Back → the box still holds the word and the list is still narrowed. Plus: open `/suppliers?q=E2E` directly → the box is filled.
-- [ ] **Step 2: Run** — FAIL (the boxes come back empty).
-- [ ] **Step 3: Write `useSearchText`** and swap each list's `useState("")` for it. No debounce: `replaceState` adds no history entry.
-- [ ] **Step 4: Run** lint, `tsc`, `pnpm test`, `pnpm test:e2e e2e/everything-opens.spec.ts e2e/product-list.spec.ts e2e/stock.spec.ts e2e/purchases.spec.ts e2e/branches.spec.ts` — all pass.
-- [ ] **Step 5: Screenshots; commit on OK:** `feat: Back keeps the search on every list`.
+- [x] **Step 1: Failing browser test** `search survives Back on Products, Stock, Suppliers and Branches`: for each list type a word that matches one `E2E` row, open that row, press Back → the box still holds the word and the list is still narrowed. Plus: open `/suppliers?q=E2E` directly → the box is filled.
+- [x] **Step 2: Run** — FAIL (the boxes come back empty).
+- [x] **Step 3: Write `useSearchText`** and swap each list's `useState("")` for it. No debounce: `replaceState` adds no history entry.
+- [x] **Step 4: Run** lint, `tsc`, `pnpm test`, `pnpm test:e2e e2e/everything-opens.spec.ts e2e/product-list.spec.ts e2e/stock.spec.ts e2e/purchases.spec.ts e2e/branches.spec.ts` — all pass.
+- [x] **Step 5: Screenshots; commit on OK:** `feat: Back keeps the search on every list`.
 
 ### Task T44: Full check, guide, and going live
 

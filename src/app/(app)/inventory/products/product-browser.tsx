@@ -3,7 +3,8 @@
 import { ChevronRight, LayoutGrid, List, Package, Pencil, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
+import { useSearchText } from "@/lib/use-search-text";
 import { Select, type SelectOption } from "@/components/select";
 import { fill, type Messages } from "@/lib/i18n";
 import { filtersHref, type ProductFilters } from "@/lib/product-filters";
@@ -32,7 +33,7 @@ export function ProductBrowser({ products, filters, brands, canEdit, filtered, r
   catalog: Messages["catalog"];
 }) {
   const router = useRouter();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useSearchText();
   const shown = searchProducts(products, query);
   const list = filters.view === "list";
 

@@ -407,3 +407,75 @@ test.describe("T42: cards that filter and cards that open", () => {
     await expect(main.getByRole("link", { name: new RegExp(`^${stocked}`) }).first()).toBeVisible();
   });
 });
+
+// ---------------------------------------------------------------- T43
+
+// T43: the search boxes on Products, Stock, Suppliers and Branches keep their
+// text in ?q=, so Back from a row returns to the same searched list.
+
+test.describe("T43: Back keeps the search", () => {
+  const supplier = `E2E Opens Supplier ${suffix}`;
+  const otherSupplier = `E2E Opens Vendor ${suffix}`;
+  const kirana = `E2E Opens Kirana ${suffix}`;
+  let companyId = "";
+  let suppliersWereOn = false;
+
+  test.beforeAll(async () => {
+    const { data: company } = await db.from("locations").select("id").eq("is_default", true).single<{ id: string }>();
+    companyId = company!.id;
+    // Suppliers shows only when switched on (Settings → General); put back as it was after.
+    const { data: settings } = await db.from("company_settings").select("suppliers_on").single<{ suppliers_on: boolean }>();
+    suppliersWereOn = Boolean(settings?.suppliers_on);
+    await db.from("company_settings").update({ suppliers_on: true }).eq("id", true);
+    const { error } = await db.from("suppliers").insert([{ name: supplier }, { name: otherSupplier }]);
+    if (error) throw new Error(error.message);
+    const { error: shopError } = await db.from("shops").insert({
+      kind: "external", name: kirana, contact_name: "Sita Sharma", phone: "9800000004", price_pct: 25, credit_on: false,
+    });
+    if (shopError) throw new Error(shopError.message);
+  });
+  test.afterAll(async () => {
+    await db.from("company_settings").update({ suppliers_on: suppliersWereOn }).eq("id", true);
+  });
+
+  /** Types `word` in the list's search box, opens `row`, presses Back: the box and the list are as they were. */
+  async function searchOpenBack(page: Page, path: string, word: string, row: string, hidden: string) {
+    // The searched list: the innermost section holding the box (Products also has a Stock alerts card).
+    const list = page.getByRole("main").locator("section:has(input[type=search])").last();
+    const box = list.getByRole("searchbox").filter({ visible: true });
+    const rows = (name: string) => list.getByRole("link", { name: new RegExp(`\\b${name}\\b`) }).filter({ visible: true });
+    await page.goto(path);
+    await box.fill(word);
+    await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(word);
+    await expect(rows(hidden)).toHaveCount(0);
+    const before = page.url();
+    await rows(row).first().click();
+    await expect(page).not.toHaveURL(before);
+    await page.goBack();
+    await expect(page).toHaveURL(before);
+    await expect(box).toHaveValue(word);
+    await expect(rows(row).first()).toBeVisible();
+    await expect(rows(hidden)).toHaveCount(0);
+  }
+
+  test("search survives Back on Products, Stock, Suppliers and Branches", async ({ page }) => {
+    await logInAsAdmin(page);
+    await searchOpenBack(page, "/inventory/products", `Stocked ${suffix}`, stocked, product);
+    await searchOpenBack(page, `/inventory/stock?place=${companyId}`, `Stocked ${suffix}`, stocked, product);
+    // The place stays in the address beside the search.
+    expect(new URL(page.url()).searchParams.get("place")).toBe(companyId);
+    await searchOpenBack(page, "/suppliers", `Supplier ${suffix}`, supplier, otherSupplier);
+    await searchOpenBack(page, "/branches", `Kirana ${suffix}`, kirana, showroom);
+  });
+
+  test("a search in the address fills the box", async ({ page }) => {
+    await logInAsAdmin(page);
+    await page.goto(`/suppliers?q=${encodeURIComponent(`Vendor ${suffix}`)}`);
+    await expect(page.getByRole("main").getByRole("searchbox").filter({ visible: true }).first()).toHaveValue(`Vendor ${suffix}`);
+    await expect(visible(page, otherSupplier).first()).toBeVisible();
+    await expect(visible(page, supplier)).toHaveCount(0);
+    // Clearing the box takes q out of the address.
+    await page.getByRole("main").getByRole("searchbox").filter({ visible: true }).first().fill("");
+    await expect.poll(() => new URL(page.url()).searchParams.has("q")).toBe(false);
+  });
+});
