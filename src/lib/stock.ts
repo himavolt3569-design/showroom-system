@@ -19,7 +19,7 @@ import { warnIfCut } from "./supabase/max-rows";
 export type Place = {
   id: string;
   name: string;
-  kind: "warehouse" | "showroom" | "shop";
+  kind: "warehouse" | "showroom" | "shop" | "bag";
   isDefault: boolean;
   /** It sells at the counter (T23). */
   sellingOn: boolean;

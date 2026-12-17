@@ -1,4 +1,4 @@
-// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a, T23b, T23c, T24, T25, T14, T18, T19, T20, T21, T27, T32, T33 and T38 add their own). Docker is not
+// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a, T23b, T23c, T24, T25, T14, T18, T19, T20, T21, T27, T32, T33, T38, T41 and T45 add their own). Docker is not
 // running here, so migrations are tested on PGlite instead of `supabase start`.
 //   cd <scratch folder> && npm i @electric-sql/pglite@0.3
 //   cp <repo>/supabase/checks/pglite-run.mjs . && node pglite-run.mjs <repo>/supabase/migrations
@@ -2205,7 +2205,7 @@ await check("shops: who may add, change and see them", async ({ q, err }) => {
   await switchShop(q, "admin", ex, false);
   ok("manager can't switch on", /not_allowed/.test((await trySwitch(err, "manager", ex, true)) ?? ""));
   await makeAgent(q);
-  ok("an agent: not until part 5", (await q("accountant", `select public.has_permission('shops.manage') as v`))[0].v === false);
+  ok("an agent: yes since step B (T45)", (await q("accountant", `select public.has_permission('shops.manage') as v`))[0].v === true);
   ok("the permission is in use now", (await q(null, `select phase from public.permissions where key = 'shops.manage'`))[0].phase === 1);
   for (const sql of [`insert into public.shops (kind, name) values ('showroom', 'X')`, `update public.shops set is_active = false`, `update public.shops set name = 'X'`, `delete from public.shops`]) {
     ok(`only through the functions: ${sql}`, /permission denied/.test((await err("admin", sql)) ?? ""));
@@ -2383,16 +2383,16 @@ await check("shop prices: the two new permissions, and who has them", async ({ q
   const has = async (who, key) => (await q(null, `select public.has_permission_for($1, $2) as v`, [U[who], key]))[0].v;
   const roles = async (key) => (await q(null, `select r.name from public.role_permissions rp join public.roles r on r.id = rp.role_id
     where rp.permission_key = $1 and rp.allowed order by r.name`, [key])).map((r) => r.name).join();
-  ok("Sell to shops: Manager", (await roles("shops.sell")) === "Manager", await roles("shops.sell"));
+  ok("Sell to shops: Manager, and the Agent since T45", (await roles("shops.sell")) === "Agent,Manager", await roles("shops.sell"));
   ok("Manage shop credit: nobody", (await roles("shops.credit")) === "", await roles("shops.credit"));
-  ok("Collect cash: not the Agent any more", (await roles("cash.collect")) === "Accountant,Manager", await roles("cash.collect"));
+  ok("Collect cash: the Agent again since T45", (await roles("cash.collect")) === "Accountant,Agent,Manager", await roles("cash.collect"));
   ok("a row for every role", (await q(null, `select count(*)::int as n from public.role_permissions where permission_key in ('shops.sell', 'shops.credit')`))[0].n === 10);
   ok("switch rows for everyone", (await q(null, `select count(*)::int as n from public.feature_switches where permission_key in ('shops.sell', 'shops.credit') and is_on`))[0].n === 2);
   ok("manager sells to shops, no credit", (await has("manager", "shops.sell")) && !(await has("manager", "shops.credit")));
   ok("accountant collects cash", await has("accountant", "cash.collect"));
   ok("Super Admin has both", (await has("admin", "shops.sell")) && (await has("admin", "shops.credit")));
   await makeAgent(q);
-  for (const key of ["shops.sell", "shops.credit", "cash.collect"]) ok(`an agent: no ${key}`, !(await has("accountant", key)));
+  for (const [key, yes] of [["shops.sell", true], ["shops.credit", false], ["cash.collect", true]]) ok(`an agent (T45): ${key} ${yes}`, (await has("accountant", key)) === yes);
 });
 
 await check("shop prices: who may set them", async ({ q, err }) => {
@@ -2933,5 +2933,232 @@ await check("stock_movement_list for one product (T41)", async ({ q }) => {
   ok("anon can't call it", (await q(null, `select has_function_privilege('anon', 'public.stock_movement_list(integer, uuid, uuid)', 'execute') as v`))[0].v === false);
 });
 
+
+// ---------------------------------------------------------------- T45 agents, their bags and their shops
+
+U.ram = "00000000-0000-4000-8000-000000000045";
+U.shyam = "00000000-0000-4000-8000-000000000046";
+const setAgentSql = `select public.set_agent($1, $2) as id`;
+const setShopAgentSql = `select public.set_shop_agent($1, $2)`;
+/**
+ * Agents Ram and Shyam (Agent role, each switched on), Sharma Kirana (Ram's,
+ * credit Rs 20,000), Gita Store (Shyam's), Hari Store (no agent), 40 Harpic 1L
+ * in Company and 20 of them in Ram's bag.
+ */
+const agentsSetup = async (q) => {
+  for (const [who, name] of [["ram", "Ram Thapa"], ["shyam", "Shyam KC"]]) {
+    await q(null, `insert into auth.users (id, email) values ($1, $2)`, [U[who], `${who}@t.test`]);
+    await q(null, `insert into public.profiles (id, full_name, email, role_id) values ($1, $2, $3, $4)`, [U[who], name, `${who}@t.test`, await role("Agent")]);
+  }
+  const ramBag = (await q("admin", setAgentSql, [U.ram, true]))[0].id;
+  const shyamBag = (await q("admin", setAgentSql, [U.shyam, true]))[0].id;
+  const { shop: sharma, place } = await shopSetup(q);
+  const gita = await saveShop(q, "admin", { ...EX, name: "Gita Store", phone: "9841000001" });
+  const hari = await saveShop(q, "admin", { ...EX, name: "Hari Store", phone: "9841000002" });
+  await q("admin", setCredit, [gita, true, 2000000, 30]);
+  await q("admin", setCredit, [hari, true, 2000000, 30]);
+  await q("admin", setShopAgentSql, [sharma, U.ram]);
+  await q("admin", setShopAgentSql, [gita, U.shyam]);
+  await transfer(q, "store", { from_location_id: place, to_location_id: ramBag, items: [{ variant_id: S2, batch_id: B2, qty: 20 }] });
+  return { ramBag, shyamBag, sharma, gita, hari, place };
+};
+
+await check("agents: switching someone on makes his bag; once; only Super Admin", async ({ q, err }) => {
+  const { ramBag, shyamBag } = await agentsSetup(q);
+  const bag = (await q(null, `select * from public.locations where id = $1`, [ramBag]))[0];
+  ok("Ram Thapa's bag, a bag, his, never selling", bag?.name === "Ram Thapa's bag" && bag.kind === "bag" && bag.agent_id === U.ram
+    && bag.selling_on === false && bag.deleted_at === null, JSON.stringify(bag));
+  ok("on again: the same bag", (await q("admin", setAgentSql, [U.ram, true]))[0].id === ramBag);
+  ok("two agents, two bags", ramBag !== shyamBag);
+  ok("my_bag: Ram's", (await q("ram", `select public.my_bag() as b`))[0].b === ramBag);
+  ok("my_bag: none for the Manager", (await q("manager", `select public.my_bag() as b`))[0].b === null);
+  ok("a Manager can't make an agent", (await err("manager", setAgentSql, [U.store, true]))?.includes("not_allowed"));
+  ok("Super Admin can't be an agent", (await err("admin", setAgentSql, [U.admin, true]))?.includes("not_allowed"));
+  ok("a bag never sells at the counter", (await err("admin", `update public.locations set selling_on = true where id = $1`, [ramBag])) !== null);
+  ok("only bags have an agent", (await err(null, `update public.locations set agent_id = $1 where is_default`, [U.ram])) !== null);
+  const log = await q(null, `select 1 from public.audit_log where table_name = 'locations' and row_key ->> 'id' = $1::text and action = 'insert' and actor_id = $2`, [ramBag, U.admin]);
+  ok("the change log says who made the bag", log.length === 1);
+});
+
+await check("agents: Ram sees only his own shops, their bills, payments and papers", async ({ q }) => {
+  const { sharma, gita, hari } = await agentsSetup(q);
+  const own = await shopBill(q, "ram", sharma, { qty: 2, total: 30000, pay: [{ method: "cash", amount_paisa: 10000 }] });
+  const g = await shopBill(q, "manager", gita, { qty: 2, total: 30000, pay: [{ method: "cash", amount_paisa: 10000 }] });
+  await shopBill(q, "manager", hari, { qty: 1, total: 15000 });
+  await q("admin", `insert into public.shop_documents (shop_id, name, path) values ($1, 'PAN', $2)`, [gita, `${gita}/1.webp`]);
+  await q("admin", `insert into public.shop_documents (shop_id, name, path) values ($1, 'PAN', $2)`, [sharma, `${sharma}/1.webp`]);
+  const shops = await q("ram", `select id from public.shops`);
+  ok("shops: only Sharma", shops.length === 1 && shops[0].id === sharma, JSON.stringify(shops));
+  const bills = await q("ram", `select id from public.sales where shop_id is not null`);
+  ok("shop bills: only his", bills.length === 1 && bills[0].id === own.id, JSON.stringify(bills));
+  ok("Gita's bill's items: none", (await q("ram", `select 1 from public.sale_items where sale_id = $1`, [g.id])).length === 0);
+  const pays = await q("ram", `select shop_id from public.shop_payments`);
+  ok("payments: only Sharma's", pays.length === 1 && pays[0].shop_id === sharma, JSON.stringify(pays));
+  const bal = await q("ram", `select shop_id from public.shop_balances()`);
+  ok("shop_balances: only Sharma", bal.length === 1 && bal[0].shop_id === sharma, JSON.stringify(bal));
+  ok("shop_balances(Gita): nothing", (await q("ram", `select 1 from public.shop_balances($1)`, [gita])).length === 0);
+  const bb = await q("ram", `select shop_id from public.shop_bill_balances()`);
+  ok("shop_bill_balances: only Sharma's", bb.length === 1 && bb[0].shop_id === sharma, JSON.stringify(bb));
+  ok("shop_bill_items(Gita): nothing", (await q("ram", `select 1 from public.shop_bill_items($1)`, [gita])).length === 0);
+  const docs = await q("ram", `select shop_id from public.shop_documents`);
+  ok("papers: only Sharma's", docs.length === 1 && docs[0].shop_id === sharma, JSON.stringify(docs));
+  ok("can't add a paper to Gita", (await q("ram", `select public.may_edit_shop($1) as v`, [gita]))[0].v === false
+    && (await q("ram", `select public.may_edit_shop($1) as v`, [sharma]))[0].v === true);
+  ok("may_see_shop", (await q("ram", `select public.may_see_shop($1) as a, public.may_see_shop($2) as b, public.may_see_shop($3) as c`, [sharma, gita, hari]))
+    .every((r) => r.a === true && r.b === false && r.c === false));
+  // The office, as before.
+  ok("the Manager reads all three shops", (await q("manager", `select id from public.shops where id in ($1, $2, $3)`, [sharma, gita, hari])).length === 3);
+  ok("the Manager reads all three bills", (await q("manager", `select id from public.sales where shop_id is not null`)).length === 3);
+  ok("the Manager's balances: all three", (await q("manager", `select shop_id from public.shop_balances() where shop_id in ($1, $2, $3)`, [sharma, gita, hari])).length === 3);
+  ok("may_see_shop: true for the office", (await q("manager", `select public.may_see_shop($1) as v`, [gita]))[0].v === true);
+});
+
+await check("agents: Ram sees only his bag's stock", async ({ q, err }) => {
+  const { ramBag, place } = await agentsSetup(q);
+  await grant(q, "ram", "stock.view");
+  const lines = await q("ram", `select location_id from public.stock_movements`);
+  ok("stock lines: only his bag", lines.length === 1 && lines[0].location_id === ramBag, JSON.stringify(lines));
+  const list = await q("ram", `select location_id from public.stock_movement_list(50)`);
+  ok("stock_movement_list: only his bag", list.length === 1 && list[0].location_id === ramBag, JSON.stringify(list));
+  ok("stock_movement_list at Company: nothing", (await q("ram", `select 1 from public.stock_movement_list(50, $1)`, [place])).length === 0);
+  const sizes = await q("ram", `select on_hand from public.stock_sizes($1) where variant_id = $2`, [place, S2]);
+  ok("stock_sizes at Company: his bag's numbers", sizes.length === 1 && Number(sizes[0].on_hand) === 20, JSON.stringify(sizes));
+  const all = await q("ram", `select on_hand from public.stock_sizes(null, true) where variant_id = $1`, [S2]);
+  ok("stock_sizes everywhere: his bag's numbers", Number(all[0]?.on_hand) === 20, JSON.stringify(all));
+  const piles = await q("ram", `select qty from public.stock_piles($1) where variant_id = $2 and batch_id = $3`, [place, S2, B2]);
+  ok("stock_piles at Company: his bag's", Number(piles[0]?.qty) === 20, JSON.stringify(piles));
+  const seen = await q("ram", `select id from public.locations`);
+  ok("places: only his bag", seen.length === 1 && seen[0].id === ramBag, JSON.stringify(seen));
+  ok("transfer slips: only his bag's", (await q("ram", `select 1 from public.stock_transfers where $1 not in (from_location_id, to_location_id)`, [ramBag])).length === 0
+    && (await q("ram", `select 1 from public.stock_transfers`)).length === 1);
+  await grant(q, "ram", "stock.view", false);
+  ok("without See stock: still his bag", (await q("ram", `select 1 from public.stock_movements`)).length === 1);
+  // The office, as before.
+  ok("the Storekeeper sees both places' lines", (await q("store", `select distinct location_id from public.stock_movements`)).length === 2);
+  ok("the Storekeeper's stock_sizes at Company: 20", Number((await q("store", `select on_hand from public.stock_sizes($1) where variant_id = $2`, [place, S2]))[0].on_hand) === 20);
+  ok("everyone else reads every place", (await q("manager", `select 1 from public.locations where id in ($1, $2)`, [place, ramBag])).length === 2);
+  // He moves nothing himself, whatever his switches.
+  await grant(q, "ram", "stock.move");
+  ok("no transfer slip", (await err("ram", `select public.transfer_stock($1::jsonb)`, [JSON.stringify({ from_location_id: ramBag, to_location_id: place, items: [{ variant_id: S2, batch_id: B2, qty: 1 }] })]))?.includes("not_allowed"));
+  ok("no stock in", (await err("ram", `select public.move_stock($1::jsonb)`, [JSON.stringify({ kind: "in", location_id: ramBag, variant_id: S1, qty: 1 })]))?.includes("not_allowed"));
+  await grant(q, "ram", "sales.create");
+  ok("no counter sale at his bag", (await trySell(err, "ram", sale({ id: ramBag }, { lines: [{ variant_id: S2, qty: 1 }] })))?.includes("selling_off"));
+});
+
+await check("agents: a bill from his bag", async ({ q, err }) => {
+  const { ramBag, sharma, gita, place } = await agentsSetup(q);
+  ok("not for Gita", (await tryBill(err, "ram", gita, { qty: 1, total: 15000 }))?.includes("not_allowed"));
+  const items = await q("ram", `select loose_qty, batches from public.shop_bill_items($1) where variant_id = $2`, [sharma, S2]);
+  ok("his items come from his bag", items.length === 1 && items[0].batches.length === 1 && items[0].batches[0].qty === 20, JSON.stringify(items));
+  const b = await shopBill(q, "ram", sharma, { qty: 10, total: 150000, pay: [{ method: "cash", amount_paisa: 50000 }], delivered_by: "Someone" });
+  const s = await saleRow(q, b.id);
+  ok("from his bag, with him as the agent", s.location_id === ramBag && s.agent_id === U.ram && s.sold_by === U.ram && s.delivered_by === null, JSON.stringify(s));
+  ok("the bag has 10", (await stockAt(q, ramBag, S2)) === 10);
+  ok("Company unchanged", (await stockAt(q, place, S2)) === 20);
+  ok("11 more: not in his bag", (await tryBill(err, "ram", sharma, { qty: 11, total: 165000 }))?.includes("not_enough"));
+  ok("the bag still has 10", (await stockAt(q, ramBag, S2)) === 10);
+  const pay = (await q(null, `select created_by from public.shop_payments where sale_id = $1`, [b.id]))[0];
+  ok("the payment says he took it", pay?.created_by === U.ram);
+  // The office's bill for his shop: from Company, no agent.
+  const m = await saleRow(q, (await shopBill(q, "manager", sharma, { qty: 1, total: 15000 })).id);
+  ok("the office's bill: Company, no agent", m.location_id === place && m.agent_id === null, JSON.stringify(m));
+  ok("the office's items: Company's", Number((await q("manager", `select batches from public.shop_bill_items($1) where variant_id = $2`, [sharma, S2]))[0].batches[0].qty) === 19);
+});
+
+await check("agents: over the limit he is stopped, allowance or not", async ({ q }) => {
+  const { sharma } = await agentsSetup(q);
+  await q("admin", setCredit, [sharma, true, 100000, 30]);
+  await grant(q, "ram", "shops.credit");
+  const e = await errDetail("ram", saveBillSql, [JSON.stringify(billJson(sharma, { qty: 10, total: 150000, allow_over_limit: true }))]);
+  ok("over_limit", e?.startsWith("over_limit"), e);
+  ok("the office still may", (await shopBill(q, "manager", sharma, { qty: 1, total: 15000 })) !== null);
+});
+
+await check("agents: he never cancels, gives back, or changes a shop's money rules", async ({ q, err }) => {
+  const { sharma } = await agentsSetup(q);
+  for (const k of ["sales.cancel", "prices.edit", "shops.credit"]) await grant(q, "ram", k);
+  const b = await shopBill(q, "ram", sharma, { qty: 2, total: 30000, pay: [{ method: "cash", amount_paisa: 10000 }] });
+  const payId = (await q(null, `select id from public.shop_payments where sale_id = $1`, [b.id]))[0].id;
+  ok("cancel_sale", (await err("ram", `select public.cancel_sale($1, 'x')`, [b.id]))?.includes("not_allowed"));
+  ok("cancel_shop_payment", (await err("ram", cancelPay, [payId, "x"]))?.includes("not_allowed"));
+  await payShop(q, "manager", sharma, 20000);
+  await q("manager", `select public.cancel_sale($1, 'x')`, [b.id]);
+  ok("give_money_back", (await tryGiveBack(err, q, "ram", sharma, 100))?.includes("not_allowed"));
+  ok("set_shop_active", (await trySwitch(err, "ram", sharma, false))?.includes("not_allowed"));
+  ok("set_shop_pct", (await err("ram", setPct, [sharma, 10]))?.includes("not_allowed"));
+  ok("set_shop_credit", (await err("ram", setCredit, [sharma, false, null, null]))?.includes("not_allowed"));
+  ok("set_shop_agent", (await err("ram", setShopAgentSql, [sharma, null]))?.includes("not_allowed"));
+  ok("set_agent", (await err("ram", setAgentSql, [U.ram, false]))?.includes("not_allowed"));
+});
+
+await check("agents: he adds shops, and edits only his own", async ({ q, err }) => {
+  const { sharma, gita } = await agentsSetup(q);
+  const mine = await saveShop(q, "ram", { ...EX, name: "E2E New", phone: "9841000009" });
+  const row = (await q(null, `select agent_id, credit_on from public.shops where id = $1`, [mine]))[0];
+  ok("a new shop is his, credit off", row.agent_id === U.ram && row.credit_on === false, JSON.stringify(row));
+  ok("he sees it", (await q("ram", `select 1 from public.shops where id = $1`, [mine])).length === 1);
+  ok("he edits his own", (await saveShop(q, "ram", { ...EX, id: sharma, note: "Blue door" })) === sharma);
+  ok("not Gita", (await trySave(err, "ram", { ...EX, id: gita, name: "Gita Store", phone: "9841000001" }))?.includes("not_allowed"));
+  ok("no showroom", (await trySave(err, "ram", { kind: "showroom", name: "E2E Room" }))?.includes("not_allowed"));
+  const office = await saveShop(q, "manager", { ...EX, name: "E2E Office", phone: "9841000008" });
+  ok("the office's new shop has no agent", (await q(null, `select agent_id from public.shops where id = $1`, [office]))[0].agent_id === null);
+});
+
+await check("agents: a shop's agent changes while it owes", async ({ q, err }) => {
+  const { sharma, gita } = await agentsSetup(q);
+  const old = await shopBill(q, "ram", sharma, { qty: 4, total: 60000 });
+  await q("manager", setShopAgentSql, [sharma, U.shyam]);
+  ok("Shyam sees Sharma", (await q("shyam", `select 1 from public.shops where id = $1`, [sharma])).length === 1);
+  ok("and its baki", Number((await q("shyam", `select owes_paisa from public.shop_balances($1)`, [sharma]))[0]?.owes_paisa) === 60000);
+  const bill = (await q("shyam", `select agent_id from public.sales where id = $1`, [old.id]))[0];
+  ok("and Ram's old bill, still Ram's", bill?.agent_id === U.ram, JSON.stringify(bill));
+  ok("Ram no longer sees Sharma", (await q("ram", `select 1 from public.shops where id = $1`, [sharma])).length === 0);
+  ok("nor its bill", (await q("ram", `select 1 from public.sales where id = $1`, [old.id])).length === 0);
+  ok("Ram can't take its money", (await tryPay(err, q, "ram", sharma, 100))?.includes("not_allowed"));
+  ok("Shyam can", (await payShop(q, "shyam", sharma, 100)) !== null);
+  ok("Ram can't bill it", (await tryBill(err, "ram", sharma, { qty: 1, total: 15000 }))?.includes("not_allowed"));
+  ok("a showroom never has an agent", (await err("admin", setShopAgentSql, [(await q(null, `select id from public.shops where kind = 'showroom' limit 1`))[0]?.id ?? (await saveShop(q, "admin", { kind: "showroom", name: "E2E Room" })), U.ram]))?.includes("not_external"));
+  ok("only an agent", (await err("manager", setShopAgentSql, [gita, U.store]))?.includes("not_an_agent"));
+  await q("manager", setShopAgentSql, [gita, null]);
+  ok("no agent", (await q(null, `select agent_id from public.shops where id = $1`, [gita]))[0].agent_id === null);
+  ok("someone without Add and edit shops can't", (await err("store", setShopAgentSql, [gita, U.ram]))?.includes("not_allowed"));
+  const log = await q(null, `select new_values from public.audit_log where table_name = 'shops' and row_key ->> 'id' = $1::text and action = 'update' and actor_id = $2`, [sharma, U.manager]);
+  ok("the change log says who", log.some((l) => l.new_values.agent_id === U.shyam), JSON.stringify(log));
+});
+
+await check("agents: switching an agent off", async ({ q, err }) => {
+  const { ramBag, sharma, place } = await agentsSetup(q);
+  ok("goods in the bag", (await err("admin", setAgentSql, [U.ram, false]))?.includes("bag_not_empty"));
+  await transfer(q, "store", { from_location_id: ramBag, to_location_id: place, items: [{ variant_id: S2, batch_id: B2, qty: 20 }] });
+  ok("he still has a shop", (await err("admin", setAgentSql, [U.ram, false]))?.includes("has_shops"));
+  await q("admin", setShopAgentSql, [sharma, null]);
+  ok("empty, no shops: off", (await q("admin", setAgentSql, [U.ram, false]))[0].id === ramBag);
+  ok("the bag is switched off, not deleted", (await q(null, `select deleted_at from public.locations where id = $1`, [ramBag]))[0].deleted_at !== null);
+  ok("not an agent any more", (await q("ram", `select public.my_bag() as b`))[0].b === null);
+  ok("a shop can't get him now", (await err("admin", setShopAgentSql, [sharma, U.ram]))?.includes("not_an_agent"));
+  ok("on again: the same bag back", (await q("admin", setAgentSql, [U.ram, true]))[0].id === ramBag
+    && (await q(null, `select deleted_at from public.locations where id = $1`, [ramBag]))[0].deleted_at === null);
+});
+
+await check("agents: a switched-off login sees nothing", async ({ q }) => {
+  const { sharma } = await agentsSetup(q);
+  await shopBill(q, "ram", sharma, { qty: 1, total: 15000 });
+  await q(null, `update public.profiles set is_active = false where id = $1`, [U.ram]);
+  ok("no shops", (await q("ram", `select 1 from public.shops`)).length === 0);
+  ok("no bills, not even his own", (await q("ram", `select 1 from public.sales`)).length === 0);
+  ok("no payments", (await q("ram", `select 1 from public.shop_payments`)).length === 0);
+  ok("no stock", (await q("ram", `select 1 from public.stock_movements`)).length === 0);
+});
+
+await check("agents: the Agent role's switches", async ({ q }) => {
+  const rows = await q(null, `select rp.permission_key as k, rp.allowed as a from public.role_permissions rp join public.roles r on r.id = rp.role_id
+    where r.name = 'Agent' and rp.permission_key in ('shops.sell', 'cash.collect', 'shops.manage', 'sales.create')`);
+  const on = Object.fromEntries(rows.map((r) => [r.k, r.a]));
+  ok("sell to shops, collect cash, add and edit shops on; the counter off",
+    on["shops.sell"] === true && on["cash.collect"] === true && on["shops.manage"] === true && on["sales.create"] === false, JSON.stringify(on));
+  const others = await q(null, `select r.name, rp.permission_key, rp.allowed from public.role_permissions rp join public.roles r on r.id = rp.role_id
+    where r.name = 'Manager' and rp.permission_key in ('shops.sell', 'sales.create')`);
+  ok("the Manager's untouched", others.every((r) => r.allowed === true), JSON.stringify(others));
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
