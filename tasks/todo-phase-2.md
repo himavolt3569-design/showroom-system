@@ -20,7 +20,7 @@ Each step gets its own design, drawings and plan, and goes live by itself. What 
 - [x] **T41. Stock in every place, latest moves, Stock for one product.** Done 2026-12-16 (`26e3112`): 1067 SQL checks pass; the test database has the migration, the real one gets it in T44.
 - [x] **T42. Every card filters its list or opens one.** Done 2026-12-16 (`e00ef04`).
 - [x] **T43. Back keeps the search.** Done 2026-12-17 (`270b705`).
-- [ ] **T44. Check everything and go live.** Done when all tests pass, both guides have the Products part, and the live site has it.
+- [x] **T44. Check everything and go live.** Done when all tests pass, both guides have the Products part, and the live site has it. **Live 2026-12-17** (`1ef5e77`): all tests pass (6 failures explained, two old bugs fixed), both guides.
 
 ## A. Selling to shops
 
