@@ -1,6 +1,7 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-18 evening, **after the visual rework (`354e506`, on `phase-2-agent-money`, not pushed, not live)** and step C's approved design. `main` = `9aca097` = live.
+- **Written:** 2026-12-18 night, **after T50 (`cf73f7b`): step C's database part is committed and on the TEST database** (developer's OK; the dry run listed only `20261218120000_agent_money.sql`; a second dry run: up to date). The real database is untouched. Before it: the visual rework (`354e506`) and step C's design, drawings and plan, all **approved**. All on `phase-2-agent-money`, not pushed, not live. `main` = `9aca097` = live.
+- **T50 in short:** `sale_items.commission_paisa` (fixed on an agent's bill), `profiles.commission_pct` + `set_agent_commission`, `agent_handovers` (a record) + `save_handover` / `withdraw_handover` / `confirm_handover`, the worked-out `agent_bills` and `agent_balances`, alert kinds `handover` and `holding` (`company_settings.agent_cash_days`, default 3), `profit_by_product` minus commission (new key `commission`), permissions **`cash.view_agents`** and **`cash.confirm_handover`** (the database refuses `agent_money.*`: no underscore in a key's first part). **1210 PGlite checks** (51 new), 601 unit tests, lint and `tsc` clean. Run the checks: `npm i @electric-sql/pglite@0.3` in a scratch folder, copy `supabase/checks/pglite-run.mjs` there, `node pglite-run.mjs <repo>/supabase/migrations`.
 - **New, 2026-12-18 (developer): the client's final date is 2026-12-20.** The developer asked to work fast with fewer checks and questions (no bugs or security holes still), and chose a **whole-app visual rework first, step C (agent money) after**. The rework is done and committed (section 4, "Visual rework"); step C's [design](superpowers/specs/2026-12-18-agent-money-design.md) is **approved** and committed with this handoff; its [drawings](https://claude.ai/artifact/U8J18YKasGNmYBnoB7wtyx) are made, **not approved** (the developer asked for the visuals instead). No plan yet.
 - **Before that:** step B was checked and live; `phase-2-agents` = `9aca097` + its handoff commit. Step B is T45, T46 (`85ad4f2`), T47 (`aa1605f`), T48 (`fb1722b`) and T49's docs (`9aca097`). The long version, with the session notes of T12–T21, is in git at `e30d859`.
 - **State right now:**
@@ -1071,7 +1072,7 @@ These are also the **rules** for new work.
 
 **2. Deadline 2026-12-20. Work fast** (the developer, 2026-12-18): few questions, make calls and say them; test what you touch.
 
-**3. Step C:** the [design](superpowers/specs/2026-12-18-agent-money-design.md) is **approved**. The [drawings](https://claude.ai/artifact/U8J18YKasGNmYBnoB7wtyx) (9 screens) were made before the visual rework: **add its pictures to them** (Ram's cash as a bar: taken, commission, handed over, with you; the hand-over as steps Sent → Counted → Confirmed; initials for agents; a days-holding bar), get the developer's OK, then the plan (writing-plans skill), then build: one migration (`sale_items.commission_paisa`, `profiles.commission_pct`, `agent_handovers`, the functions, two alert kinds, profit minus commission), PGlite checks, screens (using `src/components/visual.tsx`), e2e. Push the migration to the **test** database only with the developer's OK; going live needs the backup first (point 5).
+**3. Step C:** design, [drawings](https://claude.ai/artifact/U8J18YKasGNmYBnoB7wtyx) and [plan](superpowers/plans/2026-12-18-agent-money.md) are **approved**. **T50 is done** (database, `cf73f7b`, on the test database). **Next: T51** (the agent's % on his Staff page, the commission card on a bill's page), then T52 (Ram's cash card, hand-over, My money), T53 (the office's Agent money page), T54 (bell, days setting, profit note), T55 (full check, guides, live). The plan's ledger is in `.superpowers/sdd/2026-12-18-agent-money/progress.md` (git-ignored; its rulings are copied here: permission keys renamed; no on/off per alert kind). Build with the screens in `src/components/visual.tsx`.
 
 **3b. The rework on a phone:** run the touched browser tests with `--project=phone` when there is time.
 
@@ -1104,11 +1105,10 @@ These are also the **rules** for new work.
 After every commit this file is rewritten and this prompt is updated for the next task.
 
 ```
-Read docs/HANDOFF.md first. The visual rework is committed on
-phase-2-agent-money, and step C's design is approved. Deadline
-2026-12-20: work fast. Add the visual pieces to step C's drawings,
-get my OK, then write the plan, then build step C on this branch.
-One task, no subagents.
+Read docs/HANDOFF.md first. T50 (step C's database part) is
+committed on phase-2-agent-money and on the test database. Deadline
+2026-12-20: work fast. Do T51, then T52-T54 from the plan, on this
+branch. One task at a time, no subagents.
 
 Stop and ask me before you:
 - push anything (a migration or a branch)
