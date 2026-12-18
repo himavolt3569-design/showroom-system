@@ -148,6 +148,48 @@ Sales**, **Received**, **Shops owe us** and **Profit**; the **Dashboard** shows
 credit** (only you, at first), and **Cancel sales** to cancel a bill or a
 payment.
 
+### Agents
+An agent takes goods from the company to external shops, makes the bill there
+on his phone and takes the money. **Don't let a real agent start yet:** handing
+over the cash he collects, and his commission, come in the next part.
+
+**Make an agent:**
+1. **Settings → Staff → Add Staff**, with the role **Agent** (as for any staff).
+2. Open the person → switch on **Agent: carries goods to shops**. He gets his
+   own **bag**, a small stock place named "<his name>'s bag", and from now on
+   he sees only his own shops.
+3. To switch it off later, empty his bag and give his shops to someone else
+   first.
+
+**Give him shops:** open an external shop (**Branches** → the shop) → **Agent**
+→ pick him. A shop has one agent, or **No agent (the office serves it)**. Only
+the office can change it. Old bills and payments keep the agent who made them;
+what the shop owes stays with the shop. **Branches** shows each shop's agent and
+has an **Agent** filter. An agent may also add a new shop himself during a
+visit: it is his at once, with credit off until you switch it on.
+
+**Load and empty his bag** with a stock transfer slip: **Inventory → Stock
+Transfer → New transfer**, **From** Company **To** his bag to load it, and the
+other way to empty it. Goods may stay in the bag overnight. **Stock** shows each
+bag as a place.
+
+**What the agent sees:** he starts on his own **Home**: **My bag** (what he
+carries, with expiry), **My shops** (what each owes, and late bills in red) and
+**Today** (his bills, what he sold and the cash he took). His menu is short:
+Home, Shops, Bills, Price list, Scan. He never sees another agent's shops, a
+showroom, Company's stock, cost or profit.
+- **New bill:** only his shops, and only goods in his bag ("In my bag: 10").
+  The shop's price is fixed: no discount, no typed price. The bill and the
+  delivery slip say **Agent: <his name>**.
+- **Over the credit limit he is stopped:** he can't allow it. You or the office
+  raise the limit or take a payment first.
+- **Take payment** on his shops; each payment says who took it.
+- **He can't cancel** a bill or a payment, or give money back. He asks the
+  office.
+
+**What the office sees:** **Sales → Bills** has an **Agent** column and filter.
+A bill the office makes for an agent's shop still takes its goods from Company.
+
 ### Check how things are going
 - **Dashboard:** sales, stock value, profit (only you), low stock, items
   expiring soon, and things waiting for your OK. Pick Today / This week / This
