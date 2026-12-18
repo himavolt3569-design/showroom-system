@@ -6,7 +6,7 @@ Phase 1's list is [todo.md](todo.md). After each task the developer clicks throu
 
 1. **Part 1: shops and showrooms.** Done and live (below).
 2. **A. Selling to shops:** shop prices, Bill + Delivery Slip, credit for each shop, payments, what each shop owes. **Next.**
-3. **B. Agents:** logins that show only their own shops, loading the bag, bills and payments on the phone, returning goods. **Design, drawings and plan approved 2026-12-17; T45–T48 built and committed; T49 (check, guide, going live) under way.**
+3. **B. Agents:** logins that show only their own shops, loading the bag, bills and payments on the phone, returning goods. **Design, drawings and plan approved 2026-12-17; T45–T49 done; live on 2026-12-18.** Next: step C.
 4. **C. Agent money:** cash hand-over confirmed by the office, commission, mismatch warnings. No real agent starts before this is live.
 5. Later, order not agreed: routes and visit days, shop logins with "I received it", returns from shops, agent and shop dashboards, offline.
 
@@ -21,7 +21,7 @@ Each step gets its own design, drawings and plan, and goes live by itself. What 
 - [x] **T46. The office makes agents and gives them shops.** (done 2026-12-17, `85ad4f2`: 30 browser tests pass) Done when Prem Sir switches someone to agent, a bag appears, and a shop gets an agent.
 - [x] **T47. The agent's bill and payments.** (done 2026-12-17, `aa1605f`: 57 browser tests pass) Done when an agent sells 10 Harpic from his bag, part baki, takes a payment, and can't open another agent's shop.
 - [x] **T48. The agent's Home and menu.** (done 2026-12-18, `fb1722b`: 29 browser tests pass) Done when an agent lands on My bag, My shops and Today, and sees only his menu.
-- [ ] **T49. Check everything and go live.** (2026-12-18: full check run; both guides have an "Agents" part; going live waits for the developer's OK at each step) Done when all tests pass, both guides have an "Agents" part, and the live site has it. No real agent works before step C is live.
+- [x] **T49. Check everything and go live.** (done 2026-12-18, `9aca097`: e2e 204 passed, 0 failed; both guides have an "Agents" part; migration on the real database; `main` live) Done when all tests pass, both guides have an "Agents" part, and the live site has it. No real agent works before step C is live.
 
 No code before the design, the drawings and the plan are approved.
 
