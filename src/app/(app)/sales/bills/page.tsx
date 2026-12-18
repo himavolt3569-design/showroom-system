@@ -54,8 +54,8 @@ export default function BillsPage({ searchParams }: PageProps<"/sales/bills">) {
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 async function SalesContent({ searchParams }: Pick<PageProps<"/sales/bills">, "searchParams">) {
-  const [me, dates, params, canSell, canCancel, viewOwn, viewAll, seesShopMoney] = await Promise.all([
-    getCurrentUser(), getDates(), searchParams, can("sales.create"), can("sales.cancel"), can("sales.view_own"), can("sales.view_all"), canSeeShopMoney(),
+  const [me, dates, params, canSell, canCancel, viewOwn, viewAll, seesShopMoney, bag] = await Promise.all([
+    getCurrentUser(), getDates(), searchParams, can("sales.create"), can("sales.cancel"), can("sales.view_own"), can("sales.view_all"), canSeeShopMoney(), myBag(),
   ]);
   const messages = messagesFor(dates.lang);
   const text = messages.sales;
@@ -77,7 +77,8 @@ async function SalesContent({ searchParams }: Pick<PageProps<"/sales/bills">, "s
       )}
     </div>
   );
-  if (!canSell && !canCancel && !hasDashboard) {
+  // An agent opens his own bills from his menu (T48); the database gives him only those.
+  if (!canSell && !canCancel && !hasDashboard && !bag) {
     return (
       <>
         {header}
@@ -97,7 +98,7 @@ async function SalesContent({ searchParams }: Pick<PageProps<"/sales/bills">, "s
   const askedKind = one(params.kind);
   const kind: Kind = seesShopMoney && KINDS.includes(askedKind as Kind) ? (askedKind as Kind) : "all";
   const only = kind === "all" ? null : kind;
-  const agents = seesShopMoney && !(await myBag()) ? await loadAgents() : [];
+  const agents = seesShopMoney && !bag ? await loadAgents() : [];
   const askedAgent = one(params.agent);
   const agent = askedAgent === "none" || agents.some((a) => a.id === askedAgent) ? askedAgent! : null;
   const today = await nepalToday();

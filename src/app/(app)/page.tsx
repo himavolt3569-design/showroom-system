@@ -2,6 +2,7 @@ import { Banknote, Boxes, LayoutDashboard, ReceiptText, TrendingUp, UsersRound, 
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
 import { NumberCard } from "@/components/number-card";
+import { myBag } from "@/lib/agents";
 import { PlacePicker } from "@/components/place-picker";
 import { getCurrentUser } from "@/lib/auth";
 import { loadExpiryList, nepalToday } from "@/lib/batches";
@@ -21,6 +22,7 @@ import { canSeeShopMoney } from "@/lib/shops";
 import { loadPlaces, loadStockSummary } from "@/lib/stock";
 import { stockAlertOrder, stockValue } from "@/lib/stock-rules";
 import { canApproveWriteOffs, countPendingWriteOffs } from "@/lib/write-offs";
+import { AgentHome } from "./agent-home";
 import { BoxRow, ExpiringList, PlacesTable, ProfitTable, StockAlerts, TopTiles, WAITING_ICONS, WaitingBox, type WaitingItem } from "./dashboard-ui";
 import { PaymentMethods, RecentSales, SalesChart } from "./sales/dashboard-ui";
 
@@ -36,16 +38,22 @@ import { PaymentMethods, RecentSales, SalesChart } from "./sales/dashboard-ui";
 //   * Low stock and expiring: 5 rows each with "View All"; one "Needs Your OK" box.
 // Customers and more branches come in Phase 2 and say so in place. T38: for
 // people who may see shops' money, the Customers card is Shops owe us (with
-// the late part), opening the shops that owe.
+// the late part), opening the shops that owe. T48: an agent (a live bag)
+// gets his own Home instead (agent-home.tsx).
 
 const ROWS = 5;
 
 export default function DashboardPage({ searchParams }: PageProps<"/">) {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <DashboardContent searchParams={searchParams} />
+      <HomeOrDashboard searchParams={searchParams} />
     </Suspense>
   );
+}
+
+async function HomeOrDashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
+  const bag = await myBag();
+  return bag ? <AgentHome bag={bag} /> : <DashboardContent searchParams={searchParams} />;
 }
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);

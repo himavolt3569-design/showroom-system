@@ -29,7 +29,9 @@
     "guide": "PasalPal Guide",
     "home": "Home",
     "more": "More",
-    "scan": "Scan"
+    "scan": "Scan",
+    "shops": "Shops",
+    "bills": "Bills"
   },
   "shell": {
     "skipToContent": "Skip to content",
@@ -2760,6 +2762,31 @@
     "onBill": "Agent on this bill",
     "overLimit": "This bill would take {name} {amount} over its limit of {limit}. Take at least {amount} now, or ask the office to raise the limit.",
     "billNote": "No discount and no typed price: the shop's price is fixed. The goods leave {bag}, not Company.",
-    "paperSign": "For the company (agent)"
+    "paperSign": "For the company (agent)",
+    "home": {
+      "hello": "Namaste, {name}",
+      "newBill": "New bill",
+      "takePayment": "Take payment",
+      "myBag": "My bag",
+      "bagCount": "{items} items · {pieces} pieces",
+      "bagEmpty": "Your bag is empty. The office loads it with a stock transfer.",
+      "seeAllBag": "See all in my bag",
+      "expires": "Expires {date}",
+      "myShops": "My shops",
+      "theyOwe": "They owe",
+      "owes": "owes",
+      "lateFor": "{amount} is {days} days late",
+      "creditLeft": "Credit left {amount}",
+      "cashOnly": "Cash only (no credit)",
+      "addShop": "Add a shop",
+      "seeAll": "See all",
+      "shopsEmpty": "No shops yet. Ask the office to give you shops.",
+      "today": "Today",
+      "bills": "Bills",
+      "sold": "Sold",
+      "cashTaken": "Cash taken",
+      "noBillsToday": "No bills yet today.",
+      "backHome": "Home"
+    }
   }
 }

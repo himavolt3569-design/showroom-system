@@ -423,3 +423,179 @@ test.describe("the agent's bill and payments (T47)", () => {
     await expect(page.getByRole("row").filter({ hasText: agentCode })).toHaveCount(0);
   });
 });
+
+// ---------------------------------------------------------------- T48: the agent's Home and menu
+//   - An agent lands on his Home: My bag (his items and how many), My shops
+//     (what each owes, the late one in red), Today (bills, sold, cash taken,
+//     from the database).
+//   - Each row opens its page: a shop, a bill, New bill, a bag item.
+//   - His menu: Home, Shops, Bills, Price list, Scan, nothing else.
+//   - Typed office addresses (/inventory/stock, /pos) show no access.
+//   - Someone who isn't an agent still gets the Dashboard.
+// Laptop and phone: each run has its own shop and item.
+
+test.describe("the agent's Home and menu (T48)", () => {
+  let tag = "";
+  let shopId48 = "";
+  let shop48 = "";
+  let item48 = "";
+  let productId48 = "";
+  let todayCode = "";
+  let bag = "";
+
+  const nepalDay = (d: Date) => new Date(d.getTime() + 345 * 60_000).toISOString().slice(0, 10);
+  const rs = (paisa: number) => `Rs ${(paisa / 100).toLocaleString("en-IN")}`;
+
+  async function logInAsAgent(browser: Browser): Promise<Page> {
+    await db.from("profiles").update({ must_change_password: false, is_active: true }).eq("id", agentId);
+    const { data, error } = await db.auth.admin.generateLink({ type: "magiclink", email: agentEmail });
+    if (error) throw new Error(`Couldn't make a login link: ${error.message}`);
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`/auth/confirm?token_hash=${data.properties.hashed_token}`);
+    await expect(page).not.toHaveURL(/\/login/);
+    return page;
+  }
+
+  test.beforeAll(async () => {
+    tag = `${run} ${test.info().project.name}`;
+    agentId = await ensureAgent();
+    const { data: old } = await db.from("locations").update({ deleted_at: null }).eq("agent_id", agentId).select("id").maybeSingle<{ id: string }>();
+    bag = old?.id ?? "";
+    if (!bag) {
+      const { data, error } = await db.from("locations").insert({ name: bagName, kind: "bag", agent_id: agentId }).select("id").single<{ id: string }>();
+      if (error) throw new Error(`Couldn't make the test bag: ${error.message}`);
+      bag = data!.id;
+    }
+    // 7 of an item in his bag.
+    item48 = `E2E Home Lizol ${tag}`;
+    const { data: cat } = await db.rpc("pick_or_add_category", { p_name: "E2E Agent Shelf" });
+    const { data: made, error: productError } = await db.from("products").insert({ name: item48, category_id: (cat as { id: string }).id }).select("id").single<{ id: string }>();
+    if (productError) throw new Error(productError.message);
+    productId48 = made!.id;
+    const { data: size } = await db.from("product_variants")
+      .insert({ product_id: productId48, size: "1L", unit: "bottle", sort: 0, mrp_paisa: 30000, price_paisa: 30000 }).select("id").single<{ id: string }>();
+    const { error: stockError } = await db.from("stock_movements").insert({ location_id: bag, variant_id: size!.id, qty: 7, kind: "in", note: "E2E agents" });
+    if (stockError) throw new Error(stockError.message);
+
+    // His shop: an old bill of Rs 2,000, 15 days late, and today's of Rs 1,500 with Rs 500 taken.
+    shop48 = `E2E Home Gita ${tag}`;
+    const { data: shop, error: shopError } = await db.from("shops").insert({
+      kind: "external", name: shop48, contact_name: "E2E Owner", phone: "9841000048", price_pct: 25, credit_on: true, credit_limit_paisa: 2000000, credit_days: 30, agent_id: agentId,
+    }).select("id").single<{ id: string }>();
+    if (shopError) throw new Error(shopError.message);
+    shopId48 = shop!.id;
+    const bill = (total: number, createdAt: Date, dueOn: Date) => ({
+      location_id: bag, subtotal_paisa: total, discount_paisa: 0, total_paisa: total, vat_charged: false, vat_paisa: 0, change_paisa: 0,
+      customer_name: shop48, sold_by: agentId, agent_id: agentId, shop_id: shopId48, credit_days: 30,
+      due_on: nepalDay(dueOn), from_account_paisa: 0, created_at: createdAt.toISOString(),
+    });
+    const day = 86_400_000;
+    const now = new Date();
+    const { error: oldError } = await db.from("sales").insert(bill(200000, new Date(now.getTime() - 45 * day), new Date(now.getTime() - 15 * day)));
+    if (oldError) throw new Error(oldError.message);
+    const { data: today, error: todayError } = await db.from("sales").insert(bill(150000, now, new Date(now.getTime() + 30 * day))).select("id, code").single<{ id: string; code: string }>();
+    if (todayError) throw new Error(todayError.message);
+    todayCode = today!.code;
+    const { error: payError } = await db.from("shop_payments").insert({
+      shop_id: shopId48, kind: "payment", sale_id: today!.id, paid_on: nepalDay(now), amount_paisa: 50000, method: "cash", created_by: agentId,
+    });
+    if (payError) throw new Error(payError.message);
+  });
+
+  test("an agent lands on his Home", async ({ browser }) => {
+    const page = await logInAsAgent(browser);
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1, name: "Namaste, E2E" })).toBeVisible();
+
+    // My bag: his item and how many (opening "See all" if it is further down).
+    const myBag = page.getByRole("region", { name: "My bag" });
+    const row = myBag.getByRole("link", { name: new RegExp(item48) });
+    if (!(await row.isVisible())) await myBag.getByText("See all in my bag").click();
+    await expect(row).toContainText("7");
+
+    // My shops: what it owes, the late part in red.
+    const myShops = page.getByRole("region", { name: "My shops" });
+    const shopRow = myShops.getByRole("link", { name: new RegExp(shop48) });
+    await expect(shopRow).toContainText("Rs 3,000");
+    const late = shopRow.getByText("Rs 2,000 is 15 days late");
+    await expect(late).toBeVisible();
+    await expect(late).toHaveClass(/text-danger/);
+
+    // Today: the same numbers as the database.
+    const today = nepalDay(new Date());
+    const from = `${today}T00:00:00+05:45`;
+    const { data: bills } = await db.from("sales").select("total_paisa").eq("agent_id", agentId).is("cancelled_at", null).gte("created_at", from);
+    const { data: pays } = await db.from("shop_payments").select("amount_paisa").eq("created_by", agentId).eq("kind", "payment").is("cancelled_at", null).eq("paid_on", today);
+    const sold = ((bills ?? []) as { total_paisa: number }[]).reduce((s, b) => s + Number(b.total_paisa), 0);
+    const cash = ((pays ?? []) as { amount_paisa: number }[]).reduce((s, p) => s + Number(p.amount_paisa), 0);
+    const todayBox = page.getByRole("region", { name: "Today" });
+    await expect(todayBox.getByRole("link", { name: /^Bills/ })).toContainText(String(bills!.length));
+    await expect(todayBox.getByRole("link", { name: /^Sold/ })).toContainText(rs(sold));
+    await expect(todayBox.getByRole("link", { name: /^Cash taken/ })).toContainText(rs(cash));
+    await expect(todayBox.getByRole("link", { name: new RegExp(todayCode) })).toContainText("Part paid");
+
+    // Nothing of the office's Dashboard.
+    await expect(page.getByText("Total Stock Value")).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.context().close();
+  });
+
+  test("each row opens its page", async ({ browser }) => {
+    const page = await logInAsAgent(browser);
+    await page.goto("/");
+    await page.getByRole("region", { name: "My shops" }).getByRole("link", { name: new RegExp(shop48) }).click();
+    await expect(page).toHaveURL(`/branches/${shopId48}`);
+    await page.goto("/");
+    await page.getByRole("region", { name: "Today" }).getByRole("link", { name: new RegExp(todayCode) }).click();
+    await expect(page).toHaveURL(new RegExp(`/sales/${todayCode}$`));
+    await page.goto("/");
+    await page.getByRole("link", { name: "New bill", exact: true }).click();
+    await expect(page).toHaveURL("/sales/shop/new");
+    // Its Back link goes Home for an agent.
+    await page.getByRole("link", { name: /Home/ }).filter({ visible: true }).first().click();
+    await expect(page).toHaveURL("/");
+    await expect(page.getByRole("heading", { level: 1, name: "Namaste, E2E" })).toBeVisible();
+    const myBag = page.getByRole("region", { name: "My bag" });
+    const row = myBag.getByRole("link", { name: new RegExp(item48) });
+    if (!(await row.isVisible())) await myBag.getByText("See all in my bag").click();
+    await row.click();
+    await expect(page).toHaveURL(`/inventory/products/${productId48}`);
+    await page.context().close();
+  });
+
+  test("his menu has Home, Shops, Bills, Price list, Scan only", async ({ browser, isMobile }) => {
+    const page = await logInAsAgent(browser);
+    await page.goto("/");
+    const names = async (nav: ReturnType<Page["getByRole"]>) => (await nav.getByRole("link").allInnerTexts()).map((t) => t.trim());
+    if (isMobile) {
+      const tabs = page.getByRole("navigation", { name: "Main menu" }).filter({ visible: true });
+      expect(await names(tabs)).toEqual(["Home", "Shops", "Bills", "Price list"]);
+      await tabs.getByRole("button", { name: "More" }).click();
+      const drawer = page.getByRole("dialog", { name: "Main menu" });
+      expect(await names(drawer.getByRole("navigation", { name: "Main menu" }))).toEqual(["Home", "Shops", "Bills", "Price list", "Scan"]);
+    } else {
+      expect(await names(page.getByRole("complementary").getByRole("navigation", { name: "Main menu" }))).toEqual(["Home", "Shops", "Bills", "Price list", "Scan"]);
+    }
+    // Bills opens his bills.
+    await page.goto("/sales/bills");
+    await expect(page.getByRole("main")).toContainText(todayCode);
+    await page.context().close();
+  });
+
+  test("typing /inventory/stock or /pos shows no access", async ({ browser }) => {
+    const page = await logInAsAgent(browser);
+    await page.goto("/inventory/stock");
+    await expect(page.getByText("You can't see stock.", { exact: false })).toBeVisible();
+    await page.goto("/pos");
+    await expect(page.getByText("You can't sell at the counter.", { exact: false })).toBeVisible();
+    await page.context().close();
+  });
+
+  test("someone who isn't an agent still sees the Dashboard", async ({ page, isMobile }) => {
+    test.skip(isMobile, "Run once, on the laptop.");
+    await logInAsAdmin(page);
+    await expect(page.getByRole("heading", { level: 1, name: /^Welcome Back/ })).toBeVisible();
+    await expect(page.getByRole("complementary").getByRole("link", { name: "Dashboard" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "My bag" })).toHaveCount(0);
+  });
+});

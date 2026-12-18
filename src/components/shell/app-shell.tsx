@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from "react";
+import { myBag } from "@/lib/agents";
 import { loadMyAlerts } from "@/lib/alerts";
 import { getCurrentUser } from "@/lib/auth";
 import type { Dates } from "@/lib/dates";
@@ -8,6 +9,7 @@ import { getMyPermissions } from "@/lib/permissions";
 import { purchasesOn } from "@/lib/purchases";
 import { canSeeStock, loadPlaces } from "@/lib/stock";
 import { DisplaySync } from "./display-sync";
+import { AGENT_MENU } from "./nav";
 import type { ShellUser } from "./user";
 import { PhoneNav } from "./phone-nav";
 import { SideMenu } from "./side-menu";
@@ -80,11 +82,13 @@ export function AppShellFallback() {
 /**
  * What the person may do, for hiding menu items they can't use (T8). While
  * suppliers are switched off (T15), nobody may manage purchases, Prem Sir included.
- * Stock Transfer needs two places to move stock between (T30).
+ * Stock Transfer needs two places to move stock between (T30). An agent
+ * (a live bag, T48) gets AGENT_MENU: their own short menu instead.
  */
 async function menuPermissions(): Promise<string[]> {
-  const [allowed, suppliersOn, places, seesStock] = await Promise.all([getMyPermissions(), purchasesOn(), loadPlaces(), canSeeStock()]);
+  const [allowed, suppliersOn, places, seesStock, bag] = await Promise.all([getMyPermissions(), purchasesOn(), loadPlaces(), canSeeStock(), myBag()]);
   return [
+    ...(bag ? [AGENT_MENU] : []),
     ...[...allowed].filter((key) => suppliersOn || key !== "purchase.manage"),
     ...(seesStock && places.length > 1 ? ["places.many"] : []),
   ];

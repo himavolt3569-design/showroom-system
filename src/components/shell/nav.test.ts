@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TAB_KEYS, activeHref, canSeeLink, findLink } from "./nav";
+import { AGENT_NAV, AGENT_TABS, TAB_KEYS, activeHref, canSeeLink, findLink } from "./nav";
 
 describe("activeHref", () => {
   it("picks the exact page", () => {
@@ -81,5 +81,17 @@ describe("price list menu", () => {
 
   it("uses Overview as the phone tab", () => {
     expect(TAB_KEYS).toContain("reportsOverview");
+  });
+});
+
+describe("the agent's menu (T48)", () => {
+  it("is Home, Shops, Bills, Price list and Scan", () => {
+    expect(AGENT_NAV.map((l) => l.href)).toEqual(["/", "/branches", "/sales/bills", "/reports/price-list", "/scan"]);
+    expect(AGENT_TABS.map((l) => l.key)).toEqual(["home", "shops", "bills", "priceList"]);
+  });
+
+  it("lights Bills on the bills page, and the office's Sales stays lit there", () => {
+    expect(activeHref("/sales/bills", AGENT_NAV)).toBe("/sales/bills");
+    expect(activeHref("/sales/bills")).toBe("/sales");
   });
 });

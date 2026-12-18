@@ -28,10 +28,12 @@ export default function NewShopBillPage({ searchParams }: PageProps<"/sales/shop
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 async function NewShopBill({ searchParams }: Pick<PageProps<"/sales/shop/new">, "searchParams">) {
-  const [dates, params, allowed] = await Promise.all([getDates(), searchParams, can("shops.sell")]);
+  const [dates, params, allowed, bag] = await Promise.all([getDates(), searchParams, can("shops.sell"), myBag()]);
   const messages = messagesFor(dates.lang);
   const text = messages.shopBill;
-  const notice = (body: string, back = <BackLink href="/sales" text={text.backSales} />) => (
+  // An agent has no Sales page: his Back goes Home (T48).
+  const backOut = bag ? <BackLink href="/" text={messages.agents.home.backHome} /> : <BackLink href="/sales" text={text.backSales} />;
+  const notice = (body: string, back = backOut) => (
     <>
       {back}
       <h1 className="mt-1 mb-4 text-title">{text.title}</h1>
@@ -43,8 +45,8 @@ async function NewShopBill({ searchParams }: Pick<PageProps<"/sales/shop/new">, 
   const shops = (await loadShops()).filter((s) => s.kind === "external" && s.active);
   if (shops.length === 0) return notice(text.noShops);
   const wanted = shops.find((s) => s.id === one(params.shop));
-  const [start, today, canCredit, bag, me] = await Promise.all([
-    wanted ? shopBillData(wanted.id) : null, nepalToday(), can("shops.credit"), myBag(), getCurrentUser(),
+  const [start, today, canCredit, me] = await Promise.all([
+    wanted ? shopBillData(wanted.id) : null, nepalToday(), can("shops.credit"), getCurrentUser(),
   ]);
   const agent = bag ? { name: me.name, bag: bag.name } : null;
 
@@ -52,7 +54,7 @@ async function NewShopBill({ searchParams }: Pick<PageProps<"/sales/shop/new">, 
     <>
       {wanted
         ? <BackLink href={`/branches/${wanted.id}`} text={fill(messages.branches.backTo, { name: wanted.name })} />
-        : <BackLink href="/sales" text={text.backSales} />}
+        : backOut}
       <div className="mb-4">
         <h1 className="text-title">{text.title}</h1>
         <p className="text-body-sm text-text-muted">{agent ? fill(messages.agents.billSubtitle, { bag: agent.bag }) : text.subtitle}</p>

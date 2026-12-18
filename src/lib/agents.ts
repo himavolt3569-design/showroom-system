@@ -1,5 +1,11 @@
 import "server-only";
+import { io } from "next/cache";
 import { cache } from "react";
+import { agentToday } from "./agent-rules";
+import { getCurrentUser } from "./auth";
+import { dayText, todayInNepal } from "./expiry";
+import { loadPictures } from "./pictures";
+import { loadSales, type SaleRow } from "./sales";
 import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
 
@@ -10,6 +16,9 @@ export type Agent = { id: string; name: string; bagId: string };
 
 /** The logged-in person's bag, or null: not an agent. Read once per request. */
 export const myBag = cache(async (): Promise<{ id: string; name: string } | null> => {
+  // As getMyPermissions(): after the login and io(), so the shell's call never runs while prerendering.
+  await getCurrentUser();
+  await io();
   const supabase = await createClient();
   const { data: id, error } = await supabase.rpc("my_bag");
   if (error) throw new Error(`Couldn't check for a bag: ${error.message}`);
@@ -73,4 +82,60 @@ export async function loadAgentOf(profileId: string): Promise<{ bag: { id: strin
   if (piles.error || shops.error) throw new Error(`Couldn't read the agent: ${(piles.error ?? shops.error)!.message}`);
   const pieces = (piles.data as { qty: number }[]).reduce((sum, p) => sum + Math.max(Number(p.qty), 0), 0);
   return { bag: { ...bag, pieces }, shopIds: (shops.data as { id: string }[]).map((s) => s.id) };
+}
+
+// ---------------------------------------------------------------- The agent's Home (T48)
+
+export type BagItem = { variantId: string; productId: string; name: string; size: string | null; qty: number; expiresOn: string | null; picture: string | null };
+
+/** What a bag holds now, one row per size, the nearest expiry first (no date last). stock_piles() gives an agent his own bag only. */
+export async function loadBagItems(bagId: string): Promise<BagItem[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("stock_piles", { p_location: bagId });
+  if (error) throw new Error(`Couldn't read the bag: ${error.message}`);
+  const sizes = new Map<string, { qty: number; expiresOn: string | null }>();
+  for (const p of data as { variant_id: string; expires_on: string | null; qty: number | string }[]) {
+    const qty = Number(p.qty);
+    if (qty <= 0) continue;
+    const had = sizes.get(p.variant_id) ?? { qty: 0, expiresOn: null };
+    const soonest = [had.expiresOn, p.expires_on].filter((d): d is string => d !== null).sort()[0] ?? null;
+    sizes.set(p.variant_id, { qty: had.qty + qty, expiresOn: soonest });
+  }
+  if (!sizes.size) return [];
+  const [{ data: rows, error: nameError }, picture] = await Promise.all([
+    supabase.from("product_variants").select("id, size, product_id, products(name)").in("id", [...sizes.keys()]),
+    loadPictures(),
+  ]);
+  if (nameError) throw new Error(`Couldn't read the bag's items: ${nameError.message}`);
+  return (rows as unknown as { id: string; size: string | null; product_id: string; products: { name: string } }[])
+    .map((r) => ({ variantId: r.id, productId: r.product_id, name: r.products.name, size: r.size, ...sizes.get(r.id)!, picture: picture(r.product_id) }))
+    .sort((a, b) => (a.expiresOn ?? "9999").localeCompare(b.expiresOn ?? "9999") || a.name.localeCompare(b.name));
+}
+
+/** Each shop's oldest late bill, in days (shop_bill_balances(); only shops the caller may see). */
+export async function loadLateDays(): Promise<Map<string, number>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("shop_bill_balances", { p_shop: null });
+  if (error) throw new Error(`Couldn't read what shop bills owe: ${error.message}`);
+  const days = new Map<string, number>();
+  for (const b of data as { shop_id: string; late_days: number }[]) days.set(b.shop_id, Math.max(days.get(b.shop_id) ?? 0, b.late_days));
+  return days;
+}
+
+/** An agent's day: his bills made today (newest first) and the Today numbers, with his payments taken today. */
+export async function loadAgentToday(agentId: string, today: string): Promise<{ bills: SaleRow[]; numbers: ReturnType<typeof agentToday> }> {
+  const supabase = await createClient();
+  const [bills, { data, error }] = await Promise.all([
+    loadSales(`${today}T00:00:00+05:45`, null, { kind: "shop", agent: agentId }),
+    supabase.from("shop_payments").select("amount_paisa, paid_on, cancelled_at")
+      .eq("created_by", agentId).eq("kind", "payment").eq("paid_on", today),
+  ]);
+  if (error) throw new Error(`Couldn't read today's payments: ${error.message}`);
+  const payments = (data as { amount_paisa: number | string; paid_on: string; cancelled_at: string | null }[])
+    .map((p) => ({ amountPaisa: Number(p.amount_paisa), paidOn: p.paid_on, cancelled: p.cancelled_at !== null }));
+  const numbers = agentToday(
+    bills.map((b) => ({ totalPaisa: b.total, createdAt: b.createdAt, cancelled: b.cancelled })),
+    payments, today, (iso) => dayText(todayInNepal(new Date(iso))),
+  );
+  return { bills, numbers };
 }

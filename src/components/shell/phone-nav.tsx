@@ -3,12 +3,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { Suspense, use, useEffect, useRef } from "react";
 import { Ellipsis, ScanBarcode, X } from "lucide-react";
 import type { Cal } from "@/lib/dates";
 import type { Lang, Messages } from "@/lib/i18n";
 import { Gate } from "./gate";
-import { ALL_LINKS, TAB_KEYS, activeHref, findLink } from "./nav";
+import { AGENT_MENU, AGENT_NAV, AGENT_TABS, ALL_LINKS, TAB_KEYS, activeHref, findLink, type NavLink } from "./nav";
 import { LanguageSwitch } from "./language-switch";
 import type { Alert } from "@/lib/alert-rules";
 import { NotificationsBell } from "./notifications";
@@ -24,8 +24,6 @@ type Props = { nav: Messages["nav"]; shell: Messages["shell"]; lang: Lang; cal: 
  */
 export function PhoneNav({ nav, shell, lang, cal, user, allowed, alerts }: Props) {
   const pathname = usePathname();
-  const active = activeHref(pathname);
-  const current = ALL_LINKS.find((link) => link.href === active);
   const drawer = useRef<HTMLDialogElement>(null);
 
   // Close the menu once a page in it is opened.
@@ -37,7 +35,9 @@ export function PhoneNav({ nav, shell, lang, cal, user, allowed, alerts }: Props
         <Link href="/" aria-label="PasalPal" className="shrink-0">
           <Image src="/brand/mark.webp" alt="" width={38} height={28} priority />
         </Link>
-        <p className="min-w-0 flex-1 truncate text-heading">{current ? nav[current.key] : ""}</p>
+        <p className="min-w-0 flex-1 truncate text-heading">
+          <Suspense fallback={null}><ScreenTitle nav={nav} pathname={pathname} allowed={allowed} /></Suspense>
+        </p>
         <Link
           href="/scan"
           aria-label={shell.scan}
@@ -54,22 +54,7 @@ export function PhoneNav({ nav, shell, lang, cal, user, allowed, alerts }: Props
         aria-label={nav.mainMenu}
         className="fixed inset-x-0 bottom-0 z-20 flex border-t border-divider bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        {TAB_KEYS.map((key) => {
-          const link = findLink(key);
-          const on = link.href === active;
-          return (
-            <Gate key={key} link={link} allowed={allowed}>
-              <Link
-                href={link.href}
-                aria-current={on ? "page" : undefined}
-                className={`flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-caption ${on ? "font-semibold text-green" : "font-normal text-text-muted"}`}
-              >
-                <link.icon size={24} strokeWidth={on ? 2.2 : 1.9} aria-hidden="true" />
-                <span className="max-w-full truncate px-1">{key === "dashboard" ? nav.home : key === "reportsOverview" ? nav.reports : nav[key]}</span>
-              </Link>
-            </Gate>
-          );
-        })}
+        <Suspense fallback={null}><Tabs nav={nav} pathname={pathname} allowed={allowed} /></Suspense>
         <button
           type="button"
           onClick={() => drawer.current?.showModal()}
@@ -99,4 +84,38 @@ export function PhoneNav({ nav, shell, lang, cal, user, allowed, alerts }: Props
       </dialog>
     </>
   );
+}
+
+/** The office's links, or an agent's (T48). */
+function linksFor(allowed: string[]): { links: NavLink[] | undefined; tabs: NavLink[] } {
+  return allowed.includes(AGENT_MENU)
+    ? { links: AGENT_NAV, tabs: AGENT_TABS }
+    : { links: undefined, tabs: TAB_KEYS.map(findLink) };
+}
+
+function ScreenTitle({ nav, pathname, allowed }: { nav: Messages["nav"]; pathname: string; allowed: Promise<string[]> }) {
+  const { links } = linksFor(use(allowed));
+  const active = activeHref(pathname, links);
+  const current = (links ?? ALL_LINKS).find((link) => link.href === active);
+  return current ? nav[current.key] : "";
+}
+
+function Tabs({ nav, pathname, allowed }: { nav: Messages["nav"]; pathname: string; allowed: Promise<string[]> }) {
+  const { links, tabs } = linksFor(use(allowed));
+  const active = activeHref(pathname, links);
+  return tabs.map((link) => {
+    const on = link.href === active;
+    return (
+      <Gate key={link.key} link={link} allowed={allowed}>
+        <Link
+          href={link.href}
+          aria-current={on ? "page" : undefined}
+          className={`flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-caption ${on ? "font-semibold text-green" : "font-normal text-text-muted"}`}
+        >
+          <link.icon size={24} strokeWidth={on ? 2.2 : 1.9} aria-hidden="true" />
+          <span className="max-w-full truncate px-1">{link.key === "dashboard" ? nav.home : link.key === "reportsOverview" ? nav.reports : nav[link.key]}</span>
+        </Link>
+      </Gate>
+    );
+  });
 }

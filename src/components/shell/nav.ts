@@ -1,6 +1,6 @@
 import {
   ArrowLeftRight, Barcode, Boxes, CalendarClock, ChartColumn, ChartLine, ClipboardCheck, History, House,
-  NotebookText, Package, PackageMinus, ScanBarcode, Settings, ShieldCheck, ShoppingBag, ShoppingCart, SlidersHorizontal,
+  NotebookText, Package, PackageMinus, ReceiptText, ScanBarcode, Settings, ShieldCheck, ShoppingBag, ShoppingCart, SlidersHorizontal,
   Store, Tags, Truck, UserCog, Users, type LucideIcon,
 } from "lucide-react";
 import type { Messages } from "@/lib/i18n";
@@ -76,6 +76,24 @@ export const NAV: NavItem[] = [
 /** The phone's bottom tabs (DESIGN-SYSTEM.md section 8): 4 tabs, then "More". */
 export const TAB_KEYS: NavKey[] = ["dashboard", "products", "stock", "reportsOverview"];
 
+/**
+ * Put in the person's menu permissions by app-shell.tsx for an agent (a live
+ * bag, T48): their menu is AGENT_NAV instead of NAV. Not a real permission.
+ */
+export const AGENT_MENU = "agent";
+
+/** An agent's whole menu (agents design, "His menu"): his Home, his shops, his bills, Price list, Scan. */
+export const AGENT_NAV: NavLink[] = [
+  { key: "home", href: "/", icon: House, phase: 1 },
+  { key: "shops", href: "/branches", icon: Store, phase: 1 },
+  { key: "bills", href: "/sales/bills", icon: ReceiptText, phase: 1 },
+  { key: "priceList", href: "/reports/price-list", icon: Tags, phase: 1, permissions: ["pricelist.view"] },
+  { key: "scan", href: "/scan", icon: ScanBarcode, phase: 1 },
+];
+
+/** An agent's phone tabs: the first 4; Scan is in the top bar and under "More". */
+export const AGENT_TABS: NavLink[] = AGENT_NAV.slice(0, 4);
+
 /** Pages reached from outside the menu. */
 const EXTRA_LINKS: NavLink[] = [
   { key: "guide", href: "/guide", icon: House, phase: 1 },
@@ -99,9 +117,9 @@ export function findLink(key: NavKey): NavLink {
  * The menu link to light up for a page: the longest link that is the page or a
  * parent of it. "/" lights up only on the home page.
  */
-export function activeHref(pathname: string): string | undefined {
+export function activeHref(pathname: string, links: readonly NavLink[] = ALL_LINKS): string | undefined {
   let best: string | undefined;
-  for (const { href } of ALL_LINKS) {
+  for (const { href } of links) {
     const matches = href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
     if (matches && (!best || href.length > best.length)) best = href;
   }

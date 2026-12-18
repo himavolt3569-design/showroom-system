@@ -8,7 +8,7 @@ import { ChevronDown, CirclePlay, Headset, LogOut } from "lucide-react";
 import { logout } from "@/lib/auth-actions";
 import type { Messages } from "@/lib/i18n";
 import { Gate } from "./gate";
-import { NAV, activeHref, isGroup, type NavGroup, type NavLink } from "./nav";
+import { AGENT_MENU, AGENT_NAV, NAV, activeHref, isGroup, type NavGroup, type NavLink } from "./nav";
 import { Avatar, type ShellUser } from "./user";
 
 type Props = {
@@ -32,8 +32,6 @@ const state = (on: boolean) =>
   on ? "bg-white font-semibold text-green" : "text-on-green-muted hover:bg-white/10 hover:text-white";
 
 export function SideMenu({ nav, shell, user, allowed, variant }: Props) {
-  const pathname = usePathname();
-  const active = activeHref(pathname);
   const drawer = variant === "drawer";
   // Classes that only apply to the tablet icon rail (md up to lg).
   const rail = drawer ? "" : "md:justify-center md:px-0 lg:justify-start lg:px-3.5";
@@ -56,23 +54,10 @@ export function SideMenu({ nav, shell, user, allowed, variant }: Props) {
       </Link>
 
       <nav aria-label={nav.mainMenu} className="mt-5.5 flex flex-col gap-0.5">
-        {NAV.map((entry) =>
-          isGroup(entry) ? (
-            <MenuGroup key={entry.key} group={entry} nav={nav} active={active} rail={rail} drawer={drawer} allowed={allowed} />
-          ) : (
-            <Gate key={entry.key} link={entry} allowed={allowed}>
-              <Link
-                href={entry.href}
-                aria-current={entry.href === active ? "page" : undefined}
-                title={drawer ? undefined : nav[entry.key]}
-                className={`${row} ${rail} ${state(entry.href === active)}`}
-              >
-                <entry.icon {...ICON} />
-                <span className={label}>{nav[entry.key]}</span>
-              </Link>
-            </Gate>
-          ),
-        )}
+        {/* Waits for the permissions: an agent's menu is another list (T48). */}
+        <Suspense fallback={null}>
+          <MenuLinks nav={nav} allowed={allowed} rail={rail} label={label} drawer={drawer} />
+        </Suspense>
       </nav>
 
       <div className={`${fullOnly} mx-1 mt-4 flex-col items-center gap-0.5 rounded-xl bg-white/10 px-3 py-3.5 text-center`}>
@@ -102,6 +87,29 @@ export function SideMenu({ nav, shell, user, allowed, variant }: Props) {
         </Suspense>
       </div>
     </aside>
+  );
+}
+
+function MenuLinks({ nav, allowed, rail, label, drawer }: { nav: Messages["nav"]; allowed: Promise<string[]>; rail: string; label: string; drawer: boolean }) {
+  const pathname = usePathname();
+  const agent = use(allowed).includes(AGENT_MENU);
+  const active = activeHref(pathname, agent ? AGENT_NAV : undefined);
+  return (agent ? AGENT_NAV : NAV).map((entry) =>
+    isGroup(entry) ? (
+      <MenuGroup key={entry.key} group={entry} nav={nav} active={active} rail={rail} drawer={drawer} allowed={allowed} />
+    ) : (
+      <Gate key={entry.key} link={entry} allowed={allowed}>
+        <Link
+          href={entry.href}
+          aria-current={entry.href === active ? "page" : undefined}
+          title={drawer ? undefined : nav[entry.key]}
+          className={`${row} ${rail} ${state(entry.href === active)}`}
+        >
+          <entry.icon {...ICON} />
+          <span className={label}>{nav[entry.key]}</span>
+        </Link>
+      </Gate>
+    ),
   );
 }
 
