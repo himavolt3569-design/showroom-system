@@ -15,6 +15,7 @@ import { stockAlertOrder } from "@/lib/stock-rules";
 import { MovementTable, qtyText, stockValueNote } from "../stock/stock-ui";
 import { Photo } from "./product-table";
 import { ProductBrowser } from "./product-browser";
+import { Title } from "@/components/visual";
 
 // Products (T9, T10), laid out like the approved Inventory mockup: 4 number
 // cards; the "Inventory Management" card (categories on the left, product
@@ -42,7 +43,7 @@ async function ProductsContent({ searchParams }: Pick<PageProps<"/inventory/prod
 
   const header = (
     <div className="mt-2 mb-4">
-      <h1 className="text-title">{text.title}</h1>
+      <Title path="/inventory/products" className="text-title">{text.title}</Title>
       <p className="text-body-sm text-text-muted">{text.subtitle}</p>
     </div>
   );

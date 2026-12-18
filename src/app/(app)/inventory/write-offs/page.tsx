@@ -1,4 +1,4 @@
-import { CircleCheck, CircleOff, Clock, Plus, TrendingDown } from "lucide-react";
+import { CircleCheck, CircleOff, Clock, PackageCheck, PackageMinus, Plus, TrendingDown } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
@@ -18,6 +18,7 @@ import { monthLabelOf, rs } from "../../suppliers/supplier-ui";
 import { Photo } from "../products/product-table";
 import { qtyText } from "../stock/stock-ui";
 import { itemLine, WriteOffTable } from "./write-off-ui";
+import { EmptyState, Title } from "@/components/visual";
 
 // Write-offs (T14). No mockup has this page, so it copies the Purchase page:
 // number cards, then a white card with the list (pictures and "name · size ×
@@ -43,7 +44,7 @@ async function WriteOffsContent({ searchParams }: Pick<PageProps<"/inventory/wri
   const header = (
     <div className="mt-2 mb-4 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 className="text-title">{text.title}</h1>
+        <Title path="/inventory/write-offs" className="text-title">{text.title}</Title>
         <p className="text-body-sm text-text-muted">{isAdmin ? text.subtitleAdmin : text.subtitle}</p>
       </div>
       {canAsk && (
@@ -108,7 +109,7 @@ async function WriteOffsContent({ searchParams }: Pick<PageProps<"/inventory/wri
           {show === "pending" ? text.listWaiting : show ? `${show === "approved" ? text.approvedCard : text.refusedCard} · ${monthName}` : text.listAll}
         </h2>
         {shown.length === 0 ? (
-          <p className="mt-3 text-body-sm text-text-muted">{show === "pending" ? text.noneWaiting : show ? text.noneThisMonth : text.none}</p>
+          <EmptyState icon={PackageMinus}>{show === "pending" ? text.noneWaiting : show ? text.noneThisMonth : text.none}</EmptyState>
         ) : (
           <WriteOffTable rows={shown} loss={costs ? (w) => lossOne(w, costs) : null} dates={dates} text={text} stock={messages.stock} />
         )}
@@ -132,7 +133,7 @@ function LossList({ rows, costs, dates, messages }: {
       <h2 id="loss-list" className="text-heading">{text.lossTitle}</h2>
       <p className="text-body-sm text-text-muted">{text.lossText}</p>
       {sorted.length === 0 ? (
-        <p className="mt-3 text-body-sm text-text-muted">{text.lossNone}</p>
+        <EmptyState icon={PackageCheck}>{text.lossNone}</EmptyState>
       ) : (
         <>
           <div className="mt-2.5 overflow-x-auto max-md:hidden">

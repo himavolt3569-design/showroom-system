@@ -212,7 +212,8 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchPa
             ))}
             {owed ? (
               <NumberCard icon={Wallet} label={text.cardOwed} value={moneyCard(owed.owes)} href="/branches?show=owing"
-                note={owed.late > 0 ? fill(text.owedLate, { amount: moneyCard(owed.late) }) : text.owedNothingLate} tone="sand" />
+                note={owed.late > 0 ? fill(text.owedLate, { amount: moneyCard(owed.late) }) : text.owedNothingLate} tone="sand"
+            part={owed.owes > 0 && owed.late > 0 ? { pct: (owed.late / owed.owes) * 100, tone: "red" } : undefined} />
             ) : (
               <NumberCard icon={UsersRound} label={text.cardCustomers} value="—" note={messages.page.comingPhase2} tone="sand" href="/customers" />
             )}

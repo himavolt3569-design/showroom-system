@@ -19,6 +19,7 @@ import { loadBalances } from "@/lib/shop-bills";
 import { canSeeShopMoney } from "@/lib/shops";
 import { loadPlaces } from "@/lib/stock";
 import { CategoryDonut, PaymentMethods, RecentSales, SalesBars, SalesChart, TopProducts } from "./dashboard-ui";
+import { Title } from "@/components/visual";
 
 // The Sales Dashboard (T24, "My sales"), copying project/SalesDashboard.dc.html
 // (developer's answers, 2026-12-10): it is the Sales page, the bills moved to
@@ -58,7 +59,7 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/sales">, "sea
     if (canSell || canCancel) redirect("/sales/bills");
     return (
       <>
-        <h1 className="mt-2 mb-4 text-title">{text.title}</h1>
+        <Title path="/sales" className="mt-2 mb-4 text-title">{text.title}</Title>
         <section className="rounded-card bg-surface p-6 shadow-card"><p className="text-body text-text-muted">{text.noAccess}</p></section>
       </>
     );
@@ -134,7 +135,7 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/sales">, "sea
             <ChartColumn size={30} strokeWidth={2.4} />
           </span>
           <div>
-            <h1 className="text-title">{text.title}</h1>
+            <Title className="text-title">{text.title}</Title>
             <p className="text-body-sm text-text-muted">{subtitle}</p>
           </div>
         </div>
@@ -168,10 +169,12 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/sales">, "sea
 
       <div className="grid grid-cols-2 gap-3 md:gap-3.5 xl:grid-cols-4">
         <NumberCard icon={Banknote} label={text.cardTotal} value={moneyCard(summary.total)} note={note(summary.total, previous?.total) ?? text.totalNote} tone="green" href={billsHref} />
-        <NumberCard icon={HandCoins} label={text.cardReceived} value={moneyCard(summary.received)} note={note(summary.received, previous?.received) ?? text.receivedNote} tone="blue" />
+        <NumberCard icon={HandCoins} label={text.cardReceived} value={moneyCard(summary.received)} note={note(summary.received, previous?.received) ?? text.receivedNote} tone="blue"
+          part={summary.total > 0 ? { pct: (summary.received / summary.total) * 100, tone: "blue" } : undefined} />
         {owed ? (
           <NumberCard icon={Wallet} label={text.cardOwed} value={moneyCard(owed.owes)} href="/branches?show=owing"
-            note={owed.late > 0 ? fill(text.owedLate, { amount: moneyCard(owed.late) }) : text.owedNote} tone="sand" />
+            note={owed.late > 0 ? fill(text.owedLate, { amount: moneyCard(owed.late) }) : text.owedNote} tone="sand"
+            part={owed.owes > 0 && owed.late > 0 ? { pct: (owed.late / owed.owes) * 100, tone: "red" } : undefined} />
         ) : (
           <NumberCard icon={ReceiptText} label={text.cardBills} value={summary.bills.toLocaleString("en-IN")} note={note(summary.bills, previous?.bills)} tone="sand" href={billsHref} />
         )}

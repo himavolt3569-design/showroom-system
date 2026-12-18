@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { Plus } from "lucide-react";
+import { Plus, ReceiptText } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
@@ -17,6 +17,7 @@ import { SupplierForm } from "../supplier-form";
 import { BackLink, BalanceText, PurchaseClosed, rs } from "../supplier-ui";
 import { DeleteSupplier } from "./delete-supplier";
 import { PaymentPanel } from "./payment-panel";
+import { EmptyState, Title } from "@/components/visual";
 
 // One supplier (T15): details, what is owed, their bills, payments (record and
 // cancel), and delete.
@@ -38,7 +39,7 @@ async function SupplierContent({ params }: Pick<PageProps<"/suppliers/[id]">, "p
     return (
       <>
         <BackLink href="/suppliers" text={text.back} />
-        <h1 className="mt-1 mb-4 text-title">{text.title}</h1>
+        <Title path="/suppliers" className="mt-1 mb-4 text-title">{text.title}</Title>
         <PurchaseClosed why={on ? "noAccess" : "off"} isAdmin={me.role === "super_admin"} text={text} />
       </>
     );
@@ -53,7 +54,7 @@ async function SupplierContent({ params }: Pick<PageProps<"/suppliers/[id]">, "p
     <>
       <BackLink href="/suppliers" text={text.back} />
       <div className="mt-1 mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-title">{supplier.name}</h1>
+        <Title path="/suppliers" className="text-title">{supplier.name}</Title>
         {!supplier.deleted && (
           <Link href={`/purchase/new?supplier=${supplier.id}`} className={heroButton}>
             <Plus size={20} strokeWidth={2} aria-hidden="true" />
@@ -101,7 +102,7 @@ async function SupplierContent({ params }: Pick<PageProps<"/suppliers/[id]">, "p
       <section aria-labelledby="bills" className="mt-4 rounded-card bg-surface p-4 shadow-card md:p-5">
         <h2 id="bills" className="text-heading">{text.billsTitle}</h2>
         {bills.length === 0 ? (
-          <p className="mt-3 text-body-sm text-text-muted">{text.noBills}</p>
+          <EmptyState icon={ReceiptText}>{text.noBills}</EmptyState>
         ) : (
           <BillTable bills={bills} showSupplier={false} dates={dates} text={messages.purchase} />
         )}

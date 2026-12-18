@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownToLine, ArrowUpFromLine, Barcode, ChevronRight, CircleAlert, CircleCheck, Search } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Barcode, ChevronRight, CircleAlert, CircleCheck, Package, Search, SearchX } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
@@ -16,6 +16,7 @@ import { primaryButton } from "../../settings/staff/staff-ui";
 import { Photo } from "../products/product-table";
 import { moveStock, type MoveReason } from "./actions";
 import { qtyText, StockBadge } from "./stock-ui";
+import { EmptyState, StockLevel } from "@/components/visual";
 
 // The Stock page's working part (T13): the Stock in / Stock out form and the
 // stock list under it. Each row's In and Out buttons fill the form for that
@@ -364,9 +365,9 @@ function StockList({ sizes, piles, canMove, canOpen, canPrint, title, onPick, te
       </div>
 
       {sizes.length === 0 ? (
-        <p className="mt-3 text-body-sm text-text-muted">{text.noneHere}</p>
+        <EmptyState icon={Package}>{text.noneHere}</EmptyState>
       ) : shown.length === 0 ? (
-        <p className="mt-3 text-body-sm text-text-muted">{text.noMatch}</p>
+        <EmptyState icon={SearchX}>{text.noMatch}</EmptyState>
       ) : (
         <>
           {/* Laptop and tablet: a table like the Products list. */}
@@ -400,7 +401,7 @@ function StockList({ sizes, piles, canMove, canOpen, canPrint, title, onPick, te
                       <span className="block text-caption text-text-muted">{s.variantCode}</span>
                     </td>
                     <td className="px-2.5 py-2 text-caption text-text-muted">{batchesOf(s) || "—"}</td>
-                    <td className="px-2.5 py-2 text-right font-semibold whitespace-nowrap">{qtyText(s.onHand, s.unit, text)}</td>
+                    <td className="px-2.5 py-2 text-right font-semibold whitespace-nowrap">{qtyText(s.onHand, s.unit, text)}<span className="mt-1 flex justify-end"><StockLevel qty={s.onHand} low={s.lowAt} /></span></td>
                     <td className="px-2.5 py-2 text-right text-text-muted">{s.lowAt.toLocaleString("en-IN")}</td>
                     <td className="px-2.5 py-2"><StockBadge state={s.state} text={text} /></td>
                     {hasButtons && <td className="px-2.5 py-2">{buttons(s)}</td>}
@@ -422,6 +423,7 @@ function StockList({ sizes, piles, canMove, canOpen, canPrint, title, onPick, te
                   </span>
                   <span className="mt-1 flex flex-wrap items-center gap-2">
                     <span className="text-body-sm font-semibold">{qtyText(s.onHand, s.unit, text)}</span>
+                    <StockLevel qty={s.onHand} low={s.lowAt} />
                     <StockBadge state={s.state} text={text} />
                   </span>
                   {batchesOf(s) && <span className="block truncate text-caption text-text-muted">{batchesOf(s)}</span>}

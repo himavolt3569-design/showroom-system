@@ -10,6 +10,7 @@ import { loadPurchaseSummary, purchasesOn } from "@/lib/purchases";
 import { heroButton } from "../settings/staff/staff-ui";
 import { SupplierList } from "./supplier-list";
 import { PurchaseCards, PurchaseClosed } from "./supplier-ui";
+import { Title } from "@/components/visual";
 
 // Suppliers (T15): who Prem Sir buys from and what he owes each. No mockup
 // has this page, so it copies the Stock page (itself from the Inventory
@@ -32,7 +33,7 @@ async function SuppliersContent({ searchParams }: Pick<PageProps<"/suppliers">, 
   const header = (
     <div className="mt-2 mb-4 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 className="text-title">{text.title}</h1>
+        <Title path="/suppliers" className="text-title">{text.title}</Title>
         <p className="text-body-sm text-text-muted">{text.subtitle}</p>
       </div>
       {open && (

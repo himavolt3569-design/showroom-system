@@ -1,4 +1,4 @@
-import { CircleCheck, Clock, Plus, ScanBarcode, TrendingDown, CircleOff } from "lucide-react";
+import { CircleCheck, CircleOff, ClipboardCheck, Clock, Plus, ScanBarcode, TrendingDown } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
@@ -16,6 +16,7 @@ import { nepalDayOf } from "@/lib/write-off-rules";
 import { heroButton } from "../../settings/staff/staff-ui";
 import { monthLabelOf } from "../../suppliers/supplier-ui";
 import { CountTable } from "./count-ui";
+import { EmptyState, Title } from "@/components/visual";
 
 // Stock counts (T18). No mockup has this page, so it copies the Write-offs
 // page: number cards (two of them filter), then a white card with the list
@@ -43,7 +44,7 @@ async function CountsContent({ searchParams }: Pick<PageProps<"/inventory/counts
   const header = (
     <div className="mt-2 mb-4 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 className="text-title">{text.title}</h1>
+        <Title path="/inventory/counts" className="text-title">{text.title}</Title>
         <p className="text-body-sm text-text-muted">{isAdmin ? text.subtitleAdmin : text.subtitle}</p>
       </div>
       {mayCount && (
@@ -135,7 +136,7 @@ async function CountsContent({ searchParams }: Pick<PageProps<"/inventory/counts
             : decided ? `${show === "approved" ? text.approvedCard : text.refusedCard} · ${monthName}` : text.listAll}
         </h2>
         {shown.length === 0 ? (
-          <p className="mt-3 text-body-sm text-text-muted">{show === "open" ? text.noneOpen : show === "waiting" ? text.noneWaiting : decided ? text.noneThisMonth : text.none}</p>
+          <EmptyState icon={ClipboardCheck}>{show === "open" ? text.noneOpen : show === "waiting" ? text.noneWaiting : decided ? text.noneThisMonth : text.none}</EmptyState>
         ) : (
           <CountTable rows={shown} value={value} dates={dates} text={text} />
         )}

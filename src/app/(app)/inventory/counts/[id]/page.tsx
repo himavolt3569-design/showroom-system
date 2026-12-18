@@ -14,6 +14,7 @@ import { CountStatusBadge, whereText } from "../count-ui";
 import { Decide, TakeBack } from "./count-actions";
 import { CountScreen } from "./count-screen";
 import { ReviewBody } from "./review-body";
+import { Steps, Title } from "@/components/visual";
 
 // One stock count (T18). While it is open, someone with "Count stock" gets
 // the count screen (blind: no books' number). Once sent: a banner, what was
@@ -55,13 +56,19 @@ async function CountContent({ params }: Pick<PageProps<"/inventory/counts/[id]">
       <BackLink href="/inventory/counts" text={text.back} />
       <div className="mt-1 mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-title">{fill(text.pageTitle, { code: c.code })}</h1>
+          <Title path="/inventory/counts" className="text-title">{fill(text.pageTitle, { code: c.code })}</Title>
           <p className="text-body-sm text-text-muted">
             {whereText(c)} · {fill(text.startedBy, { name: c.startedByName ?? "—", when: formatWhen(c.startedAt, dates) })}
           </p>
           {c.note && <p className="text-body-sm">{c.note}</p>}
         </div>
         <CountStatusBadge status={c.status} text={text} />
+      </div>
+      <div className="mb-4 max-w-md">
+        <Steps label={text.stepsLabel}
+          steps={[text.statuses.open, text.statuses.waiting, c.status === "open" || c.status === "waiting" ? text.stepDecide : text.statuses[c.status]]}
+          at={c.status === "open" ? 0 : c.status === "waiting" ? 1 : 2}
+          finished={c.status === "approved"} failed={c.status === "refused" || c.status === "cancelled"} />
       </div>
     </>
   );

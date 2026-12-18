@@ -8,6 +8,7 @@ import { isWriteOffReason } from "@/lib/write-off-rules";
 import { canAskWriteOffs, loadWriteOffPiles } from "@/lib/write-offs";
 import { BackLink } from "../../../suppliers/supplier-ui";
 import { WriteOffForm, type WriteOffStart } from "./write-off-form";
+import { Title } from "@/components/visual";
 
 // New write-off (T14): place, item (a pile with stock there), how many, why,
 // a note and a photo. Needs "Ask for adjustments and write-offs". The Expiry
@@ -33,7 +34,7 @@ async function NewWriteOff({ searchParams }: Pick<PageProps<"/inventory/write-of
   const top = (
     <>
       <BackLink href="/inventory/write-offs" text={text.back} />
-      <h1 className="mt-1 text-title">{text.formTitle}</h1>
+      <Title path="/inventory/write-offs/new" className="mt-1 text-title">{text.formTitle}</Title>
       <p className="mb-4 text-body-sm text-text-muted">{isAdmin ? text.formTextAdmin : text.formText}</p>
     </>
   );

@@ -13,6 +13,7 @@ import { rs } from "../suppliers/supplier-ui";
 import { heroButton } from "../settings/staff/staff-ui";
 import { ShopList } from "./shop-list";
 import { KIND_ICON, ShopClosed } from "./shop-ui";
+import { Title } from "@/components/visual";
 
 // Branches (T28): own showrooms and external shops in one list. The number
 // cards filter it (?show=showroom or external). Copies the Branches drawings
@@ -36,7 +37,7 @@ async function BranchesContent({ searchParams }: Pick<PageProps<"/branches">, "s
   const header = (
     <div className="mt-2 mb-4 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 className="text-title">{text.title}</h1>
+        <Title path="/branches" className="text-title">{text.title}</Title>
         <p className="text-body-sm text-text-muted">{text.subtitle}</p>
       </div>
       {manages && (

@@ -27,6 +27,7 @@ import { PaymentDialog, PaymentList } from "./payment-dialog";
 import { PriceCredit } from "./price-credit";
 import { ShopAgent } from "./shop-agent";
 import { SwitchShop } from "./switch-shop";
+import { Title, Person } from "@/components/visual";
 
 // One branch (T29): its details, map, papers, and Switch off / on. An own
 // showroom also shows its stock, its last slips, "Send stock" and "Open
@@ -107,7 +108,7 @@ async function BranchContent({ params, searchParams }: Pick<PageProps<"/branches
         <div className="flex min-w-0 items-center gap-3.5">
           <SupplierPhoto name={shop.name} url={shop.photoUrl} size="lg" />
           <div className="min-w-0">
-            <h1 className="text-title break-words">{shop.name}</h1>
+            <Title className="text-title break-words">{shop.name}</Title>
             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-body-sm text-text-muted">
               <KindLabel kind={shop.kind} text={text} />
               <ShopStatus active={shop.active} text={text} />
@@ -198,7 +199,7 @@ async function BranchContent({ params, searchParams }: Pick<PageProps<"/branches
               )}
             </Row>
             <Row label={text.note}>{shop.note}</Row>
-            {external && !picksAgent && <Row label={messages.agents.pickerLabel}>{shop.agentName ?? messages.agents.noAgent}</Row>}
+            {external && !picksAgent && <Row label={messages.agents.pickerLabel}>{shop.agentName ? <Person name={shop.agentName} /> : messages.agents.noAgent}</Row>}
           </dl>
           {shop.spot && <div className="mt-3"><SpotMap spot={shop.spot} label={fill(text.mapOf, { name: shop.name })} /></div>}
         </section>

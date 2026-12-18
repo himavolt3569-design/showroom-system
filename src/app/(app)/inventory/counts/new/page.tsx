@@ -8,6 +8,7 @@ import { getLang } from "@/lib/i18n-server";
 import { loadPlaces } from "@/lib/stock";
 import { BackLink } from "../../../suppliers/supplier-ui";
 import { StartCountForm } from "./start-form";
+import { Title } from "@/components/visual";
 
 // New stock count (T18): the place (the Stock page's "Count stock" button
 // sends `?place=<id>`), optionally one category, and a note. Needs "Count stock".
@@ -29,7 +30,7 @@ async function NewCount({ searchParams }: Pick<PageProps<"/inventory/counts/new"
   const top = (
     <>
       <BackLink href="/inventory/counts" text={text.back} />
-      <h1 className="mt-1 text-title">{text.formTitle}</h1>
+      <Title path="/inventory/counts/new" className="mt-1 text-title">{text.formTitle}</Title>
       <p className="mb-4 text-body-sm text-text-muted">{text.formText}</p>
     </>
   );

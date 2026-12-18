@@ -4,6 +4,7 @@ import { ItemPictures, ItemSummary, itemName } from "@/components/item-preview";
 import { formatWhen, type Dates } from "@/lib/dates";
 import { fill, type Messages } from "@/lib/i18n";
 import type { Transfer } from "@/lib/transfers";
+import { Person } from "@/components/visual";
 
 // The list of transfer slips (T23). No hooks, so server pages can use it.
 // Copies the Purchase page's bill list: a table on a laptop, list cards on a phone.
@@ -50,7 +51,7 @@ export function TransferTable({ transfers, dates, text }: { transfers: Transfer[
                 <td className="px-2.5 py-2"><Route from={t.fromName} to={t.toName} oneLine /></td>
                 <td className="px-2.5 py-2"><ItemSummary items={t.items} text={text} fallback={items(t.itemCount, text)} /></td>
                 <td className="px-2.5 py-2 text-right font-semibold whitespace-nowrap">{t.qtyTotal.toLocaleString("en-IN")}</td>
-                <td className="px-2.5 py-2 whitespace-nowrap">{t.byName ?? "—"}</td>
+                <td className="px-2.5 py-2 whitespace-nowrap">{t.byName ? <Person name={t.byName} /> : "—"}</td>
               </tr>
             ))}
           </tbody>

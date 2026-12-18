@@ -16,6 +16,7 @@ import { CompanySwitches } from "./company-switches";
 import { ShopPricesCard } from "./shop-prices";
 import { SummaryTimeSetting } from "./summary-time";
 import { placeRows, printerRows, salesRows } from "./settings-ui";
+import { Title } from "@/components/visual";
 
 // Settings → General (T15): rules for the whole company, one card. The first
 // rule is "Suppliers and purchase bills", then VAT on sales and each place's
@@ -42,7 +43,7 @@ async function GeneralSettings() {
   return (
     <>
       <div className="mt-2 mb-4">
-        <h1 className="text-title">{text.title}</h1>
+        <Title path="/settings" className="text-title">{text.title}</Title>
         <p className="text-body-sm text-text-muted">{text.subtitle}</p>
       </div>
       <section aria-labelledby="company-rules" className="rounded-card bg-surface p-4 shadow-card md:p-5">

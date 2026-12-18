@@ -1,5 +1,6 @@
 import { Check, type LucideIcon } from "lucide-react";
 import Link from "next/link";
+import { PartBar, type BarTone } from "@/components/visual";
 
 /**
  * The card colours. The client asked for "natural" colours instead of the
@@ -24,9 +25,11 @@ export type CardTone = keyof typeof TONES;
  * shows that part, tapping it again goes back. The active one gets a ring
  * and a tick (never colour alone).
  */
-export function NumberCard({ icon: Icon, label, value, note, tone, href, active = false, hint }: {
+export function NumberCard({ icon: Icon, label, value, note, tone, href, active = false, hint, part }: {
   icon: LucideIcon; label: string; value: string; note?: string; tone: CardTone;
   href?: string; active?: boolean; hint?: string;
+  /** A thin bar: how much of the whole this card's number is (0–100). Its note says the same in words. */
+  part?: { pct: number; tone?: BarTone };
 }) {
   const look = TONES[tone];
   const body = (
@@ -38,6 +41,7 @@ export function NumberCard({ icon: Icon, label, value, note, tone, href, active 
         <span className="block text-body-sm font-medium md:text-body">{label}</span>
         <span className="block text-[22px] leading-tight font-bold whitespace-nowrap md:text-[24px]">{value}</span>
         {(note || hint) && <span className="block truncate text-caption font-medium opacity-90">{note ?? hint}</span>}
+        {part && <PartBar pct={part.pct} tone={part.tone} className="mt-1.5" />}
       </span>
       {active && (
         <span aria-hidden="true" className="absolute top-2.5 right-2.5 flex size-6 items-center justify-center rounded-full bg-white">

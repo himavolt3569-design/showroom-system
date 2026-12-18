@@ -3,6 +3,7 @@ import Link from "next/link";
 import { loadBrands, loadCategories, loadSubCategories } from "@/lib/catalog";
 import type { Messages } from "@/lib/i18n";
 import type { Product } from "@/lib/products";
+import { Title } from "@/components/visual";
 
 // Small server pieces shared by the add and edit product pages (T9).
 
@@ -19,7 +20,7 @@ export function BackLink({ text, href = "/inventory/products", label = text.back
 export function ProductTitle({ product }: { product: Product }) {
   return (
     <div className="mt-2 mb-4 min-w-0">
-      <h1 className="text-title break-words">{product.name}</h1>
+      <Title className="text-title break-words">{product.name}</Title>
       <p className="text-body-sm text-text-muted">
         {product.code} · {product.categoryName}
         {product.subCategoryName && ` › ${product.subCategoryName}`}

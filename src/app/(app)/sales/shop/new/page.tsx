@@ -10,6 +10,7 @@ import { loadShops } from "@/lib/shops";
 import { BackLink } from "../../../suppliers/supplier-ui";
 import { shopBillData } from "./actions";
 import { BillForm } from "./bill-form";
+import { Title } from "@/components/visual";
 
 // New bill for a shop (T35): `/sales/shop/new?shop=<id>`, opened by "New
 // bill" on an external shop's page or "Sell to a shop" on Sales. Needs "Sell
@@ -36,7 +37,7 @@ async function NewShopBill({ searchParams }: Pick<PageProps<"/sales/shop/new">, 
   const notice = (body: string, back = backOut) => (
     <>
       {back}
-      <h1 className="mt-1 mb-4 text-title">{text.title}</h1>
+      <Title path="/sales/shop/new" className="mt-1 mb-4 text-title">{text.title}</Title>
       <section className="rounded-card bg-surface p-6 shadow-card"><p className="text-body text-text-muted">{body}</p></section>
     </>
   );
@@ -56,7 +57,7 @@ async function NewShopBill({ searchParams }: Pick<PageProps<"/sales/shop/new">, 
         ? <BackLink href={`/branches/${wanted.id}`} text={fill(messages.branches.backTo, { name: wanted.name })} />
         : backOut}
       <div className="mb-4">
-        <h1 className="text-title">{text.title}</h1>
+        <Title path="/sales/shop/new" className="text-title">{text.title}</Title>
         <p className="text-body-sm text-text-muted">{agent ? fill(messages.agents.billSubtitle, { bag: agent.bag }) : text.subtitle}</p>
       </div>
       <BillForm

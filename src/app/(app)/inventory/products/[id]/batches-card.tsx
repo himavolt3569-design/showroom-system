@@ -1,6 +1,6 @@
 "use client";
 
-import { Barcode, CalendarClock, CircleAlert, CircleCheck, Pencil, Plus, Trash2 } from "lucide-react";
+import { Barcode, CalendarClock, CircleAlert, CircleCheck, Layers, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition, type ReactNode } from "react";
@@ -14,6 +14,7 @@ import type { BatchForm, BatchProblem } from "@/lib/validation/batch";
 import { ConfirmDialog } from "../../categories/catalog-ui";
 import { primaryButton, secondaryButton } from "../../../settings/staff/staff-ui";
 import { deleteBatch, saveBatch, type BatchReason } from "../batch-actions";
+import { EmptyState } from "@/components/visual";
 
 // The product page's Batches card (T12): each lot's batch number, expiry date
 // (BS and AD) and warranty, with Expired / Expiring soon badges. People with
@@ -89,7 +90,7 @@ export function BatchesCard({ sizes, batches, warnDays, today, canEdit, canPrint
       <p className="mt-1 text-body-sm text-text-muted">{fill(text.batchesText, { days: warnDays })}</p>
 
       {batches.length === 0 ? (
-        <p className="mt-4 text-body-sm text-text-muted">{text.noBatches}</p>
+        <EmptyState icon={Layers} className="mt-4">{text.noBatches}</EmptyState>
       ) : (
         <ul className="mt-3">
           {batches.map((b) => {

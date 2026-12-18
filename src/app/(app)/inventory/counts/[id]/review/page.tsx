@@ -14,6 +14,7 @@ import { BackLink } from "../../../../suppliers/supplier-ui";
 import { whereText } from "../../count-ui";
 import { CancelCount, SendCount } from "../count-actions";
 import { ReviewBody } from "../review-body";
+import { Title } from "@/components/visual";
 
 // The review of an open count (T18): now the books' number and the
 // difference show, with what has stock but wasn't counted. Then Send (or
@@ -43,7 +44,7 @@ async function ReviewContent({ params }: Pick<PageProps<"/inventory/counts/[id]/
   return (
     <>
       <BackLink href={`/inventory/counts/${c.id}`} text={text.backToCount} />
-      <h1 className="mt-1 text-title">{fill(text.reviewTitle, { code: c.code })}</h1>
+      <Title path="/inventory/counts/review" className="mt-1 text-title">{fill(text.reviewTitle, { code: c.code })}</Title>
       <p className="text-body-sm text-text-muted">{whereText(c)}</p>
       <p className="mb-4 text-body-sm text-text-muted">{isAdmin ? text.reviewTextAdmin : text.reviewText}</p>
 

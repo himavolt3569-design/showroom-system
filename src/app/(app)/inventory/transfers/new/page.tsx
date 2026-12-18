@@ -6,6 +6,7 @@ import { can } from "@/lib/permissions";
 import { loadTransferChoices } from "@/lib/transfers";
 import { BackLink } from "../../../suppliers/supplier-ui";
 import { TransferForm } from "./transfer-form";
+import { Title } from "@/components/visual";
 
 // New transfer slip (T23): from one place to another, one or more piles.
 // Needs "Move stock". `?from=<place id>&size=<size id>` starts the form there;
@@ -29,7 +30,7 @@ async function NewTransfer({ searchParams }: Pick<PageProps<"/inventory/transfer
   const top = (
     <>
       <BackLink href="/inventory/transfers" text={text.back} />
-      <h1 className="mt-1 mb-4 text-title">{text.formTitle}</h1>
+      <Title path="/inventory/transfers/new" className="mt-1 mb-4 text-title">{text.formTitle}</Title>
     </>
   );
   if (!canMove) {

@@ -13,6 +13,7 @@ import { stockAlertOrder } from "@/lib/stock-rules";
 import { secondaryButton } from "../../settings/staff/staff-ui";
 import { MovementTable, stockValueNote } from "./stock-ui";
 import { StockWorkspace, type StockStart } from "./stock-workspace";
+import { Title } from "@/components/visual";
 
 // Stock (T13): one place's stock ledger. No mockup has this page, so it copies
 // the Expiry page (itself copied from the Inventory mockup): coloured number
@@ -46,7 +47,7 @@ async function StockContent({ searchParams }: Pick<PageProps<"/inventory/stock">
     return (
       <>
         <div className="mt-2 mb-4">
-          <h1 className="text-title">{text.title}</h1>
+          <Title path="/inventory/stock" className="text-title">{text.title}</Title>
         </div>
         <section className="rounded-card bg-surface p-6 shadow-card">
           <p className="text-body text-text-muted">{text.noAccess}</p>
@@ -91,7 +92,7 @@ async function StockContent({ searchParams }: Pick<PageProps<"/inventory/stock">
     <>
       <div className="mt-2 mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-title">{text.title}</h1>
+          <Title path="/inventory/stock" className="text-title">{text.title}</Title>
           <p className="text-body-sm text-text-muted">{fill(text.subtitle, { place: place.name })}</p>
         </div>
         <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">

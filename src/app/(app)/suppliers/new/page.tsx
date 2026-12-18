@@ -8,6 +8,7 @@ import { purchasesOn } from "@/lib/purchases";
 import { createSupplier } from "../actions";
 import { SupplierForm } from "../supplier-form";
 import { BackLink, PurchaseClosed } from "../supplier-ui";
+import { Title } from "@/components/visual";
 
 // Add a supplier (T15).
 
@@ -25,7 +26,7 @@ async function NewSupplier() {
   return (
     <>
       <BackLink href="/suppliers" text={text.back} />
-      <h1 className="mt-1 mb-4 text-title">{text.newTitle}</h1>
+      <Title path="/suppliers/new" className="mt-1 mb-4 text-title">{text.newTitle}</Title>
       {on && allowed ? (
         <SupplierForm mode="new" action={createSupplier} text={text} />
       ) : (

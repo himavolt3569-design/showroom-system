@@ -8,6 +8,7 @@ import { normalShopPct } from "@/lib/shops";
 import { emptySize } from "@/lib/validation/product";
 import { ProductForm } from "../product-form";
 import { BackLink, loadChoices } from "../product-ui";
+import { Title } from "@/components/visual";
 
 // Add a product (T9). Needs "Add and edit products"; prices need "Change prices".
 
@@ -29,7 +30,7 @@ async function NewProductContent() {
     <div className="mx-auto w-full max-w-4xl">
       <BackLink text={text} />
       <div className="mt-2 mb-4">
-        <h1 className="text-title">{text.newTitle}</h1>
+        <Title path="/inventory/products/new" className="text-title">{text.newTitle}</Title>
         <p className="text-body-sm text-text-muted">{text.newSubtitle}</p>
       </div>
       {canEdit ? (

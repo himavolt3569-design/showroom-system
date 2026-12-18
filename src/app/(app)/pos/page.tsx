@@ -11,6 +11,7 @@ import { receiptPrinters } from "@/lib/receipt-rules";
 import { loadCounterItems, salesVatOn } from "@/lib/sales";
 import { loadPlaces } from "@/lib/stock";
 import { Counter } from "./counter";
+import { Title } from "@/components/visual";
 
 // POS & Billing (T23b): the counter. Copies the approved brand board's tablet
 // POS (project/BrandBoard.dc.html in the mockups canvas; the client's own
@@ -41,7 +42,7 @@ async function PosContent({ searchParams }: Pick<PageProps<"/pos">, "searchParam
 
   const notice = (body: string) => (
     <>
-      <h1 className="mt-2 mb-4 text-title">{text.title}</h1>
+      <Title path="/pos" className="mt-2 mb-4 text-title">{text.title}</Title>
       <section className="rounded-card bg-surface p-6 shadow-card">
         <p className="text-body text-text-muted">{body}</p>
       </section>

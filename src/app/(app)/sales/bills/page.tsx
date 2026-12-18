@@ -22,6 +22,7 @@ import { loadPlaces } from "@/lib/stock";
 import { heroButton } from "../../settings/staff/staff-ui";
 import { BackLink } from "../../suppliers/supplier-ui";
 import { SaleTable } from "../sale-ui";
+import { EmptyState, Title } from "@/components/visual";
 
 // The bills (T23c): every bill from the counter. The developer's answer
 // (2026-12-10): in the menu as "Sales" and as a button on the counter. No
@@ -66,7 +67,7 @@ async function SalesContent({ searchParams }: Pick<PageProps<"/sales/bills">, "s
     <div className="mt-2 mb-4 flex flex-wrap items-center justify-between gap-3">
       {hasDashboard && <div className="w-full"><BackLink href="/sales" text={messages.salesDashboard.title} /></div>}
       <div>
-        <h1 className="text-title">{text.title}</h1>
+        <Title path="/sales/bills" className="text-title">{text.title}</Title>
         <p className="text-body-sm text-text-muted">{seesAll ? text.subtitle : `${text.subtitle} ${text.ownOnly}`}</p>
       </div>
       {canSell && (
@@ -194,7 +195,7 @@ async function SalesContent({ searchParams }: Pick<PageProps<"/sales/bills">, "s
       <section aria-labelledby="sales-list" className="mt-4 rounded-card bg-surface p-4 shadow-card md:p-5">
         <h2 id="sales-list" className="text-heading">{day && dayAd ? fill(text.dayTitle, { date: formatDay(dayAd, dates) }) : text.listTitle}</h2>
         {sales.length === 0 ? (
-          <p className="mt-3 text-body-sm text-text-muted">{text.noSales}</p>
+          <EmptyState icon={ReceiptText}>{text.noSales}</EmptyState>
         ) : (
           <>
             <SaleTable sales={sales} showPlace={!place && namesPlaces(places, sales)} showAgent={agents.length > 0 && sales.some((s) => s.shopId)} agentText={messages.agents} dates={dates} text={text} methods={messages.pos.methods} stateText={messages.shopMoney} />

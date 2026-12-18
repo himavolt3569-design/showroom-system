@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { ArrowLeftRight, Plus } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
@@ -8,6 +8,7 @@ import { can } from "@/lib/permissions";
 import { loadTransfers } from "@/lib/transfers";
 import { heroButton } from "../../settings/staff/staff-ui";
 import { TransferTable } from "./transfer-ui";
+import { EmptyState, Title } from "@/components/visual";
 
 // Stock Transfer (T23): slips that send stock from one place to another, e.g.
 // Main warehouse → Showroom. The menu link was already in the approved
@@ -30,7 +31,7 @@ async function TransfersContent() {
   const header = (
     <div className="mt-2 mb-4 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 className="text-title">{text.title}</h1>
+        <Title path="/inventory/transfers" className="text-title">{text.title}</Title>
         <p className="text-body-sm text-text-muted">{text.subtitle}</p>
       </div>
       {canMove && (
@@ -60,7 +61,7 @@ async function TransfersContent() {
       <section aria-labelledby="slips" className="rounded-card bg-surface p-4 shadow-card md:p-5">
         <h2 id="slips" className="text-heading">{text.listTitle}</h2>
         {transfers.length === 0 ? (
-          <p className="mt-3 text-body-sm text-text-muted">{text.noTransfers}</p>
+          <EmptyState icon={ArrowLeftRight}>{text.noTransfers}</EmptyState>
         ) : (
           <TransferTable transfers={transfers} dates={dates} text={text} />
         )}

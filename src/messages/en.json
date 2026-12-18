@@ -2075,7 +2075,10 @@
     "colCost": "Cost each",
     "noCostLine": "{count} without a cost price, not counted.",
     "expiryButton": "Write off",
-    "expiryButtonFor": "Write off {name}"
+    "expiryButtonFor": "Write off {name}",
+    "stepsLabel": "Where it is",
+    "stepSent": "Sent",
+    "stepDecide": "Approve or refuse"
   },
   "counts": {
     "title": "Stock counts",
@@ -2240,7 +2243,9 @@
     "takeBackTitle": "Take back",
     "takeBackText": "Spotted a mistake? Take it back to fix it, then send it again.",
     "takeBack": "Take back to fix",
-    "takingBack": "Taking back…"
+    "takingBack": "Taking back…",
+    "stepsLabel": "Where it is",
+    "stepDecide": "Approve or refuse"
   },
   "priceList": {
     "title": "Price list",
@@ -2587,7 +2592,9 @@
       "badReason": "Type why (up to 300 letters).",
       "notFound": "This payment wasn't found. Reload the page.",
       "failed": "Couldn't save. Check the internet and try again."
-    }
+    },
+    "moneySplit": "Its bills: paid and owed",
+    "notLateYet": "Owed, not late"
   },
   "shopBill": {
     "title": "New bill for a shop",

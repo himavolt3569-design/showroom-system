@@ -18,6 +18,7 @@ import { Photo } from "../../products/product-table";
 import { qtyText } from "../../stock/stock-ui";
 import { WriteOffStatus } from "../write-off-ui";
 import { Decide, Withdraw } from "./decide";
+import { Steps, Title } from "@/components/visual";
 
 // One write-off (T14): the photo, what and where, why, who asked and who
 // decided. An approver sees Approve / Refuse while it waits (never on their
@@ -75,10 +76,14 @@ async function WriteOffContent({ params }: Pick<PageProps<"/inventory/write-offs
       <BackLink href="/inventory/write-offs" text={text.back} />
       <div className="mt-1 mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-title">{fill(text.pageTitle, { code: w.code })}</h1>
+          <Title path="/inventory/write-offs" className="text-title">{fill(text.pageTitle, { code: w.code })}</Title>
           <p className="text-body-sm text-text-muted">{fill(text.askedBy, { name: w.requestedByName ?? "—", when: formatWhen(w.requestedAt, dates) })}</p>
         </div>
         <WriteOffStatus status={w.status} text={text} />
+      </div>
+      <div className="mb-4 max-w-md">
+        <Steps label={text.stepsLabel} steps={[text.stepSent, w.status === "pending" ? text.stepDecide : text.statuses[w.status]]}
+          at={1} finished={w.status === "approved"} failed={w.status === "refused" || w.status === "withdrawn"} />
       </div>
 
       <section role="note" className={`mb-4 flex gap-2.5 rounded-card p-4 text-body-sm ${banner.tone}`}>

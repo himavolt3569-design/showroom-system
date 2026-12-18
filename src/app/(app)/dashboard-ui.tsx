@@ -1,4 +1,4 @@
-import { CalendarClock, ClipboardCheck, PackageMinus, ShoppingBag, Store, TrendingUp, TriangleAlert, Truck, type LucideIcon } from "lucide-react";
+import { CalendarClock, ClipboardCheck, Inbox, type LucideIcon, PackageMinus, ShoppingBag, Store, TrendingUp, TriangleAlert, Truck } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Photo } from "@/app/(app)/inventory/products/product-table";
@@ -10,6 +10,7 @@ import type { ExpiryState } from "@/lib/expiry";
 import { fill, type Messages } from "@/lib/i18n";
 import { pctLabel } from "@/lib/receipt-rules";
 import type { TopItem } from "@/lib/sales";
+import { EmptyState } from "@/components/visual";
 
 // The Super Admin dashboard's own boxes (T20), copying project/Main.dc.html.
 // The mockup's sales chart and recent transactions are the Sales Dashboard's
@@ -35,7 +36,7 @@ export function BoxRow({ boxes, full, className }: { boxes: ReactNode[]; full: n
   );
 }
 
-const Empty = ({ text }: { text: string }) => <p className="mt-3 text-body-sm text-text-muted">{text}</p>;
+const Empty = ({ text }: { text: string }) => <EmptyState icon={Inbox}>{text}</EmptyState>;
 
 /** A rise or fall with an arrow and words, never colour alone. */
 function Growth({ pct }: { pct: number | null }) {

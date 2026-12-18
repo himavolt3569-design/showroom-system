@@ -13,6 +13,7 @@ import { deleteSubCategory, pickOrAddSubCategory, renameSubCategory } from "../a
 import { NameList } from "../catalog-ui";
 import { CategorySettings } from "./category-forms";
 import { PhotoCard } from "./photo-card";
+import { Title } from "@/components/visual";
 
 // One category (T8): its name and big-tile switch, and its sub-categories
 // (type or pick, rename, delete). Read-only without "Add and edit products".
@@ -55,7 +56,7 @@ async function CategoryContent({ params }: Pick<PageProps<"/inventory/categories
     <div className="mx-auto max-w-3xl">
       {back}
       <div className="mt-1 mb-4">
-        <h1 className="text-title">{category.name}</h1>
+        <Title path="/inventory/categories" className="text-title">{category.name}</Title>
         <p className="text-body-sm text-text-muted">
           {category.subCount === 1 ? text.oneSub : fill(text.subs, { count: category.subCount })}
           {" · "}

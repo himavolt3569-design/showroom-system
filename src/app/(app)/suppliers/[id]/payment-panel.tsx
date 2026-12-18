@@ -14,6 +14,7 @@ import { ReasonDialog } from "../../purchase/reason-dialog";
 import { primaryButton } from "../../settings/staff/staff-ui";
 import { cancelPayment, savePayment } from "../actions";
 import { dayLabel, rs } from "../supplier-ui";
+import { EmptyState, Person } from "@/components/visual";
 
 // A supplier's payments (T15): "Record a payment" and the list, each with
 // Cancel (a payment is never changed: cancel it and enter it again).
@@ -32,7 +33,7 @@ export function PaymentPanel({ supplierId, canPay, today, payments, dates, text,
       {canPay && <PayForm supplierId={supplierId} today={today} dates={dates} text={text} dateText={dateText} />}
       <h2 id="payments" className={`text-heading ${canPay ? "mt-6 border-t border-divider pt-4" : ""}`}>{text.paymentsTitle}</h2>
       {payments.length === 0 ? (
-        <p className="mt-3 text-body-sm text-text-muted">{text.noPayments}</p>
+        <EmptyState icon={Wallet}>{text.noPayments}</EmptyState>
       ) : (
         <PaymentList payments={payments} dates={dates} text={text} />
       )}
@@ -176,7 +177,7 @@ function PaymentList({ payments, dates, text }: { payments: Row[]; dates: Dates;
                   {p.note ?? "—"}
                   {p.cancelReason && <span className="block">{text.cancelled}: {p.cancelReason}</span>}
                 </td>
-                <td className="px-2.5 py-2 whitespace-nowrap">{p.byName ?? "—"}</td>
+                <td className="px-2.5 py-2 whitespace-nowrap">{p.byName ? <Person name={p.byName} /> : "—"}</td>
                 <td className="px-2.5 py-2 text-right">{cancelButton(p)}</td>
               </tr>
             ))}

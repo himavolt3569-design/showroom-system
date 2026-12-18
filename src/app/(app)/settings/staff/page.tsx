@@ -8,6 +8,7 @@ import { getLang } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
 import { listStaff, type StaffMember } from "@/lib/staff";
 import { NoAccess, RoleLabel, StaffPhoto, StatusBadge, heroButton } from "./staff-ui";
+import { Title } from "@/components/visual";
 
 // Staff (T5): Super Admin's list of office logins. Laid out like the mockup's
 // Product List: title and an orange Add button, then a table card. On a phone
@@ -31,7 +32,7 @@ async function StaffContent() {
   const header = (
     <div className="mt-2 mb-4 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 className="text-title">{nav.staff}</h1>
+        <Title path="/settings/staff" className="text-title">{nav.staff}</Title>
         <p className="text-body-sm text-text-muted">{text.subtitle}</p>
       </div>
       {canManage && (

@@ -10,6 +10,7 @@ import { isUuid } from "@/lib/staff";
 import { BackLink } from "../../../suppliers/supplier-ui";
 import { ShopForm } from "../../shop-form";
 import { ShopClosed } from "../../shop-ui";
+import { Title } from "@/components/visual";
 
 // Change a branch (T28). An own showroom is only Super Admin's to change.
 
@@ -36,7 +37,7 @@ async function EditBranch({ params, searchParams }: Pick<Props, "params" | "sear
   return (
     <>
       {shop ? <BackLink href={`/branches/${shop.id}`} text={fill(text.backTo, { name: shop.name })} /> : <BackLink href="/branches" text={text.back} />}
-      <h1 className="mt-1 mb-4 text-title">{text.editTitle}</h1>
+      <Title path="/branches/edit" className="mt-1 mb-4 text-title">{text.editTitle}</Title>
       {mayEdit ? (
         <ShopForm key={shop.id} shop={shop} isAdmin={isAdmin} photoFailed={photo === "failed"} lang={lang} text={text} catalogText={messages.catalog} />
       ) : (

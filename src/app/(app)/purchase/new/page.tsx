@@ -9,6 +9,7 @@ import { can } from "@/lib/permissions";
 import { loadBillPlaceName, loadPurchaseChoices, loadSuppliers, purchasesOn } from "@/lib/purchases";
 import { BackLink, PurchaseClosed } from "../../suppliers/supplier-ui";
 import { BillForm } from "./bill-form";
+import { Title } from "@/components/visual";
 
 // New purchase bill (T15). `?supplier=<id>` picks the supplier (from a
 // supplier's page). Prem Sir sees his own cost beside each item (T11).
@@ -29,7 +30,7 @@ async function NewBill({ searchParams }: Pick<PageProps<"/purchase/new">, "searc
   const top = (
     <>
       <BackLink href="/purchase" text={text.back} />
-      <h1 className="mt-1 mb-4 text-title">{text.formTitle}</h1>
+      <Title path="/purchase/new" className="mt-1 mb-4 text-title">{text.formTitle}</Title>
     </>
   );
   if (!on || !allowed) {

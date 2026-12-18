@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, CircleCheck, Clock, ImageOff, Pencil, Search } from "lucide-react";
+import { ChevronRight, CircleCheck, Clock, ImageOff, Package, Pencil, Search, SearchX } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { nameKey } from "@/lib/catalog-rules";
@@ -8,6 +8,7 @@ import { formatRs } from "@/lib/format";
 import { fill, type Messages } from "@/lib/i18n";
 import { paisaToRs } from "@/lib/product-rules";
 import type { ListedProduct } from "@/lib/products";
+import { EmptyState } from "@/components/visual";
 
 // The Product List (T9), with the mockup's columns and each product's photo.
 // On the Products page (T10) it is the "List" view, searched from the card's
@@ -78,9 +79,9 @@ export function ProductTable({ products, text, searchLabel, query: outside }: {
       )}
 
       {products.length === 0 ? (
-        <p className="mt-3 text-body-sm text-text-muted">{text.noProducts}</p>
+        <EmptyState icon={Package}>{text.noProducts}</EmptyState>
       ) : shown.length === 0 ? (
-        <p className="mt-3 text-body-sm text-text-muted">{text.noProductMatch}</p>
+        <EmptyState icon={SearchX}>{text.noProductMatch}</EmptyState>
       ) : (
         <>
           {/* Laptop and tablet: the mockup's table. */}

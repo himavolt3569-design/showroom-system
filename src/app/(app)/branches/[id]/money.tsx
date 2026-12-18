@@ -3,6 +3,7 @@ import { StatePill } from "@/components/bill-state";
 import Link from "next/link";
 import { ItemPictures, ItemSummary, itemName } from "@/components/item-preview";
 import { NumberCard } from "@/components/number-card";
+import { EmptyState, SplitBar } from "@/components/visual";
 import { formatDay, formatDayShort, formatIsoDay, monthLabel, monthStart, type Dates } from "@/lib/dates";
 import { fill, type Messages } from "@/lib/i18n";
 import { nepalDate } from "@/lib/nepali-date";
@@ -37,6 +38,8 @@ export function MoneyCards({ money, bills, credit, dates, text, hrefs, active }:
   const late = shownBills(bills, "late", dates);
   const oldest = Math.max(0, ...late.map((b) => b.lateDays));
   const thisMonth = shownBills(bills, "month", dates);
+  // Of its live bills: what is paid, and what is still owed (late or not yet).
+  const paid = bills.reduce((sum, b) => sum + (b.state === "cancelled" ? 0 : b.total - b.stillOwed), 0);
   const month = monthLabel(nepalDate(new Date()), dates).replace(/ \d+$/, "");
   // A card filters only when it has bills to show, or is on. (Its note shows, not a hint.)
   const filter = (s: BillShow, count: number) => (count || active === s ? { href: hrefs[s], active: active === s } : {});
@@ -51,18 +54,29 @@ export function MoneyCards({ money, bills, credit, dates, text, hrefs, active }:
       )}
       {money.late > 0 ? (
         <NumberCard icon={TriangleAlert} label={text.late} value={rs(money.late)}
-          note={late.length === 1 ? fill(text.lateOne, { days: oldest }) : fill(text.lateMany, { count: late.length, days: oldest })} tone="red" {...filter("late", late.length)} />
+          note={late.length === 1 ? fill(text.lateOne, { days: oldest }) : fill(text.lateMany, { count: late.length, days: oldest })} tone="red" {...filter("late", late.length)}
+          part={money.owes > 0 ? { pct: (money.late / money.owes) * 100, tone: "red" } : undefined} />
       ) : (
         <NumberCard icon={Clock} label={text.late} value={rs(0)} note={text.nothingLate} tone="sage" />
       )}
       {credit.on && credit.limit !== null ? (
         <NumberCard icon={CreditCard} label={text.creditLeft} value={rs(Math.max(credit.limit - money.owes, 0))}
-          note={fill(text.limitOf, { amount: rs(credit.limit) })} tone="blue" />
+          note={fill(text.limitOf, { amount: rs(credit.limit) })} tone="blue"
+          part={credit.limit > 0 ? { pct: (Math.max(credit.limit - money.owes, 0) / credit.limit) * 100, tone: "blue" } : undefined} />
       ) : (
         <NumberCard icon={CreditCard} label={text.creditLeft} value={text.creditOff} note={text.creditOffNote} tone="blue" />
       )}
       <NumberCard icon={ShoppingBag} label={text.boughtMonth} value={rs(thisMonth.reduce((sum, b) => sum + b.total, 0))}
         note={fill(thisMonth.length === 1 ? text.billsInOne : text.billsIn, { count: thisMonth.length, month })} tone="sand" {...filter("month", thisMonth.length)} />
+      {paid + money.owes > 0 && (
+        <div className="col-span-full rounded-card bg-surface p-4 shadow-card">
+          <SplitBar label={text.moneySplit} parts={[
+            { label: text.states.paid, value: paid, tone: "green", text: rs(paid) },
+            { label: text.notLateYet, value: money.owes - money.late, tone: "orange", text: rs(money.owes - money.late) },
+            { label: text.late, value: money.late, tone: "red", text: rs(money.late) },
+          ]} />
+        </div>
+      )}
     </section>
   );
 }
@@ -77,7 +91,7 @@ export function BillList({ bills, dates, text, preview }: { bills: ShopBill[]; d
     <section aria-labelledby="shop-bills" className="rounded-card bg-surface p-4 shadow-card md:p-5">
       <h2 id="shop-bills" className="text-heading">{text.bills}</h2>
       {bills.length === 0 ? (
-        <p className="mt-3 text-body-sm text-text-muted">{text.noBills}</p>
+        <EmptyState icon={ReceiptText}>{text.noBills}</EmptyState>
       ) : (
         <>
           <div className="mt-2.5 overflow-x-auto max-md:hidden">

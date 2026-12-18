@@ -11,6 +11,7 @@ import { isSuperAdminOnly } from "@/lib/permission-rules";
 import { loadPermissionSetup } from "@/lib/permissions";
 import { setGlobalSwitch, setRoleSwitch } from "./actions";
 import { AddRoleForm, DeleteRoleButton, RenameRoleForm } from "./role-forms";
+import { Title } from "@/components/visual";
 
 // Permissions (T6): the roles on the left, the switches on the right. "For
 // everyone" is layer 1; each role is layer 2. Layer 3 (one person) is on that
@@ -30,7 +31,7 @@ async function PermissionsContent({ searchParams }: Pick<PageProps<"/settings/pe
 
   const header = (
     <div className="mt-2 mb-4">
-      <h1 className="text-title">{nav.permissions}</h1>
+      <Title path="/settings/permissions" className="text-title">{nav.permissions}</Title>
       <p className="text-body-sm text-text-muted">{text.subtitle}</p>
     </div>
   );

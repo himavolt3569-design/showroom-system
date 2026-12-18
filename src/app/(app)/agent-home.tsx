@@ -1,4 +1,4 @@
-import { Banknote, ChevronDown, Plus } from "lucide-react";
+import { Backpack, Banknote, ChevronDown, Plus, ReceiptText, Store } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { StatePill } from "@/components/bill-state";
@@ -12,6 +12,7 @@ import { getDates } from "@/lib/i18n-server";
 import { loadBalances } from "@/lib/shop-bills";
 import { loadShops } from "@/lib/shops";
 import { rs, SupplierPhoto } from "./suppliers/supplier-ui";
+import { EmptyState } from "@/components/visual";
 
 // The agent's Home (T48), copying drawing "1 · Agent Home": his bag, his
 // shops, today. Phone first; on a laptop the same column, centred. Every row
@@ -64,7 +65,7 @@ export async function AgentHome({ bag }: { bag: { id: string; name: string } }) 
       </div>
 
       <Box id="my-bag" title={text.myBag} side={items.length > 0 && fill(text.bagCount, { items: items.length, pieces: pieces.toLocaleString("en-IN") })}>
-        {items.length === 0 && <p className="text-body-sm text-text-muted">{text.bagEmpty}</p>}
+        {items.length === 0 && <EmptyState icon={Backpack} className="">{text.bagEmpty}</EmptyState>}
         {items.slice(0, BAG_ROWS).map(bagRow)}
         {items.length > BAG_ROWS && (
           <details className="group">
@@ -77,7 +78,7 @@ export async function AgentHome({ bag }: { bag: { id: string; name: string } }) 
       </Box>
 
       <Box id="my-shops" title={text.myShops} side={mine.length > 0 && <>{text.theyOwe} <b className="text-charcoal">{rs(theyOwe)}</b></>}>
-        {mine.length === 0 && <p className="text-body-sm text-text-muted">{text.shopsEmpty}</p>}
+        {mine.length === 0 && <EmptyState icon={Store} className="">{text.shopsEmpty}</EmptyState>}
         {mine.map((s) => {
           const late = balances.get(s.id)?.late ?? 0;
           const note = late > 0
@@ -105,7 +106,7 @@ export async function AgentHome({ bag }: { bag: { id: string; name: string } }) 
           <TodayNumber href="/sales/bills?period=today" label={text.sold} value={rs(day.numbers.soldPaisa)} />
           <TodayNumber href="/branches" label={text.cashTaken} value={rs(day.numbers.cashPaisa)} green />
         </div>
-        {day.bills.length === 0 && <p className="text-body-sm text-text-muted">{text.noBillsToday}</p>}
+        {day.bills.length === 0 && <EmptyState icon={ReceiptText} className="">{text.noBillsToday}</EmptyState>}
         {day.bills.map((b) => (
           <Link key={b.id} href={`/sales/${b.code}`} className={`${row} text-body-sm`}>
             <b className="w-14 shrink-0">{b.code}</b>

@@ -8,6 +8,7 @@ import { getLang } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
 import { deleteBrand, pickOrAddBrand, renameBrand } from "../actions";
 import { NameList } from "../catalog-ui";
+import { Title } from "@/components/visual";
 
 // Brands (T8): his own and other companies'. One type-or-pick box finds a brand
 // or adds it; "harpic" finds "Harpic". Reached from the Categories page.
@@ -49,7 +50,7 @@ async function BrandsContent() {
     <div className="mx-auto max-w-3xl">
       {back}
       <div className="mt-1 mb-4">
-        <h1 className="text-title">{text.brandsTitle}</h1>
+        <Title path="/inventory/categories/brands" className="text-title">{text.brandsTitle}</Title>
         <p className="text-body-sm text-text-muted">{text.brandsSubtitle}</p>
       </div>
       <section className="rounded-card bg-surface p-5 shadow-card md:p-6">

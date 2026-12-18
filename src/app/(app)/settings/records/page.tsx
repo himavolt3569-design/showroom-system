@@ -16,6 +16,7 @@ import { can } from "@/lib/permissions";
 import { isUuid } from "@/lib/staff";
 import { primaryButton } from "../staff/staff-ui";
 import { RestoreButton } from "./restore-button";
+import { Title } from "@/components/visual";
 
 // Records (T7): the change log (who changed what, old → new) and the Deleted
 // items tab. Super Admin sees both; staff with "See the change log" see the log.
@@ -54,7 +55,7 @@ async function RecordsContent({ searchParams }: Pick<PageProps<"/settings/record
 
   const header = (
     <div className="mt-2 mb-4">
-      <h1 className="text-title">{nav.records}</h1>
+      <Title path="/settings/records" className="text-title">{nav.records}</Title>
       <p className="text-body-sm text-text-muted">{text.subtitle}</p>
     </div>
   );

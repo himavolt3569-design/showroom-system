@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { Plus, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
@@ -10,6 +10,7 @@ import { loadBills, loadPurchaseSummary, purchasesOn } from "@/lib/purchases";
 import { heroButton } from "../settings/staff/staff-ui";
 import { PurchaseCards, PurchaseClosed } from "../suppliers/supplier-ui";
 import { BillTable } from "./bill-ui";
+import { EmptyState, Title } from "@/components/visual";
 
 // Purchase (T15): bills from suppliers. Each bill adds its items to stock. No
 // mockup has this page, so it copies the Stock page: number cards, then a
@@ -32,7 +33,7 @@ async function PurchaseContent() {
   const header = (
     <div className="mt-2 mb-4 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 className="text-title">{text.title}</h1>
+        <Title path="/purchase" className="text-title">{text.title}</Title>
         <p className="text-body-sm text-text-muted">{text.subtitle}</p>
       </div>
       {open && (
@@ -62,7 +63,7 @@ async function PurchaseContent() {
       <section aria-labelledby="bills" className="mt-4 rounded-card bg-surface p-4 shadow-card md:p-5">
         <h2 id="bills" className="text-heading">{text.billsTitle}</h2>
         {bills.length === 0 ? (
-          <p className="mt-3 text-body-sm text-text-muted">{text.noBills}</p>
+          <EmptyState icon={ShoppingBag}>{text.noBills}</EmptyState>
         ) : (
           <BillTable bills={bills} dates={dates} text={text} />
         )}

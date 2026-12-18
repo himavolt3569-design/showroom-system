@@ -17,6 +17,7 @@ import { BackLink } from "../../../suppliers/supplier-ui";
 import { Photo } from "../../products/product-table";
 import { qtyText } from "../../stock/stock-ui";
 import { Route } from "../transfer-ui";
+import { Title } from "@/components/visual";
 
 // One transfer slip (T23): from where to where, what went, who sent it.
 // Copies the purchase bill page. Slips are final: a mistake goes back on a
@@ -42,7 +43,7 @@ async function TransferContent({ params }: Pick<PageProps<"/inventory/transfers/
     return (
       <>
         <BackLink href="/inventory/transfers" text={text.back} />
-        <h1 className="mt-1 mb-4 text-title">{text.title}</h1>
+        <Title path="/inventory/transfers" className="mt-1 mb-4 text-title">{text.title}</Title>
         <section className="rounded-card bg-surface p-6 shadow-card">
           <p className="text-body text-text-muted">{text.noAccess}</p>
         </section>
@@ -80,7 +81,7 @@ async function TransferContent({ params }: Pick<PageProps<"/inventory/transfers/
       <BackLink href="/inventory/transfers" text={text.back} />
       <div className="mt-1 mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-title">{fill(text.slipTitle, { code: t.code })}</h1>
+          <Title path="/inventory/transfers" className="text-title">{fill(text.slipTitle, { code: t.code })}</Title>
           <p className="text-body-sm text-text-muted"><Route from={t.fromName} to={t.toName} /></p>
         </div>
         {canMove && (

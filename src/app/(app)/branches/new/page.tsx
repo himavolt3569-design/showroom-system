@@ -7,6 +7,7 @@ import { can } from "@/lib/permissions";
 import { BackLink } from "../../suppliers/supplier-ui";
 import { ShopForm } from "../shop-form";
 import { ShopClosed } from "../shop-ui";
+import { Title } from "@/components/visual";
 
 // Add a branch (T28).
 
@@ -25,7 +26,7 @@ async function NewBranch() {
   return (
     <>
       <BackLink href="/branches" text={text.back} />
-      <h1 className="mt-1 mb-4 text-title">{text.newTitle}</h1>
+      <Title path="/branches/new" className="mt-1 mb-4 text-title">{text.newTitle}</Title>
       {allowed ? <ShopForm isAdmin={me.role === "super_admin"} lang={lang} text={text} catalogText={messages.catalog} /> : <ShopClosed why={text.noAccess} />}
     </>
   );

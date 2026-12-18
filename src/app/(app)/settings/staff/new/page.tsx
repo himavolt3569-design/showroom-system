@@ -7,6 +7,7 @@ import { loadPermissionSetup } from "@/lib/permissions";
 import { createStaff } from "../actions";
 import { StaffForm } from "../staff-form";
 import { BackLink, NoAccess } from "../staff-ui";
+import { Title } from "@/components/visual";
 
 export default function NewStaffPage() {
   return (
@@ -25,7 +26,7 @@ async function NewStaffContent() {
     <div className="mx-auto w-full max-w-3xl">
       <BackLink text={text} />
       <div className="mt-2 mb-4">
-        <h1 className="text-title">{text.newTitle}</h1>
+        <Title path="/settings/staff/new" className="text-title">{text.newTitle}</Title>
         <p className="text-body-sm text-text-muted">{text.newSubtitle}</p>
       </div>
       {me.role === "super_admin" ? <StaffForm mode="new" action={createStaff} roles={roles} text={text} /> : <NoAccess text={text} />}

@@ -6,6 +6,7 @@ import { fill, type Messages } from "@/lib/i18n";
 import type { Unit } from "@/lib/product-rules";
 import type { Movement, StockSummary } from "@/lib/stock";
 import type { StockState } from "@/lib/stock-rules";
+import { Person } from "@/components/visual";
 
 // Bits shared by the Stock page and the Products page (T13). No hooks, so
 // both server and browser components can use them.
@@ -105,7 +106,7 @@ export function MovementTable({ moves, full = false, canOpen, dates, text }: {
                 <td className="px-2.5 py-1.5 whitespace-nowrap">{full || m.kind === "purchase" || m.kind === "transfer" || m.kind === "sale" || m.kind === "write_off" || m.kind === "adjust" ? kindText(m, text) : text.kinds[m.kind]}</td>
                 <td className="px-2.5 py-1.5 text-right">{qty(m)}</td>
                 {full && <td className="px-2.5 py-1.5">{m.batchNo ?? "—"}</td>}
-                <td className="px-2.5 py-1.5 whitespace-nowrap">{full ? (m.byName ?? "—") : m.locationName}</td>
+                <td className="px-2.5 py-1.5 whitespace-nowrap">{full ? (m.byName ? <Person name={m.byName} /> : "—") : m.locationName}</td>
               </tr>
             ))}
           </tbody>

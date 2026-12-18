@@ -1,9 +1,10 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, History } from "lucide-react";
 import Link from "next/link";
 import { formatWhen, type Dates } from "@/lib/dates";
 import { fill, type Messages } from "@/lib/i18n";
 import type { Movement } from "@/lib/stock";
 import { kindText, qtyText } from "../../stock/stock-ui";
+import { EmptyState } from "@/components/visual";
 
 // One product's stock (T41), on its read-only page, only for people who may
 // see stock: how much is at each place (each opens the Stock page for that
@@ -63,7 +64,7 @@ export function ProductStock({ productId, places, moves, dates, text, stockText 
           )}
         </div>
         {moves.length === 0 ? (
-          <p className="mt-3 text-body-sm text-text-muted">{text.noProductMoves}</p>
+          <EmptyState icon={History}>{text.noProductMoves}</EmptyState>
         ) : (
           <ul className="mt-1">
             {moves.map((m) => {

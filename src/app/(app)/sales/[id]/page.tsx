@@ -20,6 +20,7 @@ import { BackLink } from "../../suppliers/supplier-ui";
 import { SaleStatus, rs } from "../sale-ui";
 import { CancelSale } from "./cancel-sale";
 import { PrintAgain } from "./print-again";
+import { Title, Person } from "@/components/visual";
 
 // One sale (T23c): its items with the batches they came from, the totals,
 // how it was paid, who sold it, its receipt (Print again) and Cancel. Opened
@@ -85,7 +86,7 @@ async function SaleContent({ params, searchParams }: Pick<PageProps<"/sales/[id]
       <BackLink href="/sales/bills" text={text.back} />
       <div className="mt-1 mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-title">{fill(text.saleTitle, { code: sale.code })}</h1>
+          <Title path="/sales" className="text-title">{fill(text.saleTitle, { code: sale.code })}</Title>
           <p className="text-body-sm text-text-muted">
             {shop && (
               <>
@@ -210,7 +211,7 @@ async function SaleContent({ params, searchParams }: Pick<PageProps<"/sales/[id]
                     </dd>
                   </div>
                 )}
-                {shop.agent && <div className="flex justify-between gap-3"><dt className="text-text-muted">{messages.agents.pickerLabel}</dt><dd className="text-right font-semibold">{shop.agent.name}</dd></div>}
+                {shop.agent && <div className="flex justify-between gap-3"><dt className="text-text-muted">{messages.agents.pickerLabel}</dt><dd className="text-right font-semibold"><Person name={shop.agent.name} /></dd></div>}
                 {shop.deliveredBy && <div className="flex justify-between gap-3"><dt className="text-text-muted">{shopText.deliveredBy}</dt><dd className="text-right">{shop.deliveredBy}</dd></div>}
               </dl>
               {shop.allowedByName && <p className="mt-3 text-body-sm font-semibold text-warning">{fill(shopText.allowedBy, { name: shop.allowedByName })}</p>}

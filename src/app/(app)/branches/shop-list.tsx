@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronRight, Search, Store } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Select, type SelectOption } from "@/components/select";
@@ -11,6 +11,7 @@ import type { ShopMoney } from "@/lib/shop-bill-rules";
 import type { Shop } from "@/lib/shops";
 import { rs, SupplierPhoto } from "../suppliers/supplier-ui";
 import { KindLabel, ShopStatus } from "./shop-ui";
+import { EmptyState } from "@/components/visual";
 
 // The Branches page's list (T28), searched here in the browser. A table on a
 // laptop, rows on a phone, as the Suppliers page. With `balances` (people
@@ -57,7 +58,7 @@ export function ShopList({ shops, balances, title, empty, text, agentText, agent
       </div>
 
       {shown.length === 0 ? (
-        <p className="mt-3 text-body-sm text-text-muted">{shops.length === 0 ? empty : text.noMatch}</p>
+        <EmptyState icon={Store}>{shops.length === 0 ? empty : text.noMatch}</EmptyState>
       ) : (
         <>
           <div className="mt-2.5 overflow-x-auto max-md:hidden">

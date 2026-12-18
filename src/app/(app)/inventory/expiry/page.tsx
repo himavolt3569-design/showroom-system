@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarX, ChevronRight, Clock, PackageMinus } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarX, ChevronRight, Clock, PackageMinus } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
@@ -13,6 +13,7 @@ import { can } from "@/lib/permissions";
 import { loadPlaces } from "@/lib/stock";
 import { canAskWriteOffs, loadWriteOffPiles } from "@/lib/write-offs";
 import { Photo } from "../products/product-table";
+import { EmptyState, Title } from "@/components/visual";
 
 // Expiry Alerts (T12). No mockup has this page, so it copies the Products
 // page (Inventory mockup): coloured number cards that filter, then one white
@@ -45,7 +46,7 @@ async function ExpiryContent({ searchParams }: Pick<PageProps<"/inventory/expiry
 
   const header = (
     <div className="mt-2 mb-4">
-      <h1 className="text-title">{text.title}</h1>
+      <Title path="/inventory/expiry" className="text-title">{text.title}</Title>
       <p className="text-body-sm text-text-muted">{text.subtitle}</p>
     </div>
   );
@@ -103,7 +104,7 @@ async function ExpiryContent({ searchParams }: Pick<PageProps<"/inventory/expiry
           <p className="text-caption text-text-muted">{fill(text.todayIs, { date: formatExpiry(today, dates) })}</p>
         </div>
         {shown.length === 0 ? (
-          <p className="mt-3 text-body-sm text-text-muted">{rows.length === 0 ? text.noneAtAll : text.none}</p>
+          <EmptyState icon={CalendarCheck}>{rows.length === 0 ? text.noneAtAll : text.none}</EmptyState>
         ) : (
           <ExpiryList rows={shown} canOpen={canOpenProducts} writeOff={canWriteOff ? withStock : null} dates={dates} text={text} writeOffText={messages.writeOffs} />
         )}

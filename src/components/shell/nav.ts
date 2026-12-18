@@ -130,3 +130,15 @@ export function activeHref(pathname: string, links: readonly NavLink[] = ALL_LIN
 export function canSeeLink(link: NavLink, allowed: readonly string[]): boolean {
   return !link.permissions || link.permissions.some((key) => allowed.includes(key));
 }
+
+/** The menu icon of the page at `path` (the longest menu address it starts with). */
+export function navIconFor(path: string): LucideIcon | undefined {
+  let best: NavLink | undefined;
+  for (const item of NAV) {
+    for (const link of "children" in item ? item.children : [item]) {
+      const hit = link.href === "/" ? path === "/" : path === link.href || path.startsWith(`${link.href}/`);
+      if (hit && (!best || link.href.length > best.href.length)) best = link;
+    }
+  }
+  return best?.icon;
+}

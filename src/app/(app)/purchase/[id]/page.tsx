@@ -18,6 +18,7 @@ import { secondaryButton } from "../../settings/staff/staff-ui";
 import { BackLink, BillStatus, PurchaseClosed, dayLabel, rs } from "../../suppliers/supplier-ui";
 import { CancelBill } from "./cancel-bill";
 import { CopyCost } from "./copy-cost";
+import { Title } from "@/components/visual";
 
 // One purchase bill (T15): what came in, the totals, who entered it, and
 // Cancel. Prem Sir also sees his own cost beside each item and can copy the
@@ -42,7 +43,7 @@ async function BillContent({ params }: Pick<PageProps<"/purchase/[id]">, "params
     return (
       <>
         <BackLink href="/purchase" text={text.back} />
-        <h1 className="mt-1 mb-4 text-title">{text.title}</h1>
+        <Title path="/purchase" className="mt-1 mb-4 text-title">{text.title}</Title>
         <PurchaseClosed why={on ? "noAccess" : "off"} isAdmin={me.role === "super_admin"} text={messages.suppliers} />
       </>
     );
@@ -73,7 +74,7 @@ async function BillContent({ params }: Pick<PageProps<"/purchase/[id]">, "params
       <BackLink href="/purchase" text={text.back} />
       <div className="mt-1 mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-title">{fill(text.billTitle, { no: bill.code })}</h1>
+          <Title path="/purchase" className="text-title">{fill(text.billTitle, { no: bill.code })}</Title>
           <p className="text-body-sm text-text-muted">
             {from[0]}
             <Link href={`/suppliers/${bill.supplierId}`} className="font-medium text-green hover:underline">{bill.supplierName}</Link>

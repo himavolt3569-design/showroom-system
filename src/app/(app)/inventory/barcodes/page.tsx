@@ -10,6 +10,7 @@ import { can } from "@/lib/permissions";
 import { canPurchase, loadBill } from "@/lib/purchases";
 import { primaryButton } from "../../settings/staff/staff-ui";
 import { LabelWorkspace } from "./label-workspace";
+import { Title } from "@/components/visual";
 
 // Barcode labels (T16). No mockup has this page, so it copies the Stock page:
 // number cards, then white cards. Needs "Print barcodes". Items can arrive
@@ -32,7 +33,7 @@ async function BarcodesContent({ searchParams }: Pick<PageProps<"/inventory/barc
   const text = messagesFor(lang).barcodes;
   const header = (
     <div className="mt-2 mb-4">
-      <h1 className="text-title">{text.title}</h1>
+      <Title path="/inventory/barcodes" className="text-title">{text.title}</Title>
       <p className="text-body-sm text-text-muted">{text.subtitle}</p>
     </div>
   );

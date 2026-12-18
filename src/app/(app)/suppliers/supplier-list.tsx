@@ -1,12 +1,13 @@
 "use client";
 
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronRight, Search, Truck } from "lucide-react";
 import Link from "next/link";
 import { useSearchText } from "@/lib/use-search-text";
 import { nameKey } from "@/lib/catalog-rules";
 import { fill, type Messages } from "@/lib/i18n";
 import type { Supplier } from "@/lib/purchases";
 import { BalanceText, SupplierPhoto } from "./supplier-ui";
+import { EmptyState } from "@/components/visual";
 
 // The Suppliers page's list (T15), searched here in the browser. A table on a
 // laptop, list cards on a phone, as the Stock page.
@@ -34,7 +35,7 @@ export function SupplierList({ suppliers, title, empty, text }: { suppliers: Sup
       </div>
 
       {suppliers.length === 0 ? (
-        <p className="mt-3 text-body-sm text-text-muted">{empty}</p>
+        <EmptyState icon={Truck}>{empty}</EmptyState>
       ) : shown.length === 0 ? (
         <p className="mt-3 text-body-sm text-text-muted">{text.noMatch}</p>
       ) : (

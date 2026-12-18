@@ -6,6 +6,7 @@ import { formatWhen, type Dates } from "@/lib/dates";
 import { formatRs } from "@/lib/format";
 import { fill, type Messages } from "@/lib/i18n";
 import type { SaleRow } from "@/lib/sales";
+import { Person } from "@/components/visual";
 
 // The sales list (T23c), copying the Purchase list: date, bill number, place,
 // the items (pictures, "name · size × qty", "+2 more": the developer's rule),
@@ -71,7 +72,7 @@ export function SaleTable({ sales, showPlace, showAgent = false, agentText, date
                 </td>
                 {showPlace && <td className="px-2.5 py-2 whitespace-nowrap">{s.placeName}</td>}
                 <td className="px-2.5 py-2"><ItemSummary items={s.items} text={text} fallback={items(s.items.length)} /></td>
-                {showAgent && <td className={`px-2.5 py-2 whitespace-nowrap ${s.agentName ? "font-semibold" : ""}`}>{s.shopId ? (s.agentName ?? "—") : ""}</td>}
+                {showAgent && <td className={`px-2.5 py-2 whitespace-nowrap ${s.agentName ? "font-semibold" : ""}`}>{s.shopId ? (s.agentName ? <Person name={s.agentName} /> : "—") : ""}</td>}
                 <td className={`px-2.5 py-2 text-right font-semibold whitespace-nowrap ${s.cancelled ? "line-through decoration-1" : ""}`}>{rs(s.total)}</td>
                 <td className="px-2.5 py-2">{paidBy(s, methods)}</td>
                 <td className="px-2.5 py-2 whitespace-nowrap">{s.seller ?? "—"}</td>

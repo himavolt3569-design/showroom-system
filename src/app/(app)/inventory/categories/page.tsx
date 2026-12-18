@@ -14,6 +14,7 @@ import { secondaryButton } from "../../settings/staff/staff-ui";
 import { ProductTable } from "../products/product-table";
 import { stockValueNote } from "../stock/stock-ui";
 import { AddCategory, CategoryList, CategoryTiles, FindMissingPhotos, type ListedCategory } from "./catalog-ui";
+import { Title } from "@/components/visual";
 
 // Product Categories (T8), laid out like the approved mockup, with the
 // developer's changes (2026-12-08): the 4 number cards sit at the top and work
@@ -42,7 +43,7 @@ async function CategoriesContent({ searchParams }: Pick<PageProps<"/inventory/ca
   const header = (actions?: React.ReactNode) => (
     <div className="mt-2 mb-4 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 className="text-title">{text.title}</h1>
+        <Title path="/inventory/categories" className="text-title">{text.title}</Title>
         <p className="text-body-sm text-text-muted">{text.subtitle}</p>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, HandCoins, Undo2, X } from "lucide-react";
+import { Check, HandCoins, Undo2, Wallet, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { DateInput } from "@/components/date-input";
@@ -15,6 +15,7 @@ import { ReasonDialog } from "../../purchase/reason-dialog";
 import { primaryButton, secondaryButton } from "../../settings/staff/staff-ui";
 import { rs } from "../../suppliers/supplier-ui";
 import { cancelShopPayment, giveMoneyBack, takePayment, type ShopMoneyFail } from "./actions";
+import { EmptyState } from "@/components/visual";
 
 // Taking a shop's payment, and giving money back (T37), copying the drawings
 // "Take payment" (laptop and phone). A bottom sheet on a phone. Each opening
@@ -185,7 +186,7 @@ export function PaymentList({ payments, canCancel, dates, text }: { payments: Sh
   const [error, setError] = useState<string | null>(null);
   const [pending, startCancelling] = useTransition();
 
-  if (payments.length === 0) return <p className="mt-3 text-body-sm text-text-muted">{text.noPayments}</p>;
+  if (payments.length === 0) return <EmptyState icon={Wallet}>{text.noPayments}</EmptyState>;
 
   const how = (p: ShopPayment) =>
     [

@@ -20,6 +20,7 @@ import { LoginCard } from "../login-card";
 import { StaffForm } from "../staff-form";
 import { BackLink, NoAccess, RoleLabel, StatusBadge } from "../staff-ui";
 import { AgentCard } from "./agent-card";
+import { Title } from "@/components/visual";
 
 // One staff member: details and role, their login, and their own permission
 // switches (T6 layer 3: Manager A ≠ Manager B).
@@ -79,7 +80,7 @@ async function StaffMemberContent({ params }: Pick<PageProps<"/settings/staff/[i
     <>
       <BackLink text={text} />
       <div className="mt-2 mb-4">
-        <h1 className="text-title">{member.fullName}</h1>
+        <Title className="text-title">{member.fullName}</Title>
         <p className="mt-1 flex flex-wrap items-center gap-3 text-body-sm">
           <RoleLabel member={member} text={text} />
           <StatusBadge member={member} text={text} />

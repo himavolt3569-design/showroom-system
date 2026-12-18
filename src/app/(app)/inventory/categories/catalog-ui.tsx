@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, ChevronRight, CircleAlert, CircleCheck, ImageOff, ImagePlus, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowRight, ChevronRight, CircleAlert, CircleCheck, ImageOff, ImagePlus, Pencil, Plus, Search, SearchX, Tags, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type ReactNode } from "react";
@@ -10,6 +10,7 @@ import { fill, type Messages } from "@/lib/i18n";
 import { heroButton, secondaryButton } from "../../settings/staff/staff-ui";
 import { pickOrAddCategory, type ChangeResult, type PickResult, type Problem } from "./actions";
 import { fillMissingPhotos } from "../photo-actions";
+import { EmptyState } from "@/components/visual";
 
 // Client pieces of the Categories and Brands pages (T8).
 
@@ -251,9 +252,9 @@ export function CategoryList({ categories, text }: { categories: ListedCategory[
         />
       </div>
       {categories.length === 0 ? (
-        <p className="mt-3 text-body-sm text-text-muted">{text.noCategories}</p>
+        <EmptyState icon={Tags}>{text.noCategories}</EmptyState>
       ) : shown.length === 0 ? (
-        <p className="mt-3 text-body-sm text-text-muted">{text.noMatch}</p>
+        <EmptyState icon={SearchX}>{text.noMatch}</EmptyState>
       ) : (
         <ul className="mt-2 max-h-96 overflow-y-auto">
           {shown.map((c) => (
@@ -344,7 +345,7 @@ export function NameList({ items, canEdit, label, empty, text, add, rename, remo
       <Note note={note} />
 
       {items.length === 0 ? (
-        <p className="mt-4 text-body-sm text-text-muted">{empty}</p>
+        <EmptyState icon={Tags} className="mt-4">{empty}</EmptyState>
       ) : (
         <ul className="mt-3 border-t border-divider">
           {items.map((item) => (
