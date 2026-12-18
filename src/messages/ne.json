@@ -324,6 +324,8 @@
       "shops.sell": "पसललाई बेच्ने",
       "shops.credit": "पसलको उधारो मिलाउने",
       "cash.collect": "नगद उठाउने",
+      "cash.view_agents": "एजेन्टको पैसा हेर्ने",
+      "cash.confirm_handover": "नगद बुझाएको पक्का गर्ने",
       "cost.view": "लागत मूल्य हेर्ने",
       "profit.view": "नाफा हेर्ने"
     },

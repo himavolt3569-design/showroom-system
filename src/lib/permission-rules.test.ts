@@ -85,6 +85,11 @@ describe("the permission list", () => {
     for (const key of shops) expect(PERMISSIONS.find((p) => p.key === key)?.phase, key).toBe(1);
   });
 
+  it("agent money (T50): Phase 1, right after \"Collect cash\" (the database's sort)", () => {
+    const keys = PERMISSIONS.map((p) => p.key);
+    expect(keys.slice(keys.indexOf("cash.collect"), keys.indexOf("cash.collect") + 3)).toEqual(["cash.collect", "cash.view_agents", "cash.confirm_handover"]);
+  });
+
   it("seeing sales (T24): own and everyone's, Phase 1, right after \"Make sales\" (the database's sort)", () => {
     const keys = PERMISSIONS.map((p) => p.key);
     expect(keys.slice(keys.indexOf("sales.create"), keys.indexOf("sales.create") + 4)).toEqual(["sales.create", "sales.view_own", "sales.view_all", "sales.cancel"]);

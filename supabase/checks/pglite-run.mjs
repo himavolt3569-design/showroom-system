@@ -607,7 +607,7 @@ await check("counter permissions are Phase 1; Sell expired stock is nobody's by 
   const phase = Object.fromEntries(rows.map((r) => [r.key, r.phase]));
   ok("Phase 1", phase["sales.create"] === 1 && phase["sales.cancel"] === 1 && phase["discounts.give"] === 1 && phase["sales.expired"] === 1, JSON.stringify(rows));
   ok("shops too, since T27; selling to them and collecting cash since T32", ["shops.manage", "shops.sell", "shops.credit", "cash.collect"].every((k) => phase[k] === 1), JSON.stringify(rows));
-  ok("after Give discounts", rows.map((r) => r.key).join() === "sales.create,sales.view_own,sales.view_all,sales.cancel,discounts.give,sales.expired,shops.manage,shops.sell,shops.credit,cash.collect", rows.map((r) => r.key).join());
+  ok("after Give discounts", rows.map((r) => r.key).join() === "sales.create,sales.view_own,sales.view_all,sales.cancel,discounts.give,sales.expired,shops.manage,shops.sell,shops.credit,cash.collect,cash.view_agents,cash.confirm_handover", rows.map((r) => r.key).join());
   ok("switch row for everyone", (await q(null, `select is_on from public.feature_switches where permission_key = 'sales.expired'`))[0]?.is_on === true);
   const has = async (who, key) => (await q(null, `select public.has_permission_for($1, $2) as v`, [U[who], key]))[0].v;
   ok("manager sells and cancels", (await has("manager", "sales.create")) && (await has("manager", "sales.cancel")));
@@ -3160,5 +3160,147 @@ await check("agents: the Agent role's switches", async ({ q }) => {
     where r.name = 'Manager' and rp.permission_key in ('shops.sell', 'sales.create')`);
   ok("the Manager's untouched", others.every((r) => r.allowed === true), JSON.stringify(others));
 });
+
+// ---------------------------------------------------------------- T50 agent money: commission, hand-overs, warnings
+
+const handover = (q, who, p) => q(who, `select public.save_handover($1::jsonb) as r`, [JSON.stringify({ id: newId(), ...p })]);
+const tryHandover = (err, who, p) => err(who, `select public.save_handover($1::jsonb)`, [JSON.stringify({ id: newId(), ...p })]);
+const confirmSql = `select public.confirm_handover($1, $2, $3) as r`;
+const agentBal = async (q, who, agent) => (await q(who, `select * from public.agent_balances($1)`, [U[agent]]))[0];
+const num = (v) => (v === null || v === undefined ? null : Number(v));
+/** T45's agents; Ram at 25%; Ram bills Sharma Kirana 10 Harpic 1L (MRP Rs 200, Rs 150 each) and takes Rs 500 cash with it. */
+const moneySetup = async (q) => {
+  const a = await agentsSetup(q);
+  await q("admin", `select public.set_agent_commission($1, $2)`, [U.ram, 25]);
+  const r = await shopBill(q, "ram", a.sharma, { qty: 10, total: 150000, pay: [{ method: "cash", amount_paisa: 50000 }] });
+  const sale = r.id ?? r.sale_id;
+  const pay = (await q(null, `select id from public.shop_payments where sale_id = $1`, [sale]))[0].id;
+  return { ...a, sale, pay };
+};
+
+await check("agent money: an agent's bill fixes commission per line", async ({ q, err }) => {
+  const { sharma, sale, place } = await moneySetup(q);
+  ok("10 × Rs 200 × 25% = Rs 500", num((await itemRows(q, sale))[0]?.commission_paisa) === 50000, JSON.stringify(await itemRows(q, sale)));
+  await q("admin", `select public.set_agent_commission($1, $2)`, [U.ram, 10]);
+  ok("a later % change leaves the old line", num((await itemRows(q, sale))[0]?.commission_paisa) === 50000);
+  const office = await shopBill(q, "admin", sharma, { qty: 1, total: 15000 });
+  ok("an office bill has none", (await itemRows(q, office.id ?? office.sale_id))[0]?.commission_paisa === null);
+  await q("admin", `select public.set_agent_commission($1, $2)`, [U.ram, null]);
+  await q("admin", `update public.products set commission_pct = 5 where id = $1`, [prod]);
+  const own = await shopBill(q, "ram", sharma, { qty: 2, total: 30000 });
+  ok("his % empty: the product's 5%", num((await itemRows(q, own.id ?? own.sale_id))[0]?.commission_paisa) === 2000);
+  await q("admin", `update public.products set commission_pct = null where id = $1`, [prod]);
+  await q("admin", `update public.product_variants set shop_price_paisa = 15000, mrp_paisa = null where id = $1`, [S2]);
+  const bare = await shopBill(q, "ram", sharma, { qty: 1, total: 15000 });
+  ok("no MRP: 0", num((await itemRows(q, bare.id ?? bare.sale_id))[0]?.commission_paisa) === 0);
+  ok("only Super Admin sets the %", (await err("manager", `select public.set_agent_commission($1, $2)`, [U.ram, 20]))?.includes("not_allowed"));
+  ok("not over 100", (await err("admin", `select public.set_agent_commission($1, $2)`, [U.ram, 101]))?.includes("bad_pct"));
+  ok("only for an agent", (await err("admin", `select public.set_agent_commission($1, $2)`, [U.store, 10]))?.includes("not_agent"));
+  void place;
+});
+
+await check("agent money: earned follows what is paid; cash is his own cash", async ({ q }) => {
+  const { sharma, pay } = await moneySetup(q);
+  let b = await agentBal(q, "ram", "ram");
+  ok("Rs 500 of Rs 1,500 paid: earned 166.66, cash 500, holds 333.34",
+    num(b?.earned_paisa) === 16666 && num(b?.cash_paisa) === 50000 && num(b?.holds_paisa) === 33334, JSON.stringify(b));
+  await payShop(q, "manager", sharma, 100000, { method: "esewa" });
+  b = await agentBal(q, "ram", "ram");
+  ok("the office's eSewa pays the rest: he earns it all, cash unchanged, holds 0",
+    num(b?.earned_paisa) === 50000 && num(b?.cash_paisa) === 50000 && num(b?.holds_paisa) === 0, JSON.stringify(b));
+  await q("manager", cancelPay, [pay, "mistake"]);
+  b = await agentBal(q, "ram", "ram");
+  ok("his Rs 500 cancelled: earned 333.33, cash 0, the company owes him 333.33",
+    num(b?.earned_paisa) === 33333 && num(b?.cash_paisa) === 0 && num(b?.holds_paisa) === -33333, JSON.stringify(b));
+  const bills = await q("ram", `select * from public.agent_bills($1)`, [U.ram]);
+  ok("agent_bills: his bill with commission and earned", bills.length === 1 && num(bills[0].commission_paisa) === 50000 && num(bills[0].earned_paisa) === 33333, JSON.stringify(bills));
+});
+
+await check("agent money: hand-over to the office", async ({ q, err }) => {
+  await moneySetup(q);
+  const id = newId();
+  const r = (await q("ram", `select public.save_handover($1::jsonb) as r`, [JSON.stringify({ id, direction: "to_office", amount_paisa: 33334 })]))[0].r;
+  ok("waiting", r?.status === "waiting");
+  ok("holds unchanged while waiting", num((await agentBal(q, "ram", "ram")).holds_paisa) === 33334);
+  await q("ram", `select public.save_handover($1::jsonb) as r`, [JSON.stringify({ id, direction: "to_office", amount_paisa: 33334 })]);
+  ok("the same id twice: one row", (await q(null, `select 1 from public.agent_handovers where agent_id = $1`, [U.ram])).length === 1);
+  ok("a second waiting one: refused", (await tryHandover(err, "ram", { direction: "to_office", amount_paisa: 100 }))?.includes("already_waiting"));
+  ok("he can't confirm his own", (await err("ram", confirmSql, [id, 33334, null]))?.includes("not_allowed"));
+  ok("a Storekeeper can't confirm", (await err("store", confirmSql, [id, 33334, null]))?.includes("not_allowed"));
+  const c = (await q("manager", confirmSql, [id, 30000, "Rs 50 short"]))[0].r;
+  ok("confirmed: should 333.34 saved, counted 300", num(c?.should_paisa) === 33334 && num(c?.counted_paisa) === 30000, JSON.stringify(c));
+  ok("he still holds 33.34", num((await agentBal(q, "ram", "ram")).holds_paisa) === 3334);
+  ok("confirm again: not_waiting", (await err("manager", confirmSql, [id, 30000, null]))?.includes("not_waiting"));
+  ok("a confirmed one can't be edited", (await err("manager", `update public.agent_handovers set counted_paisa = 1 where id = $1`, [id])) !== null);
+  const w = newId();
+  await q("ram", `select public.save_handover($1::jsonb)`, [JSON.stringify({ id: w, direction: "to_office", amount_paisa: 3334 })]);
+  ok("the Manager can't withdraw Ram's", (await err("manager", `select public.withdraw_handover($1)`, [w]))?.includes("not_allowed"));
+  await q("ram", `select public.withdraw_handover($1)`, [w]);
+  ok("withdrawn, holds unchanged", (await q(null, `select status from public.agent_handovers where id = $1`, [w]))[0].status === "withdrawn"
+    && num((await agentBal(q, "ram", "ram")).holds_paisa) === 3334);
+  ok("the Manager can't start a hand-over to the office", (await tryHandover(err, "manager", { direction: "to_office", agent_id: U.ram, amount_paisa: 100 }))?.includes("not_allowed"));
+});
+
+await check("agent money: paying the agent", async ({ q, err }) => {
+  const { sharma, pay } = await moneySetup(q);
+  await payShop(q, "manager", sharma, 100000, { method: "esewa" });
+  await q("manager", cancelPay, [pay, "mistake"]);
+  ok("more than owed: refused", (await tryHandover(err, "manager", { direction: "to_agent", agent_id: U.ram, amount_paisa: 40000 }))?.includes("over_owed"));
+  ok("Ram can't pay himself", (await tryHandover(err, "ram", { direction: "to_agent", agent_id: U.ram, amount_paisa: 100 }))?.includes("not_allowed"));
+  const id = (await handover(q, "manager", { direction: "to_agent", agent_id: U.ram, amount_paisa: 33333 }))[0].r.id;
+  ok("the Manager can't confirm what he paid", (await err("manager", confirmSql, [id, 33333, null]))?.includes("not_allowed"));
+  await q("ram", confirmSql, [id, 33333, null]);
+  ok("Ram confirms: holds 0", num((await agentBal(q, "ram", "ram")).holds_paisa) === 0);
+  ok("nobody owes: nothing more to pay", (await tryHandover(err, "manager", { direction: "to_agent", agent_id: U.ram, amount_paisa: 1 }))?.includes("over_owed"));
+});
+
+await check("agent money: who sees what; amounts", async ({ q, err }) => {
+  await moneySetup(q);
+  await handover(q, "ram", { direction: "to_office", amount_paisa: 1000 });
+  ok("Shyam can't read Ram's balance", (await q("shyam", `select * from public.agent_balances($1)`, [U.ram])).length === 0);
+  ok("Shyam's own list: only him", (await q("shyam", `select agent_id from public.agent_balances()`)).every((r) => r.agent_id === U.shyam));
+  ok("Shyam sees no hand-over of Ram's", (await q("shyam", `select 1 from public.agent_handovers`)).length === 0);
+  ok("Shyam sees no bill of Ram's", (await q("shyam", `select * from public.agent_bills($1)`, [U.ram])).length === 0);
+  ok("the Storekeeper sees none", (await q("store", `select 1 from public.agent_balances()`)).length === 0
+    && (await q("store", `select 1 from public.agent_handovers`)).length === 0);
+  ok("the Accountant sees both agents", (await q("accountant", `select 1 from public.agent_balances()`)).length === 2);
+  ok("nobody writes the table directly", (await err("manager", `insert into public.agent_handovers (agent_id, direction, sent_paisa) values ($1, 'to_office', 1)`, [U.ram])) !== null);
+  for (const bad of [0, -1, 100000000001]) {
+    ok(`amount ${bad}: bad_amount`, (await tryHandover(err, "shyam", { direction: "to_office", amount_paisa: bad }))?.includes("bad_amount"));
+  }
+  ok("anon can't call them", (await q(null, `select has_function_privilege('anon', 'public.agent_balances(uuid)', 'execute') as v`))[0].v === false);
+});
+
+await check("agent money: warnings in the bell", async ({ q }) => {
+  await moneySetup(q);
+  const soon = (days) => new Date(Date.now() + days * 86400000).toISOString();
+  ok("2 days: no holding warning", (await alerts(q, "manager", soon(2), ["holding"])).length === 0);
+  const h = await alerts(q, "manager", soon(4), ["holding"]);
+  ok("4 days: Ram holds 333.34", h.length === 1 && h[0].ref_id === U.ram && num(h[0].total_paisa) === 33334 && h[0].bills === 4, JSON.stringify(h));
+  ok("never to Ram himself", (await alerts(q, "ram", soon(4), ["holding", "handover"])).length === 0);
+  const id = (await handover(q, "ram", { direction: "to_office", amount_paisa: 33334 }))[0].r.id;
+  await q("manager", confirmSql, [id, 33334, null]);
+  ok("counted = sent = should: no mismatch", (await alerts(q, "manager", soon(0.01), ["handover"])).length === 0);
+  ok("after a full hand-over: no holding", (await alerts(q, "manager", soon(4), ["holding"])).length === 0);
+  await payShop(q, "ram", (await q(null, `select id from public.shops where name = 'Sharma Kirana'`))[0].id, 10000);
+  const short = (await handover(q, "ram", { direction: "to_office", amount_paisa: 7500 }))[0].r.id;
+  await q("manager", confirmSql, [short, 7000, null]);
+  const m = await alerts(q, "manager", soon(0.01), ["handover"]);
+  ok("counted < sent: one mismatch, to the Manager", m.length === 1 && m[0].ref_id === short && num(m[0].total_paisa) === 7500 && num(m[0].received_paisa) === 7000, JSON.stringify(m));
+  ok("the Storekeeper gets none", (await alerts(q, "store", soon(0.01), ["handover"])).length === 0);
+  const over = (await handover(q, "ram", { direction: "to_office", amount_paisa: 90000 }))[0].r.id;
+  await q("manager", confirmSql, [over, 90000, null]);
+  ok("sent more than he held: a mismatch too", (await alerts(q, "manager", soon(0.01), ["handover"])).some((a) => a.ref_id === over));
+  await q("admin", `update public.company_settings set agent_cash_days = 10 where id`);
+  ok("the days setting: only Super Admin", (await q(null, `select agent_cash_days from public.company_settings where id`))[0].agent_cash_days === 10);
+});
+
+await check("agent money: profit subtracts commission", async ({ q }) => {
+  await moneySetup(q);
+  await q(null, `insert into public.product_costs (variant_id, cost_paisa) values ($1, 10000)`, [S2]);
+  const p = (await q("admin", `select public.profit_by_product(now() - interval '1 day') as r`))[0].r;
+  ok("Rs 1,500 − cost Rs 1,000 − commission Rs 500 = 0", num(p.profit) === 0 && num(p.commission) === 50000 && num(p.sales) === 150000, JSON.stringify(p));
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

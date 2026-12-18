@@ -1,7 +1,7 @@
 # Agent money (Phase 2, step C): design
 
 - **Date:** 2026-12-18. **Status:** approved by the developer, 2026-12-18.
-- **Drawings:** [PasalPal Agent money drawings](https://claude.ai/artifact/U8J18YKasGNmYBnoB7wtyx), waiting for the developer's approval. They are the mockup for these screens.
+- **Drawings:** [PasalPal Agent money drawings](https://claude.ai/artifact/U8J18YKasGNmYBnoB7wtyx), approved by the developer, 2026-12-18 (with the visual set added). They are the mockup for these screens.
 - **Builds on:** step A, [selling to shops](2026-12-14-selling-to-shops-design.md), and step B, [agents](2026-12-17-agents-design.md). Both are live. Their bill, payment, bag and "only his shops" rules are used as they are.
 - **Rules it follows:** [SPEC-draft.md](../../SPEC-draft.md) section 3 ("How money is split", "Company profit", Q36) and the Q39 row ("collected − commission − handed over must equal 0; any difference creates an alert").
 - **How to read it:** **(D)** = decided by the developer in chat on 2026-12-18. **(my call)** = not asked one by one; listed for the developer, who approves the whole design. **(P?)** = Prem Sir has not answered; the default is used until he does.
@@ -82,7 +82,7 @@ Two directions, the same steps **(D)**:
 
 ## Warnings (the bell)
 
-Two new alert kinds, to people with **"See agent money"**, each switchable in Settings → General → Bell alerts like today's **(my call)**:
+Two new alert kinds, to people with **"See agent money"** **(my call)**. (Found while planning: today's bell has no on/off per kind, so these have none either; Settings → General gets only the days box.)
 
 1. **"Hand-over doesn't match" (D).** When a hand-over to the office is confirmed and **counted ≠ sent**, or **counted ≠ what he should have handed over**. The text gives both differences: "Ram: sent Rs 1,240, counted Rs 1,200 (Rs 40 short). Should have been Rs 1,240." Opens the hand-over. **A smaller hand-over on purpose is allowed:** if Ram sends Rs 500 of Rs 1,240 and Rs 500 is counted, that is not a mismatch; the Rs 740 stays with him and the 3-day warning watches it **(my call)**. So the "should have been" difference warns only when **counted ≠ sent**, or when **sent > what he held** (he claims to give more than the system says he has).
 2. **"Holding cash for N days" (D: 3 days).** When an agent's number is above zero and his last confirmed hand-over to the office (or his first cash payment, if he has none) is more than N days ago. **N is in Settings → General, default 3 (D).** Opens his Agent money page.
