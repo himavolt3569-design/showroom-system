@@ -2748,6 +2748,18 @@
     "agentOf": "Agent: {name}",
     "filterLabel": "Agent",
     "everyAgent": "Every agent",
-    "noAgentFilter": "No agent"
+    "noAgentFilter": "No agent",
+    "billShop": "Shop (only my shops)",
+    "billItems": "Items from my bag",
+    "billItemsHint": "Only what you carry",
+    "billSubtitle": "Goods leave from {bag}.",
+    "inBag": "In my bag: {count}",
+    "inBagAfter": "In my bag: {count} → {left} after this bill",
+    "notInBag": "Not in your bag",
+    "notInBagNote": "{name} isn't in your bag: it can't be added. Ask the office to load it.",
+    "onBill": "Agent on this bill",
+    "overLimit": "This bill would take {name} {amount} over its limit of {limit}. Take at least {amount} now, or ask the office to raise the limit.",
+    "billNote": "No discount and no typed price: the shop's price is fixed. The goods leave {bag}, not Company.",
+    "paperSign": "For the company (agent)"
   }
 }

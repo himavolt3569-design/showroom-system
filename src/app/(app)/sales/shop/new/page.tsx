@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
+import { myBag } from "@/lib/agents";
+import { getCurrentUser } from "@/lib/auth";
 import { nepalToday } from "@/lib/batches";
 import { fill, messagesFor } from "@/lib/i18n";
 import { getDates } from "@/lib/i18n-server";
@@ -12,7 +14,8 @@ import { BillForm } from "./bill-form";
 // New bill for a shop (T35): `/sales/shop/new?shop=<id>`, opened by "New
 // bill" on an external shop's page or "Sell to a shop" on Sales. Needs "Sell
 // to shops". Only external shops that are on can be picked; a bad or
-// switched-off `shop` opens with none picked. Goods always leave Company.
+// switched-off `shop` opens with none picked. Goods leave Company, or for an
+// agent (T47) his bag: the database lists only his shops and his bag's goods.
 
 export default function NewShopBillPage({ searchParams }: PageProps<"/sales/shop/new">) {
   return (
@@ -40,9 +43,10 @@ async function NewShopBill({ searchParams }: Pick<PageProps<"/sales/shop/new">, 
   const shops = (await loadShops()).filter((s) => s.kind === "external" && s.active);
   if (shops.length === 0) return notice(text.noShops);
   const wanted = shops.find((s) => s.id === one(params.shop));
-  const [start, today, canCredit] = await Promise.all([
-    wanted ? shopBillData(wanted.id) : null, nepalToday(), can("shops.credit"),
+  const [start, today, canCredit, bag, me] = await Promise.all([
+    wanted ? shopBillData(wanted.id) : null, nepalToday(), can("shops.credit"), myBag(), getCurrentUser(),
   ]);
+  const agent = bag ? { name: me.name, bag: bag.name } : null;
 
   return (
     <>
@@ -51,15 +55,17 @@ async function NewShopBill({ searchParams }: Pick<PageProps<"/sales/shop/new">, 
         : <BackLink href="/sales" text={text.backSales} />}
       <div className="mb-4">
         <h1 className="text-title">{text.title}</h1>
-        <p className="text-body-sm text-text-muted">{text.subtitle}</p>
+        <p className="text-body-sm text-text-muted">{agent ? fill(messages.agents.billSubtitle, { bag: agent.bag }) : text.subtitle}</p>
       </div>
       <BillForm
         shops={shops.map((s) => ({ id: s.id, name: s.name }))}
         start={start}
         today={today}
-        canCredit={canCredit}
+        // An agent never allows a bill over the limit (save_shop_bill() ignores it from him too).
+        canCredit={canCredit && !agent}
+        agent={agent}
         dates={dates}
-        text={{ bill: text, pos: messages.pos, scan: messages.scan }}
+        text={{ bill: text, pos: messages.pos, scan: messages.scan, agent: messages.agents }}
       />
     </>
   );

@@ -112,6 +112,9 @@ export type SaleRow = {
   /** A shop bill's state and days late (T38); null at the counter or for people who may not see shops' money. */
   state: BillState | null;
   lateDays: number;
+  /** The agent who made a shop bill from his bag (T47); null for the office's bills and the counter. */
+  agentName: string | null;
+  agentId: string | null;
 };
 
 /** Most rows the list shows at once; the number cards add up the same rows. */
@@ -119,7 +122,7 @@ export const SALES_LIST_MAX = 1000;
 
 type SaleListRow = {
   id: string; code: string; created_at: string; location_id: string; total_paisa: number | string;
-  cancelled_at: string | null; sold_by: string | null; customer_name: string | null; shop_id: string | null;
+  cancelled_at: string | null; sold_by: string | null; customer_name: string | null; shop_id: string | null; agent_id: string | null;
   sale_payments: { method: PayMethod; amount_paisa: number | string }[];
   sale_items: { variant_id: string; qty: number | string; sort: number }[];
 };
@@ -128,15 +131,16 @@ type SaleListRow = {
  * Sales from `from` (ISO; null = all) up to `to` (ISO, not included; T25's
  * one day), newest first, at one place or all, optionally by one person and
  * fewer rows (the dashboard's recent sales), or only the counter's or the
- * shops' bills (`kind`, T38).
+ * shops' bills (`kind`, T38), or one agent's bills or the office's (`agent`:
+ * an id or "none", T47).
  * Read as the logged-in person: a seller gets their own sales only, "Cancel
  * sales", "See everyone's sales" and Super Admin get all (RLS).
  */
-export async function loadSales(from: string | null, placeId: string | null, opts: { person?: string | null; limit?: number; to?: string | null; kind?: "counter" | "shop" | null } = {}): Promise<SaleRow[]> {
+export async function loadSales(from: string | null, placeId: string | null, opts: { person?: string | null; limit?: number; to?: string | null; kind?: "counter" | "shop" | null; agent?: string | null } = {}): Promise<SaleRow[]> {
   const supabase = await createClient();
   let query = supabase
     .from("sales")
-    .select("id, code, created_at, location_id, total_paisa, cancelled_at, sold_by, customer_name, shop_id, sale_payments(method, amount_paisa), sale_items(variant_id, qty, sort)")
+    .select("id, code, created_at, location_id, total_paisa, cancelled_at, sold_by, customer_name, shop_id, agent_id, sale_payments(method, amount_paisa), sale_items(variant_id, qty, sort)")
     .order("created_at", { ascending: false })
     .limit(Math.min(opts.limit ?? SALES_LIST_MAX, SALES_LIST_MAX));
   if (from) query = query.gte("created_at", from);
@@ -145,13 +149,15 @@ export async function loadSales(from: string | null, placeId: string | null, opt
   if (opts.person) query = query.eq("sold_by", opts.person);
   if (opts.kind === "counter") query = query.is("shop_id", null);
   if (opts.kind === "shop") query = query.not("shop_id", "is", null);
+  if (opts.agent === "none") query = query.is("agent_id", null);
+  else if (opts.agent) query = query.eq("agent_id", opts.agent);
   const { data, error } = await query;
   if (error) throw new Error(`Couldn't read the sales: ${error.message}`);
   const rows = data as unknown as SaleListRow[];
   // The items come in the same read (sale_items above); only names and pictures are added.
   const [places, people, preview, owed] = await Promise.all([
     loadPlaceNames(),
-    loadPeopleNames(rows.map((r) => r.sold_by)),
+    loadPeopleNames(rows.flatMap((r) => [r.sold_by, r.agent_id])),
     itemPreviewer(),
     rows.some((r) => r.shop_id) ? loadBillBalances() : null,
   ]);
@@ -172,6 +178,8 @@ export async function loadSales(from: string | null, placeId: string | null, opt
       pieces: list.reduce((sum, i) => sum + i.qty, 0),
       shopId: r.shop_id,
       ...shopState(r, owed),
+      agentId: r.agent_id,
+      agentName: r.agent_id ? (people.get(r.agent_id) ?? null) : null,
     };
   });
 }
@@ -226,6 +234,8 @@ export type SaleShop = {
   fromAccount: number; paidNow: { method: ShopMethod; amount: number }[]; bakiThen: number;
   /** Today. Null: cancelled, or the person may not see shops' money. */
   stillOwed: number | null; lateDays: number; allowedByName: string | null;
+  /** The agent who made it from his bag (T47), with his phone for the papers; null for the office's bills. */
+  agent: { name: string; phone: string | null } | null;
 };
 
 export type SaleDetail = {
@@ -262,7 +272,7 @@ type SaleFull = {
   vat_charged: boolean; vat_paisa: number | string; cash_received_paisa: number | string | null; change_paisa: number | string;
   customer_name: string | null; customer_phone: string | null; note: string | null; sold_by: string | null;
   cancelled_at: string | null; cancelled_by: string | null; cancel_reason: string | null;
-  shop_id: string | null; due_on: string | null; over_limit_by: string | null; delivered_by: string | null;
+  shop_id: string | null; due_on: string | null; over_limit_by: string | null; delivered_by: string | null; agent_id: string | null;
   from_account_paisa: number | string | null; customer_address: string | null; customer_pan: string | null;
   sale_payments: { method: PayMethod; amount_paisa: number | string }[];
   sale_items: {
@@ -280,7 +290,7 @@ type SaleFull = {
 export async function loadSale(by: { id: string } | { code: string }): Promise<SaleDetail | null> {
   const supabase = await createClient();
   const query = supabase.from("sales").select(
-    "id, code, created_at, location_id, subtotal_paisa, discount_paisa, discount_pct, total_paisa, vat_charged, vat_paisa, cash_received_paisa, change_paisa, customer_name, customer_phone, note, sold_by, cancelled_at, cancelled_by, cancel_reason, shop_id, due_on, over_limit_by, delivered_by, from_account_paisa, customer_address, customer_pan, sale_payments(method, amount_paisa), sale_items(id, variant_id, qty, price_paisa, typed_price_paisa, sets_used, line_paisa, expired_reason, sort, mrp_paisa, price_from)",
+    "id, code, created_at, location_id, subtotal_paisa, discount_paisa, discount_pct, total_paisa, vat_charged, vat_paisa, cash_received_paisa, change_paisa, customer_name, customer_phone, note, sold_by, cancelled_at, cancelled_by, cancel_reason, shop_id, due_on, over_limit_by, delivered_by, agent_id, from_account_paisa, customer_address, customer_pan, sale_payments(method, amount_paisa), sale_items(id, variant_id, qty, price_paisa, typed_price_paisa, sets_used, line_paisa, expired_reason, sort, mrp_paisa, price_from)",
   );
   const { data, error } = await ("id" in by ? query.eq("id", by.id) : query.eq("code", by.code)).maybeSingle();
   if (error) throw new Error(`Couldn't read the sale: ${error.message}`);
@@ -363,13 +373,18 @@ export async function loadSale(by: { id: string } | { code: string }): Promise<S
 async function loadSaleShop(s: SaleFull, shopId: string): Promise<SaleShop> {
   const admin = createAdminClient();
   const supabase = await createClient();
-  const [paid, owner, people, balance] = await Promise.all([
+  const [paid, owner, people, balance, agent] = await Promise.all([
     admin.from("shop_payments").select("method, amount_paisa").eq("sale_id", s.id).eq("kind", "payment"),
     admin.from("shops").select("contact_name").eq("id", shopId).maybeSingle<{ contact_name: string | null }>(),
     loadPeopleNames([s.over_limit_by]),
     // Empty for a cancelled bill, and for someone who may not see shops' money.
     supabase.rpc("shop_bill_balances", { p_shop: shopId }),
+    // The agent's name and phone print on the papers (drawing "Bottom of the Bill").
+    s.agent_id
+      ? admin.from("profiles").select("full_name, phone").eq("id", s.agent_id).maybeSingle<{ full_name: string; phone: string | null }>()
+      : Promise.resolve({ data: null, error: null }),
   ]);
+  if (agent.error) throw new Error(`Couldn't read the bill's agent: ${agent.error.message}`);
   if (paid.error) throw new Error(`Couldn't read the bill's payments: ${paid.error.message}`);
   if (owner.error) throw new Error(`Couldn't read the shop: ${owner.error.message}`);
   if (balance.error) throw new Error(`Couldn't read what the bill still owes: ${balance.error.message}`);
@@ -393,6 +408,7 @@ async function loadSaleShop(s: SaleFull, shopId: string): Promise<SaleShop> {
     stillOwed: mine ? Number(mine.still_owed_paisa) : null,
     lateDays: mine?.late_days ?? 0,
     allowedByName: s.over_limit_by ? (people.get(s.over_limit_by) ?? null) : null,
+    agent: agent.data ? { name: agent.data.full_name, phone: agent.data.phone } : null,
   };
 }
 

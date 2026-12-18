@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import { clearTestRows } from "./test-rows";
 
 // T46 checks: the office makes agents and gives them shops.
@@ -20,8 +20,6 @@ const agentEmail = "e2e-agent@pasalpal.test";
 const agentName = "E2E Agent";
 const bagName = `${agentName}'s bag`;
 
-// Laptop only (T46's plan); the phone runs come with the agent's own screens (T47, T48).
-test.skip(({ isMobile }) => isMobile, "Run once, on the laptop.");
 test.describe.configure({ mode: "serial" });
 
 const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, {
@@ -92,6 +90,10 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await clearTestRows(db);
 });
+
+test.describe("the office makes agents (T46)", () => {
+// Laptop only (T46's plan).
+test.skip(({ isMobile }) => isMobile, "Run once, on the laptop.");
 
 test("Prem Sir makes an E2E staff an agent and a bag appears", async ({ page }) => {
   await logInAsAdmin(page);
@@ -184,4 +186,240 @@ test("a showroom has no Agent picker", async ({ page }) => {
   await page.goto(`/branches/${id}`);
   await expect(page.getByRole("heading", { name: showroom })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Agent", exact: true })).toHaveCount(0);
+});
+});
+
+// ---------------------------------------------------------------- T47: the agent's bill and payments
+//   - The agent sells from his bag: only his shops, "In my bag", the goods
+//     leave the bag (Company unchanged), the bill and both papers say
+//     "Agent: <name>", and there is no "Goods taken by" box.
+//   - An item not in his bag can't be added.
+//   - Over the limit he is stopped, with no "Allow over the limit" tick.
+//   - A later payment says "Taken by <name>"; he has no Cancel or Give money back.
+//   - A shop that isn't his: no access and none of its numbers.
+//   - The office: Bills shows the agent and filters by ?agent=.
+// Laptop and phone: each run has its own shop and items, named after the project.
+
+test.describe("the agent's bill and payments (T47)", () => {
+  let tag = "";
+  let mineId = "";
+  let mineName = "";
+  let officeId = "";
+  let officeName = "";
+  let officeCode = "";
+  let harpicId = "";
+  let harpic = "";
+  let dettol = "";
+  let bag = "";
+  let agentCode = "";
+
+  const piecesAt = async (place: string, variant: string) => {
+    const { data } = await db.from("stock_on_hand").select("qty").eq("location_id", place).eq("variant_id", variant);
+    return ((data ?? []) as { qty: number }[]).reduce((sum, r) => sum + Number(r.qty), 0);
+  };
+
+  /** An "E2E" product with one 500ml size at MRP Rs 200; returns the size's id. */
+  async function addItem(name: string): Promise<string> {
+    const { data: cat } = await db.rpc("pick_or_add_category", { p_name: "E2E Agent Shelf" });
+    const { data: made, error } = await db.from("products").insert({ name, category_id: (cat as { id: string }).id }).select("id").single<{ id: string }>();
+    if (error) throw new Error(error.message);
+    const { data: size } = await db.from("product_variants")
+      .insert({ product_id: made!.id, size: "500ml", unit: "bottle", sort: 0, mrp_paisa: 20000, price_paisa: 20000 }).select("id").single<{ id: string }>();
+    return size!.id;
+  }
+
+  async function logInAsAgent(browser: Browser): Promise<Page> {
+    await db.from("profiles").update({ must_change_password: false, is_active: true }).eq("id", agentId);
+    const { data, error } = await db.auth.admin.generateLink({ type: "magiclink", email: agentEmail });
+    if (error) throw new Error(`Couldn't make a login link: ${error.message}`);
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`/auth/confirm?token_hash=${data.properties.hashed_token}`);
+    await expect(page).not.toHaveURL(/\/login/);
+    return page;
+  }
+
+  const setPerm = async (key: string, allowed: boolean | null) => {
+    await db.from("person_permissions").delete().eq("profile_id", agentId).eq("permission_key", key);
+    if (allowed !== null) await db.from("person_permissions").insert({ profile_id: agentId, permission_key: key, allowed });
+  };
+
+  test.beforeAll(async () => {
+    tag = `${run} ${test.info().project.name}`;
+    agentCode = "";
+    agentId = await ensureAgent();
+    const { data: places } = await db.from("locations").select("id, kind").is("deleted_at", null);
+    companyId = ((places ?? []) as { id: string; kind: string }[]).find((p) => p.kind === "warehouse")!.id;
+    // His bag, as set_agent() makes it (the switch itself is T46's test).
+    // One bag per person, ever: a switched-off one is switched back on.
+    const { data: old } = await db.from("locations").update({ deleted_at: null }).eq("agent_id", agentId).select("id").maybeSingle<{ id: string }>();
+    bag = old?.id ?? "";
+    if (!bag) {
+      const { data, error } = await db.from("locations").insert({ name: bagName, kind: "bag", agent_id: agentId }).select("id").single<{ id: string }>();
+      if (error) throw new Error(`Couldn't make the test bag: ${error.message}`);
+      bag = data!.id;
+    }
+    // A 25% shop of his with Rs 20,000 credit for 30 days, and one the office serves.
+    mineName = `E2E Agent Sharma ${tag}`;
+    officeName = `E2E Agent Office ${tag}`;
+    const shop = (name: string, agent: string | null) => db.from("shops").insert({
+      kind: "external", name, contact_name: "E2E Owner", phone: "9841000047", price_pct: 25, credit_on: true, credit_limit_paisa: 2000000, credit_days: 30, agent_id: agent,
+    }).select("id").single<{ id: string }>();
+    const [mine, office] = await Promise.all([shop(mineName, agentId), shop(officeName, null)]);
+    if (mine.error || office.error) throw new Error((mine.error ?? office.error)!.message);
+    mineId = mine.data!.id;
+    officeId = office.data!.id;
+    // 20 Harpic in his bag (and 5 at Company); Dettol only at Company.
+    harpic = `E2E Agent Harpic ${tag}`;
+    dettol = `E2E Agent Dettol ${tag}`;
+    harpicId = await addItem(harpic);
+    const dettolId = await addItem(dettol);
+    const { error } = await db.from("stock_movements").insert([
+      { location_id: bag, variant_id: harpicId, qty: 20, kind: "in", note: "E2E agents" },
+      { location_id: companyId, variant_id: harpicId, qty: 5, kind: "in", note: "E2E agents" },
+      { location_id: companyId, variant_id: dettolId, qty: 5, kind: "in", note: "E2E agents" },
+    ]);
+    if (error) throw new Error(error.message);
+    // An office bill on the office's shop, owed in full: the agent must see none of it.
+    const { data: admin } = await db.from("profiles").select("id").eq("email", adminEmail).single<{ id: string }>();
+    const { data: bill, error: billError } = await db.from("sales").insert({
+      location_id: companyId, subtotal_paisa: 777700, discount_paisa: 0, total_paisa: 777700, vat_charged: false, vat_paisa: 0, change_paisa: 0,
+      customer_name: officeName, sold_by: admin!.id, shop_id: officeId, credit_days: 30, due_on: new Date().toISOString().slice(0, 10), from_account_paisa: 0,
+    }).select("code").single<{ code: string }>();
+    if (billError) throw new Error(billError.message);
+    officeCode = bill!.code;
+  });
+
+  test.afterAll(async () => {
+    await setPerm("sales.cancel", null);
+  });
+
+  /** The agent's new bill for his shop, with `qty` Harpic on it. */
+  async function startBill(page: Page, qty: number) {
+    await page.goto(`/sales/shop/new?shop=${mineId}`);
+    await expect(page.getByRole("heading", { level: 1, name: "New bill for a shop" })).toBeVisible();
+    await page.getByRole("searchbox", { name: "Items from my bag" }).fill(harpic);
+    await page.getByRole("list", { name: "Items found" }).getByRole("button", { name: new RegExp(harpic) }).click();
+    const box = page.getByRole("textbox", { name: `Pieces of ${harpic} · 500ml` });
+    await box.fill(String(qty));
+    await box.press("Enter");
+    await expect(box).toHaveValue(String(qty));
+  }
+
+  test("the agent sells from his bag", async ({ browser }) => {
+    const page = await logInAsAgent(browser);
+    await page.goto("/sales/shop/new");
+    const shops = page.getByRole("combobox", { name: "Shop (only my shops)" });
+    await shops.click();
+    await expect(page.getByRole("option", { name: mineName })).toBeVisible();
+    await expect(page.getByRole("option", { name: officeName })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    await page.goto(`/sales/shop/new?shop=${mineId}`);
+    await page.getByRole("searchbox", { name: "Items from my bag" }).fill(harpic);
+    await expect(page.getByRole("list", { name: "Items found" }).getByRole("button", { name: new RegExp(harpic) })).toContainText("In my bag: 20");
+    await startBill(page, 10);
+    await expect(page.getByText("In my bag: 20 → 10 after this bill").filter({ visible: true })).toBeVisible();
+    const bill = page.getByRole("region", { name: "Bill (1 items, 10 pieces)" });
+    await bill.getByRole("textbox", { name: "Amount (Rs)" }).fill("500");
+    await expect(bill.getByText("Rs 1,500", { exact: true })).toBeVisible();
+    await expect(bill).toContainText(/Agent on this bill\s*E2E Agent/);
+    await expect(page.getByRole("textbox", { name: /Goods taken by/ })).toHaveCount(0);
+
+    const company = await piecesAt(companyId, harpicId);
+    await page.getByRole("button", { name: "Save and print" }).click();
+    await expect(page).toHaveURL(/\/sales\/S\d{4,}(\?print=1)?$/, { timeout: 45_000 });
+    agentCode = page.url().match(/S\d+/)![0];
+    expect(await piecesAt(bag, harpicId)).toBe(10);
+    expect(await piecesAt(companyId, harpicId)).toBe(company);
+    const { data: sale } = await db.from("sales").select("agent_id, location_id, delivered_by").eq("code", agentCode).single();
+    expect(sale).toEqual({ agent_id: agentId, location_id: bag, delivered_by: null });
+
+    // The bill's page and both papers name him; no "Goods taken by".
+    await expect(page.getByRole("main")).toContainText(/Agent\s*E2E Agent/);
+    const papers = page.locator("[data-paper]");
+    await expect(papers.first()).toContainText("Agent: E2E Agent · 9841000046");
+    await expect(papers.nth(1)).toContainText("Agent: E2E Agent · 9841000046");
+    await expect(papers.first()).toContainText("For the company (agent)");
+    await expect(page.getByRole("main")).not.toContainText("Goods taken by");
+    await page.context().close();
+  });
+
+  test("an item not in his bag can't be added", async ({ browser }) => {
+    const page = await logInAsAgent(browser);
+    await page.goto(`/sales/shop/new?shop=${mineId}`);
+    const search = page.getByRole("searchbox", { name: "Items from my bag" });
+    await search.fill(dettol);
+    const found = page.getByRole("list", { name: "Items found" }).getByRole("button", { name: new RegExp(dettol) });
+    await expect(found).toBeDisabled();
+    await expect(found).toContainText("Not in your bag");
+    await search.press("Enter");
+    await expect(page.getByText(`${dettol} · 500ml isn't in your bag: it can't be added. Ask the office to load it.`)).toBeVisible();
+    await page.context().close();
+  });
+
+  test("over the limit he is stopped with no Allow tick", async ({ browser }) => {
+    test.skip(!agentCode, "Needs the bill of the first test.");
+    // The first bill left Rs 1,000 owed; a limit of Rs 1,500 leaves Rs 500 of room.
+    await db.from("shops").update({ credit_limit_paisa: 150000 }).eq("id", mineId);
+    const page = await logInAsAgent(browser);
+    await startBill(page, 10); // Rs 1,500 of baki: Rs 1,000 over
+    await expect(page.getByText(/^This bill would take .* Rs 1,000 over its limit of Rs [\d,]+\. Take at least Rs 1,000 now, or ask the office to raise the limit\.$/)).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: /Allow over the limit/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Save and print" })).toBeDisabled();
+    await page.context().close();
+    await db.from("shops").update({ credit_limit_paisa: 2000000 }).eq("id", mineId);
+  });
+
+  test("he takes a later payment; no Cancel or Give money back for him", async ({ browser }) => {
+    test.skip(!agentCode, "Needs the bill of the first test.");
+    // Even with "Cancel sales" switched on, an agent never cancels (the database refuses too).
+    await setPerm("sales.cancel", true);
+    const page = await logInAsAgent(browser);
+    await page.goto(`/branches/${mineId}`);
+    await page.getByRole("button", { name: "Take payment" }).click();
+    const dialog = page.getByRole("dialog", { name: "Take payment" });
+    await dialog.getByLabel("Amount (Rs)").fill("300");
+    await dialog.getByRole("button", { name: "Save payment" }).click();
+    await expect(dialog).toBeHidden();
+    const payments = page.locator("section").filter({ has: page.getByRole("heading", { name: "Payments", level: 2 }) });
+    await expect(payments).toContainText("Taken by E2E Agent");
+    await expect(payments.getByRole("button", { name: /^Cancel/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Give money back" })).toHaveCount(0);
+
+    await page.goto(`/sales/${agentCode}`);
+    await expect(page.getByRole("heading", { level: 1, name: new RegExp(agentCode) })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Cancel/ })).toHaveCount(0);
+    await page.context().close();
+  });
+
+  test("a shop that isn't his shows no access and none of its numbers", async ({ browser }) => {
+    const page = await logInAsAgent(browser);
+    for (const address of [`/branches/${officeId}`, `/sales/${officeCode}`]) {
+      await page.goto(address);
+      await expect(page.getByText("This page could not be found.")).toBeVisible();
+      const html = await page.content();
+      expect(html).not.toContain(officeName);
+      expect(html).not.toContain("7,777");
+    }
+    await page.goto(`/sales/shop/new?shop=${officeId}`);
+    await expect(page.getByRole("combobox", { name: "Shop (only my shops)" })).toContainText("Pick a shop");
+    expect(await page.content()).not.toContain(officeName);
+    await page.context().close();
+  });
+
+  test("the office: Bills shows the agent and filters by ?agent=", async ({ page, isMobile }) => {
+    test.skip(isMobile, "Run once, on the laptop.");
+    test.skip(!agentCode, "Needs the bill of the first test.");
+    await logInAsAdmin(page);
+    await page.goto("/sales/bills?kind=shop");
+    const mine = page.getByRole("row").filter({ hasText: agentCode });
+    await expect(mine).toContainText("E2E Agent");
+    await page.goto(`/sales/bills?kind=shop&agent=${agentId}`);
+    await expect(page.getByRole("combobox", { name: "Agent" })).toContainText("E2E Agent");
+    await expect(page.getByRole("row").filter({ hasText: agentCode })).toBeVisible();
+    await expect(page.getByRole("row").filter({ hasText: officeCode })).toHaveCount(0);
+    await page.goto("/sales/bills?kind=shop&agent=none");
+    await expect(page.getByRole("row").filter({ hasText: officeCode })).toBeVisible();
+    await expect(page.getByRole("row").filter({ hasText: agentCode })).toHaveCount(0);
+  });
 });

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
 import { NumberCard } from "@/components/number-card";
 import { PlacePicker } from "@/components/place-picker";
+import { loadAgents, myBag } from "@/lib/agents";
 import { getCurrentUser } from "@/lib/auth";
 import { nepalToday } from "@/lib/batches";
 import { namesPlaces } from "@/lib/dashboard-rules";
@@ -33,6 +34,9 @@ import { SaleTable } from "../sale-ui";
 // `?day=2026-12-15` shows one day's bills (T25: the bell's daily sales summary).
 // T38: for people who may see shops' money, a filter All / Counter / Shops
 // (`?kind=counter|shop`); shop bills show the shop and their state.
+// T47: the office sees each shop bill's agent and may pick one agent's bills,
+// or the office's own (`?agent=<id>|none`). An agent gets neither: his list
+// is his own bills already.
 
 const KINDS = ["all", "counter", "shop"] as const;
 type Kind = (typeof KINDS)[number];
@@ -93,6 +97,9 @@ async function SalesContent({ searchParams }: Pick<PageProps<"/sales/bills">, "s
   const askedKind = one(params.kind);
   const kind: Kind = seesShopMoney && KINDS.includes(askedKind as Kind) ? (askedKind as Kind) : "all";
   const only = kind === "all" ? null : kind;
+  const agents = seesShopMoney && !(await myBag()) ? await loadAgents() : [];
+  const askedAgent = one(params.agent);
+  const agent = askedAgent === "none" || agents.some((a) => a.id === askedAgent) ? askedAgent! : null;
   const today = await nepalToday();
   // One day (Nepal time), from the bell; not after today.
   const askedDay = one(params.day);
@@ -100,19 +107,20 @@ async function SalesContent({ searchParams }: Pick<PageProps<"/sales/bills">, "s
   const day = dayAd && dayText(dayAd) <= today ? dayText(dayAd) : null;
   const nextDay = dayAd ? new Date(Date.UTC(dayAd.year, dayAd.month - 1, dayAd.day + 1)).toISOString().slice(0, 10) : null;
   const [sales, personName] = await Promise.all([
-    day ? loadSales(`${day}T00:00:00+05:45`, place?.id ?? null, { person: whose, to: `${nextDay}T00:00:00+05:45`, kind: only })
-      : loadSales(periodStart(period, today, dates.cal), place?.id ?? null, { person: whose, kind: only }),
+    day ? loadSales(`${day}T00:00:00+05:45`, place?.id ?? null, { person: whose, to: `${nextDay}T00:00:00+05:45`, kind: only, agent })
+      : loadSales(periodStart(period, today, dates.cal), place?.id ?? null, { person: whose, kind: only, agent }),
     person ? loadPeopleNames([person]).then((names) => names.get(person) ?? messages.salesDashboard.unknownPerson) : null,
   ]);
 
   // A period tab leaves the day; the place picker and the kind keep it.
-  const href = (p: Period, placeId: string | null, keepDay = false, k: Kind = kind) => {
+  const href = (p: Period, placeId: string | null, keepDay = false, k: Kind = kind, a: string | null = agent) => {
     const q = new URLSearchParams();
     if (keepDay && day) q.set("day", day);
     else if (p !== "today") q.set("period", p);
     if (placeId) q.set("place", placeId);
     if (person) q.set("person", person);
     if (k !== "all") q.set("kind", k);
+    if (a) q.set("agent", a);
     const s = q.toString();
     return s ? `/sales/bills?${s}` : "/sales/bills";
   };
@@ -154,6 +162,18 @@ async function SalesContent({ searchParams }: Pick<PageProps<"/sales/bills">, "s
             ))}
           </nav>
         )}
+        {agents.length > 0 && (
+          <PlacePicker
+            places={[
+              { id: "all", name: messages.agents.everyAgent, href: href(period, place?.id ?? null, true, kind, null) },
+              ...agents.map((a) => ({ id: a.id, name: a.name, href: href(period, place?.id ?? null, true, kind, a.id) })),
+              { id: "none", name: messages.agents.noAgentFilter, href: href(period, place?.id ?? null, true, kind, "none") },
+            ]}
+            value={agent ?? "all"}
+            label={messages.agents.filterLabel}
+            icon="person"
+          />
+        )}
         {places.length > 1 && (
           <PlacePicker
             places={[{ id: "all", name: text.allPlaces, href: href(period, null, true) }, ...places.map((p) => ({ id: p.id, name: p.name, href: href(period, p.id, true) }))]}
@@ -176,7 +196,7 @@ async function SalesContent({ searchParams }: Pick<PageProps<"/sales/bills">, "s
           <p className="mt-3 text-body-sm text-text-muted">{text.noSales}</p>
         ) : (
           <>
-            <SaleTable sales={sales} showPlace={!place && namesPlaces(places, sales)} dates={dates} text={text} methods={messages.pos.methods} stateText={messages.shopMoney} />
+            <SaleTable sales={sales} showPlace={!place && namesPlaces(places, sales)} showAgent={agents.length > 0 && sales.some((s) => s.shopId)} agentText={messages.agents} dates={dates} text={text} methods={messages.pos.methods} stateText={messages.shopMoney} />
             {sales.length >= SALES_LIST_MAX && <p className="mt-3 text-caption text-text-muted">{fill(text.tooMany, { count: SALES_LIST_MAX })}</p>}
           </>
         )}

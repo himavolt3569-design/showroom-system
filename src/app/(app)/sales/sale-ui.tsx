@@ -37,8 +37,11 @@ export function BillStatus({ sale, text, stateText }: { sale: SaleRow; text: Tex
   return sale.state ? <StatePill bill={{ state: sale.state, lateDays: sale.lateDays }} text={stateText} /> : <SaleStatus cancelled={sale.cancelled} text={text} />;
 }
 
-export function SaleTable({ sales, showPlace, dates, text, methods, stateText }: {
-  sales: SaleRow[]; showPlace: boolean; dates: Dates; text: Text; methods: Messages["pos"]["methods"]; stateText: Messages["shopMoney"];
+export function SaleTable({ sales, showPlace, showAgent = false, agentText, dates, text, methods, stateText }: {
+  sales: SaleRow[]; showPlace: boolean;
+  /** A shop bill's agent (T47), for the office; "—" for the office's own bills. */
+  showAgent?: boolean; agentText?: Pick<Messages["agents"], "pickerLabel" | "agentOf">;
+  dates: Dates; text: Text; methods: Messages["pos"]["methods"]; stateText: Messages["shopMoney"];
 }) {
   const items = (n: number) => (n === 1 ? text.itemOne : fill(text.itemCount, { count: n }));
   return (
@@ -51,6 +54,7 @@ export function SaleTable({ sales, showPlace, dates, text, methods, stateText }:
               <th className="px-2.5 py-2">{text.colBill}</th>
               {showPlace && <th className="px-2.5 py-2">{text.colPlace}</th>}
               <th className="px-2.5 py-2">{text.colItems}</th>
+              {showAgent && <th className="px-2.5 py-2">{agentText?.pickerLabel}</th>}
               <th className="px-2.5 py-2 text-right">{text.colTotal}</th>
               <th className="px-2.5 py-2">{text.colPaid}</th>
               <th className="px-2.5 py-2">{text.colSeller}</th>
@@ -67,6 +71,7 @@ export function SaleTable({ sales, showPlace, dates, text, methods, stateText }:
                 </td>
                 {showPlace && <td className="px-2.5 py-2 whitespace-nowrap">{s.placeName}</td>}
                 <td className="px-2.5 py-2"><ItemSummary items={s.items} text={text} fallback={items(s.items.length)} /></td>
+                {showAgent && <td className={`px-2.5 py-2 whitespace-nowrap ${s.agentName ? "font-semibold" : ""}`}>{s.shopId ? (s.agentName ?? "—") : ""}</td>}
                 <td className={`px-2.5 py-2 text-right font-semibold whitespace-nowrap ${s.cancelled ? "line-through decoration-1" : ""}`}>{rs(s.total)}</td>
                 <td className="px-2.5 py-2">{paidBy(s, methods)}</td>
                 <td className="px-2.5 py-2 whitespace-nowrap">{s.seller ?? "—"}</td>
@@ -97,6 +102,9 @@ export function SaleTable({ sales, showPlace, dates, text, methods, stateText }:
                 <span className="block truncate text-caption text-text-muted">
                   {formatWhen(s.createdAt, dates)}{s.methods.length > 0 && ` · ${paidBy(s, methods)}`}{s.seller && ` · ${s.seller}`}
                 </span>
+                {showAgent && s.agentName && agentText && (
+                  <span className="block truncate text-caption font-semibold">{fill(agentText.agentOf, { name: s.agentName })}</span>
+                )}
                 <span className="mt-1 flex flex-wrap items-center gap-2">
                   <span className={`text-body-sm font-semibold ${s.cancelled ? "text-text-muted line-through decoration-1" : ""}`}>{rs(s.total)}</span>
                   <BillStatus sale={s} text={text} stateText={stateText} />

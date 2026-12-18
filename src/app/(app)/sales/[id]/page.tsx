@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
+import { myBag } from "@/lib/agents";
 import { ShopPapers } from "@/components/shop-papers";
 import { formatDay, formatWhen } from "@/lib/dates";
 import { parseDay } from "@/lib/expiry";
@@ -38,7 +39,11 @@ export default function SalePage({ params, searchParams }: PageProps<"/sales/[id
 }
 
 async function SaleContent({ params, searchParams }: Pick<PageProps<"/sales/[id]">, "params" | "searchParams">) {
-  const [{ id }, query, dates, canCancel] = await Promise.all([params, searchParams, getDates(), can("sales.cancel")]);
+  // An agent never cancels, whatever his switches say (T47; cancel_sale() refuses him too).
+  // myBag() after can(): the login check comes first, as everywhere.
+  const [{ id }, query, dates, canCancel] = await Promise.all([
+    params, searchParams, getDates(), can("sales.cancel").then(async (yes) => yes && !(await myBag())),
+  ]);
   const messages = messagesFor(dates.lang);
   const text = messages.sales;
   const code = decodeURIComponent(id).toUpperCase();
@@ -205,6 +210,7 @@ async function SaleContent({ params, searchParams }: Pick<PageProps<"/sales/[id]
                     </dd>
                   </div>
                 )}
+                {shop.agent && <div className="flex justify-between gap-3"><dt className="text-text-muted">{messages.agents.pickerLabel}</dt><dd className="text-right font-semibold">{shop.agent.name}</dd></div>}
                 {shop.deliveredBy && <div className="flex justify-between gap-3"><dt className="text-text-muted">{shopText.deliveredBy}</dt><dd className="text-right">{shop.deliveredBy}</dd></div>}
               </dl>
               {shop.allowedByName && <p className="mt-3 text-body-sm font-semibold text-warning">{fill(shopText.allowedBy, { name: shop.allowedByName })}</p>}
@@ -245,7 +251,7 @@ async function SaleContent({ params, searchParams }: Pick<PageProps<"/sales/[id]
             qrSvg={receipt.qrSvg}
             printFirst={query.print === "1"}
             lang={dates.lang}
-            text={{ ...messages.shopPaper, methods: messages.shopBill.methods, oneSize: messages.stock.oneSize }}
+            text={{ ...messages.shopPaper, methods: messages.shopBill.methods, oneSize: messages.stock.oneSize, agent: messages.agents }}
             pageText={shopText}
           />
         ) : (

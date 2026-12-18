@@ -75,12 +75,15 @@ async function BranchContent({ params, searchParams }: Pick<PageProps<"/branches
     external ? normalShopPct() : 25,
     can("shops.sell"),
   ]);
-  // The office picks an external shop's agent (T46); an agent never does.
-  const picksAgent = external && manages && !(await myBag());
+  // The office picks an external shop's agent (T46); an agent never does. Nor
+  // does he cancel, give money back or change a price or credit (T47): the
+  // database refuses him too, whatever his switches say.
+  const isAgent = (await myBag()) !== null;
+  const picksAgent = external && manages && !isAgent;
   const agents = picksAgent ? await loadAgents() : [];
   const seesMoney = external && (await canSeeShopMoney());
   const [bills, payments, money, today, canCollect, canCancel] = seesMoney
-    ? await Promise.all([loadShopBills(shop.id), loadShopPayments(shop.id), loadShopMoney(shop.id), nepalToday(), can("cash.collect"), can("sales.cancel")])
+    ? await Promise.all([loadShopBills(shop.id), loadShopPayments(shop.id), loadShopMoney(shop.id), nepalToday(), can("cash.collect"), can("sales.cancel").then((yes) => yes && !isAgent)])
     : [[], [], null, "", false, false];
   const moneyText = messages.shopMoney;
   // Bills that still owe, oldest first: what a payment pays.
@@ -204,7 +207,7 @@ async function BranchContent({ params, searchParams }: Pick<PageProps<"/branches
           <div className="flex flex-col gap-4">
             {picksAgent && <ShopAgent shopId={shop.id} agentId={shop.agentId} agents={agents} text={messages.agents} />}
             {manages && <Documents shopId={shop.id} papers={papers} mayEdit={mayEdit} text={text} />}
-            {external && <PriceCredit shop={shop} normalPct={normalPct} canPrice={canPrice} canCredit={canCredit} text={text} />}
+            {external && <PriceCredit shop={shop} normalPct={normalPct} canPrice={canPrice && !isAgent} canCredit={canCredit && !isAgent} text={text} />}
           </div>
         )}
       </div>

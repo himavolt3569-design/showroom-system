@@ -6,6 +6,7 @@ import { useCallback, useEffect, useId, useRef, useState, useTransition } from "
 import { CameraView } from "@/components/scanner/scan-panel";
 import type { ScanText } from "@/components/scanner/scan-card";
 import { Select } from "@/components/select";
+import { bagLeft } from "@/lib/agent-rules";
 import { formatDay, type Dates } from "@/lib/dates";
 import { parseDay } from "@/lib/expiry";
 import { formatRs } from "@/lib/format";
@@ -25,8 +26,11 @@ import { saveShopBill, shopBillData, type ShopBillPayload, type ShopSide } from 
 // Save and print. Prices are the shop's and can't be typed. The database
 // works it all out again in save_shop_bill(); the bill's id is made here once,
 // so pressing Save again after a dropped answer finds the first bill.
+// An agent's bill (T47, drawing "2 · New bill"): his shops, the goods from his
+// bag with "In my bag: 20 → 10", him as the bill's agent instead of "Goods
+// taken by", and over the limit he is stopped (no Allow tick).
 
-type Text = { bill: Messages["shopBill"]; pos: Messages["pos"]; scan: ScanText };
+type Text = { bill: Messages["shopBill"]; pos: Messages["pos"]; scan: ScanText; agent: Messages["agents"] };
 type Note = { good: boolean; text: string } | null;
 type PayRow = { method: ShopMethod; amount: string };
 
@@ -41,22 +45,31 @@ function plusDays(day: string, days: number) {
   return { year: t.getUTCFullYear(), month: t.getUTCMonth() + 1, day: t.getUTCDate() };
 }
 
+/** "None left at Company", or for an agent "not in your bag". */
+function noneLeft(item: ShopItem, agent: boolean, text: Text) {
+  return fill(agent ? text.agent.notInBagNote : text.bill.noneLeft, { name: itemName(item) });
+}
+
 function search(items: readonly ShopItem[], query: string): ShopItem[] {
   const key = query.trim().toLowerCase();
   if (!key) return [];
   return items.filter((i) => [itemName(i), i.variantCode, i.productCode, i.barcode ?? ""].some((v) => v.toLowerCase().includes(key)));
 }
 
-export function BillForm({ shops, start, today, canCredit, dates, text }: {
+export function BillForm({ shops, start, today, canCredit, agent, dates, text }: {
   shops: { id: string; name: string }[];
   /** The shop picked from the address, with its items and money. */
   start: ShopSide | null;
   today: string;
   canCredit: boolean;
+  /** The logged-in agent and his bag's name; null for the office. */
+  agent: { name: string; bag: string } | null;
   dates: Dates;
   text: Text;
 }) {
   const t = text.bill;
+  const ta = text.agent;
+  const noneText = (item: ShopItem) => noneLeft(item, agent !== null, text);
   const id = useId();
   const router = useRouter();
   const searchBox = useRef<HTMLInputElement>(null);
@@ -105,14 +118,14 @@ export function BillForm({ shops, start, today, canCredit, dates, text }: {
       setNote({
         good: false,
         text: got.reason === "expired" ? fill(t.expiredOnly, { name: itemName(item) })
-          : fill(got.usable > 0 ? text.pos.onlyLeft : t.noneLeft, { count: got.usable, name: itemName(item) }),
+          : got.usable > 0 ? fill(text.pos.onlyLeft, { count: got.usable, name: itemName(item) }) : noneLeft(item, agent !== null, text),
       });
       return;
     }
     setLines(next);
     setProblem(null);
     setNote({ good: true, text: fill(text.pos.added, { name: itemName(item) }) });
-  }, [lines, t, text.pos, today]);
+  }, [lines, t, text, today, agent]);
 
   /** A scanned or typed code, or a name typed and Enter. */
   const handle = useCallback((raw: string) => {
@@ -154,7 +167,7 @@ export function BillForm({ shops, start, today, canCredit, dates, text }: {
       const got = pickBatches(item, line.qty, line.pinned, false, today);
       if (!got.ok) {
         const usable = usableQty(item, false, today);
-        setNote({ good: false, text: fill(usable > 0 ? text.pos.onlyLeft : t.noneLeft, { count: usable, name: itemName(item) }) });
+        setNote({ good: false, text: usable > 0 ? fill(text.pos.onlyLeft, { count: usable, name: itemName(item) }) : noneText(item) });
         return;
       }
     }
@@ -184,7 +197,7 @@ export function BillForm({ shops, start, today, canCredit, dates, text }: {
       payments: pays.flatMap((p, i) => (amounts[i] ? [{ method: p.method, amount: amounts[i]! }] : [])),
       expectedTotal: total,
       expectedAccount: money.account,
-      deliveredBy: deliveredBy.trim().replace(/\s+/g, " ") || null,
+      deliveredBy: agent ? null : deliveredBy.trim().replace(/\s+/g, " ") || null,
       allowOverLimit: canCredit && allow && m.block?.reason === "overLimit",
     };
     setProblem(null);
@@ -210,7 +223,7 @@ export function BillForm({ shops, start, today, canCredit, dates, text }: {
   const blockText = !m.block || !shop ? null
     : m.block.reason === "overpaid" ? fill(t.overpaid, { amount: rs(m.block.by) })
     : m.block.reason === "noCredit" ? fill(t.noCredit, { name: shop.name, amount: rs(m.left) })
-    : fill(canCredit ? t.overLimitAllow : t.overLimit, { amount: rs(m.block.by), name: shop.name, owes: rs(m.owesAfter), limit: rs(credit.limit ?? 0) });
+    : fill(agent ? ta.overLimit : canCredit ? t.overLimitAllow : t.overLimit, { amount: rs(m.block.by), name: shop.name, owes: rs(m.owesAfter), limit: rs(credit.limit ?? 0) });
   const unused = SHOP_METHODS.filter((x) => !pays.some((p) => p.method === x));
   const methodOptions = (mine: ShopMethod) => SHOP_METHODS.filter((x) => x === mine || unused.includes(x)).map((x) => ({ value: x, label: t.methods[x] }));
   const shown = search(items, query).slice(0, 8);
@@ -220,7 +233,7 @@ export function BillForm({ shops, start, today, canCredit, dates, text }: {
       <div className="flex min-w-0 flex-col gap-4">
         <section aria-label={t.shop} className="flex flex-col gap-3 rounded-card bg-surface p-4 shadow-card md:p-5">
           <div className="flex min-w-0 flex-col gap-1.5">
-            <label htmlFor={`${id}-shop`} className="text-label font-medium">{t.shop}</label>
+            <label htmlFor={`${id}-shop`} className="text-label font-medium">{agent ? ta.billShop : t.shop}</label>
             <Select
               id={`${id}-shop`}
               options={shops.map((s) => ({ value: s.id, label: s.name }))}
@@ -260,7 +273,10 @@ export function BillForm({ shops, start, today, canCredit, dates, text }: {
             }}
             className="flex flex-col gap-1.5"
           >
-            <label htmlFor={`${id}-search`} className="text-label font-medium">{t.items}</label>
+            <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <label htmlFor={`${id}-search`} className="text-label font-medium">{agent ? ta.billItems : t.items}</label>
+              {agent && <span className="text-caption text-text-muted">{ta.billItemsHint}</span>}
+            </span>
             <div className="flex h-12 items-center gap-2 rounded-control border border-input-border bg-surface pr-1.5 pl-3 md:h-11.5">
               <Search size={18} strokeWidth={1.9} aria-hidden="true" className="shrink-0 text-text-muted" />
               <input
@@ -318,7 +334,8 @@ export function BillForm({ shops, start, today, canCredit, dates, text }: {
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-body-sm font-medium">{itemName(item)}</span>
                         <span className={`block text-caption ${noPrice || have === 0 ? "text-danger" : "text-text-muted"}`}>
-                          {noPrice ? t.noShopPrice : have === 0 ? text.pos.outOfStock : fill(text.pos.left, { count: have.toLocaleString("en-IN") })}
+                          {noPrice ? t.noShopPrice : have === 0 ? (agent ? ta.notInBag : text.pos.outOfStock)
+                            : fill(agent ? ta.inBag : text.pos.left, { count: have.toLocaleString("en-IN") })}
                         </span>
                       </span>
                       {!noPrice && <span className="text-body-sm font-semibold whitespace-nowrap">{rs(item.price)}</span>}
@@ -359,6 +376,11 @@ export function BillForm({ shops, start, today, canCredit, dates, text }: {
                           <span className="md:hidden">{item.mrp !== null && " · "}{priceNote(item, t)}</span>
                         </p>
                         <p className="text-body-sm md:hidden">{fill(t.each, { amount: rs(item.price) })}</p>
+                        {agent && (
+                          <p className="text-caption font-medium text-green">
+                            {fill(ta.inBagAfter, { count: usableQty(item, false, today), left: bagLeft(usableQty(item, false, today), line.qty) })}
+                          </p>
+                        )}
                       </div>
                     </div>
                     <button
@@ -472,10 +494,16 @@ export function BillForm({ shops, start, today, canCredit, dates, text }: {
           </label>
         )}
 
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={`${id}-taken`} className="text-label font-medium">{t.deliveredBy}</label>
-          <input id={`${id}-taken`} value={deliveredBy} onChange={(e) => setDeliveredBy(e.target.value)} maxLength={80} autoComplete="off" className={field} />
-        </div>
+        {agent ? (
+          <p className="flex justify-between gap-3 rounded-control bg-green-tint px-3.5 py-2.5 text-body-sm">
+            <span>{ta.onBill}</span><b className="font-semibold">{agent.name}</b>
+          </p>
+        ) : (
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor={`${id}-taken`} className="text-label font-medium">{t.deliveredBy}</label>
+            <input id={`${id}-taken`} value={deliveredBy} onChange={(e) => setDeliveredBy(e.target.value)} maxLength={80} autoComplete="off" className={field} />
+          </div>
+        )}
 
         {problem && (
           <p role="alert" className="flex items-start gap-2 text-body-sm text-danger">
@@ -487,6 +515,7 @@ export function BillForm({ shops, start, today, canCredit, dates, text }: {
           <Printer size={20} strokeWidth={1.9} aria-hidden="true" />
           {saving ? t.saving : t.save}
         </button>
+        {agent && <p className="text-caption text-text-muted">{fill(ta.billNote, { bag: agent.bag })}</p>}
       </section>
     </div>
   );

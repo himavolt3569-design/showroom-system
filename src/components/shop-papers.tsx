@@ -16,8 +16,12 @@ import type { Company, SaleDetail } from "@/lib/sales";
 // dates. The Bill has MRP, the shop's price and the money; the Delivery Slip
 // has pieces only, never a price. Long bills flow over several pages: the
 // column names repeat (a real <thead>), and no row or signature box is cut.
+// An agent's bill (T47) says "Agent: <name> · <phone>" where "Goods taken by"
+// was, on both papers, and the Bill's company box is "For the company (agent)".
 
-export type ShopPaperText = Messages["shopPaper"] & { methods: Messages["shopBill"]["methods"]; oneSize: string };
+export type ShopPaperText = Messages["shopPaper"] & {
+  methods: Messages["shopBill"]["methods"]; oneSize: string; agent: Pick<Messages["agents"], "agentOf" | "paperSign">;
+};
 type Kind = "bill" | "slip";
 type Sale = SaleDetail & { shop: NonNullable<SaleDetail["shop"]> };
 
@@ -44,7 +48,9 @@ export function ShopPaper({ kind, sale, company, qrSvg, copy, lang, text }: {
   const pieces = sale.lines.reduce((sum, l) => sum + l.qty, 0);
   const due = parseDay(shop.dueOn);
   const mark = sale.cancelledAt ? text.cancelledMark : copy ? text.copyMark : null;
-  const sign = bill ? [text.forCompany, text.forShop] : [text.givenBy, text.receivedBy];
+  const sign = bill ? [shop.agent ? text.agent.paperSign : text.forCompany, text.forShop] : [text.givenBy, text.receivedBy];
+  const agentLine = shop.agent && fill(text.agent.agentOf, { name: [shop.agent.name, shop.agent.phone].filter(Boolean).join(" · ") });
+  const takenLine = agentLine || (shop.deliveredBy && fill(text.deliveredBy, { name: shop.deliveredBy }));
   const total = { ...cell, fontWeight: 700, borderBottom: `1px solid ${ink}` };
 
   return (
@@ -119,7 +125,7 @@ export function ShopPaper({ kind, sale, company, qrSvg, copy, lang, text }: {
         <div style={{ ...pair, gap: "8mm", ...keep }}>
           <div>
             {shop.paidNow.length > 0 && <div>{fill(text.paidBy, { ways: shop.paidNow.map((p) => text.methods[p.method]).join(", ") })}</div>}
-            {shop.deliveredBy && <div>{fill(text.deliveredBy, { name: shop.deliveredBy })}</div>}
+            {takenLine && <div>{takenLine}</div>}
           </div>
           <div style={{ width: "77mm", display: "flex", flexDirection: "column", gap: "1.5mm" }}>
             {shop.fromAccount > 0 && <div style={pair}><span>{text.fromAccount}</span><span style={right}>{money(shop.fromAccount)}</span></div>}
@@ -130,7 +136,7 @@ export function ShopPaper({ kind, sale, company, qrSvg, copy, lang, text }: {
         </div>
       ) : (
         <div style={keep}>
-          {shop.deliveredBy && <div>{fill(text.deliveredBy, { name: shop.deliveredBy })}</div>}
+          {takenLine && <div>{takenLine}</div>}
           <div>{text.countFirst}</div>
         </div>
       )}
