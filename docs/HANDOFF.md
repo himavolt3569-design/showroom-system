@@ -1,8 +1,8 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
 - **Written:** 2026-12-19, **during step D (shop logins), after T59 (built and checked, not live).** Branch `phase-2-shop-logins` (from `main` = `7401c83` = live): `4ec6cc5` docs: handoff, step C is live; `bdf75f1` **T56, shop logins in the database**; `d122ce5` **T57, making shop logins + the shop gate**; `56cd7ce` **T58, the shop app**; `48b0273` **T59, the last e2e, both guides, full check** (committed 2026-12-19 on the developer's word; this file's update after it is not committed yet). **T56's migration is on the test database** (2026-12-19, developer's OK). T58 has **no migration**. Nothing pushed to GitHub or to the real database. Step C (agent money) went live earlier on 2026-12-19 (`7401c83`; backup `~/Backups/pasalpal-real-2026-12-19T0532-before-agent-money`).
-- **Going live, 2026-12-19 (developer's OK at each step):** real database **backed up** to `~/Backups/pasalpal-real-2026-12-19T1026-before-shop-logins` (40 tables, 2 logins, 18 photos; no table fewer rows than the 05:32 backup; no role named "Shop login" there); the **dry run** listed exactly `20261219120000_shop_logins.sql`; **pushed** to the real database (it now has all 33, up to date). Then `main` fast-forwarded and pushed (see below).
-- **Next: step D goes live** (section 6): backup of the real database, dry run of `20261219120000_shop_logins.sql`, push it, fast-forward `main`, push as `himavolt3569-design`, `/api/health`; each step with the developer's OK. Then Reports.
+- **Going live, 2026-12-19 (developer's OK at each step):** real database **backed up** to `~/Backups/pasalpal-real-2026-12-19T1026-before-shop-logins` (40 tables, 2 logins, 18 photos; no table fewer rows than the 05:32 backup; no role named "Shop login" there); the **dry run** listed exactly `20261219120000_shop_logins.sql`; **pushed** to the real database (it now has all 33, up to date). `main` **fast-forwarded** (`7401c83..cccd829`) and **pushed** as `himavolt3569-design`; Vercel put it live (Ready, ~30 s); `/api/health` ok on pasalpal.com, www and showroomsystem.vercel.app; a logged-out `/shop` goes to `/login?next=%2Fshop`. **Step D is live.**
+- **Next (developer, 2026-12-19): the client wants "all the visual stuff" ASAP.** Agreed order: **first fill the pages that still say "Coming soon"** (Reports overview `/reports`, Accounting `/accounting`, Customers `/customers`), **then make the three dashboards richer with charts and pictures** (Prem Sir's `/`, the agent's Home, the shop's `/shop`). Each: a short design the developer approves, then code, tests, live. The developer also wants finished work put in production quickly (every 2–3 days at most), so the client sees it.
 - **T59 in short (`48b0273`):** `shop-app` e2e gained two tests (laptop only): each `myshop.*` switch off (as a person switch in `person_permissions`) hides its tab, shows "This part isn't switched on for you", and the database refuses it (`myshop_bills` empty, `myshop_bill` null, `myshop_payments` empty, `myshop_price_token` null, `myshop_answer` → `not_allowed`); a cancelled bill shows "This bill was cancelled.", no answer buttons, and `myshop_answer` → `cancelled`. Both guides gained "Shop logins" / "पसलको लगइन" (after Agent money). **Full check at `48b0273`:** lint and `tsc` clean, **613 unit tests**, **1341 PGlite checks**, 0 failed, the build, and the **whole e2e: 227 passed, 0 failed, 105 skipped on purpose** (1.1 hours). No new screens, so no new screenshots. Note: the UI changes the four switches only for the **Shop login role** (Settings → Permissions), i.e. every shop login at once; there is no screen for one shop login's own switches (the database supports it). Step D's [design](superpowers/specs/2026-12-19-shop-logins-design.md) is **approved**.
 - **T58 in short (`56cd7ce`):** a shop login's own app at **`/shop`**: green bar (logo, the shop's name as the page's h1, language/calendar, Change password, Log out) and 4 tabs (Home, Bills, Payments, Price list; a tab is hidden when its `myshop.*` switch is off). **Home:** "You owe Rs X" (red card when something is late) with the paid / not late / late bar, credit left, late bills, "Bills to check" (no answer yet), last 3 payments. **Bills:** newest first with state and answer pills; one bill: items, total, still to pay, **"I received it"** (asks once more) / **"Something is wrong"** (a note, up to 300), final once sent, and both papers (Print bill / Print delivery slip, the office's `ShopPapers` with a new `narrow` prop). **Payments** and **Price list** (the shared list through `myshop_price_token()`; "isn't shared right now" when off). **Office:** a green/red "Shop says…" note on a shop bill's page (`/sales/<id>`), and the bell's new kind **`shopnote`** (opens the bill). Checks: lint and `tsc` clean, **613 unit tests**, new browser test **`shop-app`** (laptop + phone: **5 passed, 1 skipped on purpose**), and `shop-logins`, `alerts` again: **18 passed, 4 skipped, 0 failed**. Screenshots (Home on phone and laptop, a bill on a laptop, a bill on a 360px phone in Nepali, the office's bell and note) sent; no sideways scrolling.
 - **T57 in short (`d122ce5`):** the **Logins** card on an external shop's page (Super Admin only), `getCurrentUser()` sends a shop login to `/shop`, `getShopUser()` for shop pages, switching a shop off ends its logins' sessions, the **Shop login** role on Permissions with its four switches. 613 unit tests; `shop-logins`, `staff`, `permissions`, `login`, `branches`, `agents` passed.
@@ -40,7 +40,7 @@
 
 ## 1. The goal
 
-**Right now:** steps A (selling to shops), B (agents), the visual rework and **C (agent money) are live** (`7401c83`, 2026-12-19). **Real agents may start.** **Step D, shop logins:** design approved, T56–T59 committed on `phase-2-shop-logins` (T56's migration on the test database only), full check passed; next: going live (section 6). Then Reports. **Deadline: 2026-12-20.**
+**Right now:** steps A (selling to shops), B (agents), the visual rework, C (agent money) and **D (shop logins) are live** (`cccd829`, 2026-12-19). **Real agents and shop logins may start.** Next: the Coming soon pages, then richer dashboards (section 6). **Deadline: 2026-12-20.**
 
 **Agreed on 2026-12-18 (developer): pictures with a purpose, everywhere.** "My client is a visual lover… a lot of text, it's not that professional." No stock photos, generated images or emoji: line icons (lucide) in PasalPal's colours, the words always beside the picture. Built once in `src/components/visual.tsx` and used by every page: title icons, a money bar, card part-bars, steps, stock level bars, people as initials, drawn empty lists. **Every new screen follows this** (step C's too: Ram's cash as a bar, the hand-over as steps).
 
@@ -1134,9 +1134,9 @@ These are also the **rules** for new work.
 
 ## 6. Next step
 
-### Start here: step D, shop logins, going live (then Reports)
+### Start here: the visual work (Coming soon pages, then dashboards)
 
-**1. Check first:** `git branch --show-current` (`phase-2-shop-logins`), `git status`, `git log --oneline -3`. `main` = `7401c83` = live. The top commit should be T59 (`48b0273` test, docs: shop switches off, cancelled bill, both guides (T59)); only this file may be uncommitted (the post-commit handoff). If anything else is uncommitted, ask the developer first.
+**1. Check first:** `git branch --show-current` (`phase-2-shop-logins`), `git status`, `git log --oneline -3`. `main` = `7401c83` = live. `main` = `cccd829` = live (step D). Start a **new branch from `main`** (e.g. `phase-2-reports`). The handoff commit after going live may be uncommitted on `phase-2-shop-logins`: commit it there first (with an OK), then fast-forward is not needed: it's docs only. Only this file may be uncommitted (the post-commit handoff). If anything else is uncommitted, ask the developer first.
 
 **2. Deadline 2026-12-20. Work fast** (the developer): few questions, make calls and say them; **no security bug or loophole**. Test what you touch.
 
@@ -1146,7 +1146,7 @@ These are also the **rules** for new work.
 
 **5. T58 is done** (`56cd7ce`, section 4). The developer may still click through it (`pnpm dev`, make a login on an external shop's page as Prem Sir, log in as the shop). Small things left for the developer to decide: the shop's papers say "Made by —" (staff names are hidden from shops by design); the test admin's bell holds old test runs' shop notes (test database only, gone after 30 days).
 
-**6. T59 is done** (`48b0273`, full check passed, see the first lines). **Now going live, as in step C, each step with the developer's OK:** (a) write the backup script again in the scratch folder (rules below), show it, run it with an OK, compare counts with `~/Backups/pasalpal-real-2026-12-19T0532-before-agent-money`; (b) `supabase db push --dry-run` against the real project: must list exactly `20261219120000_shop_logins.sql` (check first that no role named "Shop login" exists there: the insert would stop the push); (c) push it with an OK; (d) fast-forward `main` to `phase-2-shop-logins` and push as `himavolt3569-design` with an OK; (e) Vercel deploys by itself: check `/api/health` on pasalpal.com, www and showroomsystem.vercel.app, and that `/shop` sends a logged-out visitor to the login page. Then tell the developer: read the guides' new parts, make the first real shop login on the live site.
+**6. T59 is done and step D is live** (see the first lines). How it went live, for next time, each step with the developer's OK: (a) write the backup script again in the scratch folder (rules below), show it, run it with an OK, compare counts with `~/Backups/pasalpal-real-2026-12-19T0532-before-agent-money`; (b) `supabase db push --dry-run` against the real project: must list exactly `20261219120000_shop_logins.sql` (check first that no role named "Shop login" exists there: the insert would stop the push); (c) push it with an OK; (d) fast-forward `main` to `phase-2-shop-logins` and push as `himavolt3569-design` with an OK; (e) Vercel deploys by itself: check `/api/health` on pasalpal.com, www and showroomsystem.vercel.app, and that `/shop` sends a logged-out visitor to the login page. Then tell the developer: read the guides' new parts, make the first real shop login on the live site.
 
 **4. Then Reports:** Reports → Overview still says "Coming soon" (`src/app/(app)/reports/page.tsx`). Propose: sales by period / place / kind (counter, shop, agent), profit by product (exists as `profit_by_product`), what shops owe with age (0–30, 31–60, 60+ days), agent money (exists), stock value at cost (Prem Sir only), expiry, supplier dues; each opens the page with filters, plus **Print** and **Export (CSV)**. Read-only, ideally no migration. **Accounting** (phase 2) and **Customers** (phase 3) also say "Coming soon": leave unless the developer asks.
 
@@ -1177,15 +1177,16 @@ These are also the **rules** for new work.
 After every commit this file is rewritten and this prompt is updated for the next task.
 
 ```
-Read docs/HANDOFF.md first. Step D (shop logins) is built and
-checked: T56–T59 are committed on phase-2-shop-logins (T59 =
-48b0273, full check passed: 227 e2e passed, 0 failed), not pushed;
-T56's migration is on the test database only. The handoff update
-after T59 may be uncommitted: commit it with the going-live step.
-Next (section 6): put step D live: backup of the real database,
-dry run, push the migration, fast-forward main, push, health check.
-Then Reports. Deadline 2026-12-20: work fast, but no security bug
-or loophole. One task at a time, no subagents.
+Read docs/HANDOFF.md first. Step D (shop logins) is live
+(main = cccd829). The handoff update after going live may be
+uncommitted on phase-2-shop-logins: ask me, commit it, then start
+a new branch from main. Next (section 6): the client wants all the
+visual stuff ASAP: first the pages that still say "Coming soon"
+(Reports, Accounting, Customers), then richer dashboards for Prem
+Sir, the agent and the shop. Start with a short design for Reports
+for me to approve. Put finished work live every 2-3 days at most.
+Deadline 2026-12-20: work fast, but no security bug or loophole.
+One task at a time, no subagents.
 
 Stop and ask me before you:
 - push anything (a migration or a branch)
