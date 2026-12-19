@@ -55,12 +55,17 @@ export function safeNext(value: unknown): string {
   return url.pathname + url.search;
 }
 
-export type Role = "super_admin" | "staff";
+/** Where a shop login (T57) lives. It never sees the office app. */
+export const SHOP_PATH = "/shop";
+
+export type Role = "super_admin" | "staff" | "shop";
 export type CurrentUser = {
   id: string;
   email: string;
   name: string;
   role: Role;
+  /** A shop login's shop; null for everyone else. */
+  shopId: string | null;
   mustChangePassword: boolean;
   /** Their language and calendar (T21), saved on the profile. */
   lang: Lang;
@@ -73,13 +78,14 @@ export type ProfileRow = {
   full_name: string;
   email: string;
   role: string;
+  shop_id: string | null;
   is_active: boolean;
   must_change_password: boolean;
   lang: string;
   calendar: string;
 };
 
-export const PROFILE_COLUMNS = "id, full_name, email, role, is_active, must_change_password, lang, calendar";
+export const PROFILE_COLUMNS = "id, full_name, email, role, shop_id, is_active, must_change_password, lang, calendar";
 
 /**
  * The logged-in person, from their profile (T5). Roles live in public.profiles,
@@ -92,7 +98,9 @@ export function userFromProfile(profile: ProfileRow | null | undefined): Current
     id: profile.id,
     email: profile.email,
     name: profile.full_name.trim() || profile.email.split("@")[0],
-    role: profile.role === "super_admin" ? "super_admin" : "staff",
+    // Anything unknown is plain staff, whose permissions the database decides.
+    role: profile.role === "super_admin" ? "super_admin" : profile.role === "shop" ? "shop" : "staff",
+    shopId: profile.role === "shop" ? profile.shop_id : null,
     mustChangePassword: profile.must_change_password,
     // Anything unexpected falls back to the defaults, English and BS.
     lang: profile.lang === "ne" ? "ne" : "en",

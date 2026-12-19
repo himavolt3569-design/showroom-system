@@ -3,7 +3,7 @@ import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import {
-  LOGIN_PATH, PASSWORD_PATH, PROFILE_COLUMNS, SWITCHED_OFF_PATH, userFromProfile,
+  LOGIN_PATH, PASSWORD_PATH, PROFILE_COLUMNS, SHOP_PATH, SWITCHED_OFF_PATH, userFromProfile,
   type CurrentUser, type ProfileRow,
 } from "./auth-rules";
 import { createClient } from "./supabase/server";
@@ -42,11 +42,30 @@ const loadUser = cache(async (): Promise<CurrentUser> => {
  * callers inside <Suspense>, and don't await it in a layout above {children}.
  *
  * Someone who still has to choose their own password is sent to do that first.
+ * A shop login (T57) is sent to its own app: every office page and action
+ * calls this, so none of them ever runs for a shop.
  */
 export async function getCurrentUser(): Promise<CurrentUser> {
   const user = await loadUser();
   if (user.mustChangePassword) redirect(PASSWORD_PATH);
+  if (user.role === "shop") redirect(SHOP_PATH);
   return user;
+}
+
+/**
+ * The logged-in shop login and its shop, for the shop's own pages (T57).
+ * Anyone else goes to the office app. A shop that is switched off or deleted
+ * (my_shop() is null) logs its people out, like a switched-off login.
+ */
+export async function getShopUser(): Promise<CurrentUser & { shopId: string }> {
+  const user = await loadUser();
+  if (user.mustChangePassword) redirect(PASSWORD_PATH);
+  if (user.role !== "shop") redirect("/");
+  const supabase = await createClient();
+  const { data: shopId, error } = await supabase.rpc("my_shop");
+  if (error) throw new Error(`Couldn't read the shop: ${error.message}`);
+  if (typeof shopId !== "string" || shopId !== user.shopId) redirect(SWITCHED_OFF_PATH);
+  return { ...user, shopId };
 }
 
 /** Like getCurrentUser, for the choose-your-password page itself. */

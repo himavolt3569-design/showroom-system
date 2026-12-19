@@ -33,12 +33,22 @@ export const PERMISSIONS = [
   { key: "cash.confirm_handover", group: "sales", phase: 1 },
   { key: "cost.view", group: "money", phase: 1, superAdminOnly: true },
   { key: "profit.view", group: "money", phase: 1, superAdminOnly: true },
+  // A shop's own login (T56/T57): the database gives these to shop logins only, and nothing else to them.
+  { key: "myshop.bills", group: "myshop", phase: 1 },
+  { key: "myshop.payments", group: "myshop", phase: 1 },
+  { key: "myshop.pricelist", group: "myshop", phase: 1 },
+  { key: "myshop.answer", group: "myshop", phase: 1 },
 ] as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[number]["key"];
 export type PermissionGroup = (typeof PERMISSIONS)[number]["group"];
 
-export const PERMISSION_GROUPS: readonly PermissionGroup[] = ["products", "stock", "reports", "purchase", "people", "sales", "money"];
+export const PERMISSION_GROUPS: readonly PermissionGroup[] = ["products", "stock", "reports", "purchase", "people", "sales", "money", "myshop"];
+
+/** A shop login's own switch (T57): only these reach a shop login, and never staff. */
+export function isShopKey(key: PermissionKey): boolean {
+  return key.startsWith("myshop.");
+}
 
 export function isPermissionKey(value: unknown): value is PermissionKey {
   return PERMISSIONS.some((p) => p.key === value);

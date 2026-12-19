@@ -156,6 +156,7 @@ export async function deleteRole(roleId: string): Promise<DeleteRoleResult> {
     .from("roles")
     .update({ deleted_at: new Date().toISOString() })
     .eq("id", roleId)
+    .eq("is_shop", false) // new shop logins need the Shop login role (T57)
     .is("deleted_at", null)
     .select("id");
   if (error) {

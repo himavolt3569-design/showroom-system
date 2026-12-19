@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { SHOP_PATH } from "@/lib/auth-rules";
 import { getUserForPasswordChange } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -34,5 +35,6 @@ export async function choosePassword(_previous: PasswordState, formData: FormDat
     console.error("choosePassword: flag", flagError.message);
     return { status: "failed" };
   }
-  redirect("/");
+  // A shop login goes straight to its own app (T57), not through the office's home.
+  redirect(me.role === "shop" ? SHOP_PATH : "/");
 }

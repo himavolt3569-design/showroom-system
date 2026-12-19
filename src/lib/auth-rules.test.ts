@@ -56,15 +56,25 @@ describe("safeNext", () => {
 
 describe("userFromProfile", () => {
   const prem: ProfileRow = {
-    id: "u1", full_name: "Prem Sir", email: "prem@example.com", role: "super_admin", is_active: true, must_change_password: false,
+    id: "u1", full_name: "Prem Sir", email: "prem@example.com", role: "super_admin", shop_id: null, is_active: true, must_change_password: false,
     lang: "ne", calendar: "ad",
   };
 
   it("reads the Super Admin from his profile", () => {
     expect(userFromProfile(prem)).toEqual({
-      id: "u1", email: "prem@example.com", name: "Prem Sir", role: "super_admin", mustChangePassword: false,
+      id: "u1", email: "prem@example.com", name: "Prem Sir", role: "super_admin", shopId: null, mustChangePassword: false,
       lang: "ne", cal: "ad",
     });
+  });
+
+  it("keeps a shop login a shop login, with its shop (T57)", () => {
+    const shop = { ...prem, id: "u3", role: "shop", shop_id: "s1" };
+    expect(userFromProfile(shop)).toMatchObject({ role: "shop", shopId: "s1" });
+  });
+
+  it("never gives anyone but a shop login a shop", () => {
+    expect(userFromProfile({ ...prem, role: "staff", shop_id: "s1" })).toMatchObject({ role: "staff", shopId: null });
+    expect(userFromProfile({ ...prem, shop_id: "s1" })).toMatchObject({ role: "super_admin", shopId: null });
   });
 
   it("treats any other role as staff, and passes on the first-login password flag", () => {

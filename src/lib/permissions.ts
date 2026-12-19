@@ -22,7 +22,8 @@ export async function can(key: PermissionKey): Promise<boolean> {
   return (await getMyPermissions()).has(key);
 }
 
-export type Role = { id: string; name: string; sort: number; staffCount: number };
+/** isShop: the Shop login role (T57), for shops' logins only, never staff. */
+export type Role = { id: string; name: string; sort: number; staffCount: number; isShop: boolean };
 
 /** Everything the Permissions page and a person's switches need. Super Admin reads it (RLS). */
 export type PermissionSetup = {
@@ -35,7 +36,7 @@ export type PermissionSetup = {
 export async function loadPermissionSetup(): Promise<PermissionSetup> {
   const supabase = await createClient();
   const [roles, switches, roleRows, profiles] = await Promise.all([
-    supabase.from("roles").select("id, name, sort").is("deleted_at", null).order("sort").order("name"),
+    supabase.from("roles").select("id, name, sort, is_shop").is("deleted_at", null).order("sort").order("name"),
     supabase.from("feature_switches").select("permission_key, is_on"),
     supabase.from("role_permissions").select("role_id, permission_key, allowed"),
     supabase.from("profiles").select("role_id").not("role_id", "is", null),
@@ -60,7 +61,11 @@ export async function loadPermissionSetup(): Promise<PermissionSetup> {
   }
 
   return {
-    roles: (roles.data as { id: string; name: string; sort: number }[]).map((r) => ({ ...r, staffCount: counts.get(r.id) ?? 0 })),
+    roles: (roles.data as { id: string; name: string; sort: number; is_shop: boolean }[]).map(({ is_shop, ...r }) => ({
+      ...r,
+      isShop: is_shop,
+      staffCount: counts.get(r.id) ?? 0,
+    })),
     globalOn,
     roleSwitches,
   };

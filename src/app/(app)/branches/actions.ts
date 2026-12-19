@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth";
+import { endSessions, loadShopLogins } from "@/lib/logins";
 import { can } from "@/lib/permissions";
 import { mayEditShop, uploadShopFile } from "@/lib/shops";
 import { isUuid } from "@/lib/staff";
@@ -130,6 +132,11 @@ export async function switchShop(id: string, on: boolean): Promise<ShopResult> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("set_shop_active", { p_id: id, p_on: on });
   if (error) return pageFail(error, "switchShop");
+  // Its logins stop at their next click anyway (my_shop() is null); this also ends their sessions (T57).
+  if (!on) {
+    const me = await getCurrentUser();
+    for (const login of await loadShopLogins(id)) await endSessions(me.id, login.id);
+  }
   // A showroom's place goes with it, and every picker shows that.
   revalidatePath("/", "layout");
   return { ok: true };

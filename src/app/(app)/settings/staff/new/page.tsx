@@ -20,7 +20,7 @@ export default function NewStaffPage() {
 async function NewStaffContent() {
   const [me, lang] = await Promise.all([getCurrentUser(), getLang()]);
   const { staff: text } = messagesFor(lang);
-  const roles = me.role === "super_admin" ? (await loadPermissionSetup()).roles : [];
+  const roles = me.role === "super_admin" ? (await loadPermissionSetup()).roles.filter((r) => !r.isShop) : [];
 
   return (
     <div className="mx-auto w-full max-w-3xl">

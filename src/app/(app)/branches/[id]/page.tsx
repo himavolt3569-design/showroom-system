@@ -6,6 +6,7 @@ import { PageSkeleton } from "@/components/coming-soon";
 import { NumberCard } from "@/components/number-card";
 import { SpotMap } from "@/components/spot-map";
 import { loadAgents, myBag } from "@/lib/agents";
+import { loadShopLogins } from "@/lib/logins";
 import { getCurrentUser } from "@/lib/auth";
 import { fill, messagesFor } from "@/lib/i18n";
 import { getDates } from "@/lib/i18n-server";
@@ -26,6 +27,7 @@ import { BillList, MoneyCards, shownBills, type BillShow } from "./money";
 import { PaymentDialog, PaymentList } from "./payment-dialog";
 import { PriceCredit } from "./price-credit";
 import { ShopAgent } from "./shop-agent";
+import { ShopLogins } from "./shop-logins";
 import { SwitchShop } from "./switch-shop";
 import { Title, Person } from "@/components/visual";
 
@@ -82,6 +84,8 @@ async function BranchContent({ params, searchParams }: Pick<PageProps<"/branches
   const isAgent = (await myBag()) !== null;
   const picksAgent = external && manages && !isAgent;
   const agents = picksAgent ? await loadAgents() : [];
+  // A shop's own logins (T57): Super Admin hands them out, nobody else.
+  const logins = external && isAdmin ? await loadShopLogins(shop.id) : null;
   const seesMoney = external && (await canSeeShopMoney());
   const [bills, payments, money, today, canCollect, canCancel] = seesMoney
     ? await Promise.all([loadShopBills(shop.id), loadShopPayments(shop.id), loadShopMoney(shop.id), nepalToday(), can("cash.collect"), can("sales.cancel").then((yes) => yes && !isAgent)])
@@ -209,6 +213,7 @@ async function BranchContent({ params, searchParams }: Pick<PageProps<"/branches
             {picksAgent && <ShopAgent shopId={shop.id} agentId={shop.agentId} agents={agents} text={messages.agents} />}
             {manages && <Documents shopId={shop.id} papers={papers} mayEdit={mayEdit} text={text} />}
             {external && <PriceCredit shop={shop} normalPct={normalPct} canPrice={canPrice && !isAgent} canCredit={canCredit && !isAgent} text={text} />}
+            {logins && <ShopLogins shopId={shop.id} shopOn={shop.active} logins={logins} text={messages.shopLogins} staffText={messages.staff} />}
           </div>
         )}
       </div>

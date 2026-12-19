@@ -7,7 +7,7 @@ import { SwitchList } from "@/components/switch-list";
 import { getCurrentUser } from "@/lib/auth";
 import { fill, messagesFor } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n-server";
-import { isSuperAdminOnly } from "@/lib/permission-rules";
+import { isShopKey, isSuperAdminOnly } from "@/lib/permission-rules";
 import { loadPermissionSetup } from "@/lib/permissions";
 import { setGlobalSwitch, setRoleSwitch } from "./actions";
 import { AddRoleForm, DeleteRoleButton, RenameRoleForm } from "./role-forms";
@@ -57,7 +57,10 @@ async function PermissionsContent({ searchParams }: Pick<PageProps<"/settings/pe
           : { on: setup.globalOn.get(key) ?? true },
       )
     : permissionGroups(text, (key) =>
-        isSuperAdminOnly(key)
+        // The Shop login role has only the shop switches; other roles never get them (T57).
+        isShopKey(key) !== role.isShop
+          ? null
+          : isSuperAdminOnly(key)
           ? { on: false, disabled: true, note: text.onlySuperAdmin, noteTone: "locked" }
           : setup.globalOn.get(key) === false
             ? { on: setup.roleSwitches.get(role.id)?.get(key) ?? false, note: text.offForEveryone, noteTone: "locked" }
@@ -105,7 +108,7 @@ async function PermissionsContent({ searchParams }: Pick<PageProps<"/settings/pe
             {showEveryone ? text.everyone : role.name}
           </h2>
           <p className="mt-1 text-body-sm text-text-muted">
-            {showEveryone ? text.everyoneText : fill(text.roleText, { role: role.name })}
+            {showEveryone ? text.everyoneText : role.isShop ? text.shopRoleText : fill(text.roleText, { role: role.name })}
           </p>
           {!showEveryone && <RenameRoleForm key={role.id} roleId={role.id} name={role.name} text={text} />}
           <div className="mt-4">
@@ -116,7 +119,7 @@ async function PermissionsContent({ searchParams }: Pick<PageProps<"/settings/pe
               failedText={text.failed}
             />
           </div>
-          {!showEveryone && (
+          {!showEveryone && !role.isShop && (
             <div className="mt-2 border-t border-divider pt-1">
               <DeleteRoleButton key={role.id} roleId={role.id} name={role.name} staffCount={role.staffCount} text={text} />
             </div>

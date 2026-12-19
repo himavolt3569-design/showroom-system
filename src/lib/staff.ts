@@ -48,6 +48,7 @@ export async function listStaff(): Promise<StaffMember[]> {
   const { data, error } = await supabase
     .from("profiles")
     .select(COLUMNS)
+    .neq("role", "shop") // shops' logins live on their shop's page (T57)
     .order("role", { ascending: false })
     .order("full_name")
     .returns<Row[]>();
@@ -58,7 +59,8 @@ export async function listStaff(): Promise<StaffMember[]> {
 export async function getStaff(id: string): Promise<StaffMember | null> {
   if (!isUuid(id)) return null;
   const supabase = await createClient();
-  const { data, error } = await supabase.from("profiles").select(COLUMNS).eq("id", id).maybeSingle<Row>();
+  // Never a shop's login (T57): no Staff page or staff action may touch one.
+  const { data, error } = await supabase.from("profiles").select(COLUMNS).eq("id", id).neq("role", "shop").maybeSingle<Row>();
   if (error) throw new Error(`Couldn't read the staff member: ${error.message}`);
   return data ? (await withLocksAndPhotos([data]))[0] : null;
 }

@@ -6,15 +6,13 @@ import { getCurrentUser, requireSuperAdmin } from "@/lib/auth";
 import { getStaff, isUuid, makeHandover, uploadStaffPhoto, type Handover } from "@/lib/staff";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { makeTempPassword } from "@/lib/temp-password";
+import { makeLogin, resetLogin, switchLogin } from "@/lib/logins";
 import { checkStaff, isAcceptablePhoto, type StaffInput } from "@/lib/validation/staff";
 
 // Staff page actions (T5). Every one checks for Super Admin first: Server Actions
 // can be called directly, not only from the page.
 
 const STAFF_PATH = "/settings/staff";
-/** Long enough to mean "until switched back on" (Supabase Auth ban). */
-const BAN_FOREVER = "876000h";
 
 export type FormProblem = "badName" | "badEmail" | "badPhone" | "badPhoto" | "badRole" | "emailTaken" | "failed";
 
@@ -48,7 +46,8 @@ async function readForm(
 
 async function roleExists(id: string): Promise<boolean> {
   const supabase = await createClient();
-  const { data } = await supabase.from("roles").select("id").eq("id", id).is("deleted_at", null).maybeSingle();
+  // Never the Shop login role (T57): it is for shops' logins only.
+  const { data } = await supabase.from("roles").select("id").eq("id", id).eq("is_shop", false).is("deleted_at", null).maybeSingle();
   return Boolean(data);
 }
 
@@ -59,38 +58,10 @@ export async function createStaff(_previous: StaffFormState, formData: FormData)
   const { input, roleId, photo } = form;
   const values = { ...input, roleId };
 
+  const made = await makeLogin(me.id, { fullName: input.fullName, email: input.email, phone: input.phone, profile: { role: "staff", role_id: roleId! } });
+  if (!made.ok) return { status: "invalid", problems: [made.problem], values };
+  const { id, password } = made;
   const admin = createAdminClient(me.id);
-  const password = makeTempPassword();
-  const { data, error } = await admin.auth.admin.createUser({
-    email: input.email,
-    password,
-    email_confirm: true, // Super Admin made it: no confirmation email
-    user_metadata: { full_name: input.fullName },
-  });
-  if (error) {
-    if (error.code === "email_exists") return { status: "invalid", problems: ["emailTaken"], values };
-    console.error("createStaff: login", error.code, error.message);
-    return { status: "invalid", problems: ["failed"], values };
-  }
-
-  const id = data.user.id;
-  const { error: profileError } = await admin.from("profiles").insert({
-    id,
-    full_name: input.fullName,
-    email: input.email,
-    phone: input.phone,
-    role: "staff",
-    role_id: roleId,
-    must_change_password: true,
-    created_by: me.id,
-  });
-  if (profileError) {
-    // No profile means the login can't be used; take the half-made login away again.
-    console.error("createStaff: profile", profileError.code, profileError.message);
-    await admin.auth.admin.deleteUser(id);
-    const taken = profileError.code === "23505";
-    return { status: "invalid", problems: [taken ? "emailTaken" : "failed"], values };
-  }
 
   if (photo) {
     try {
@@ -169,40 +140,11 @@ async function staffTarget(id: string) {
   return { me, target };
 }
 
-/**
- * Switches a login off or on. Off: the profile says so (every page checks it,
- * so open sessions end at their next click), Supabase Auth bans the login, and
- * all its sessions are ended. On: the reverse.
- */
+/** Switches a login off or on (src/lib/logins.ts says how). */
 export async function setLoginOn(id: string, turnOn: boolean): Promise<LoginActionResult> {
   const found = await staffTarget(id);
-  if (!found) return { ok: false };
-  const { me } = found;
-
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("profiles")
-    .update(
-      turnOn
-        ? { is_active: true, switched_off_at: null, switched_off_by: null }
-        : { is_active: false, switched_off_at: new Date().toISOString(), switched_off_by: me.id },
-    )
-    .eq("id", id);
-  if (error) {
-    console.error("setLoginOn: profile", error.code, error.message);
-    return { ok: false };
-  }
-
-  const admin = createAdminClient(me.id);
-  const { error: banError } = await admin.auth.admin.updateUserById(id, { ban_duration: turnOn ? "none" : BAN_FOREVER });
-  if (banError) console.error("setLoginOn: ban", banError.code, banError.message);
-  if (!turnOn) {
-    const { error: endError } = await admin.rpc("end_user_sessions", { p_user: id });
-    if (endError) console.error("setLoginOn: end sessions", endError.message);
-  }
-
+  if (!found || !(await switchLogin(found.me.id, id, turnOn))) return { ok: false };
   revalidatePath(STAFF_PATH);
-  // The profile is what counts; the ban and ended sessions are extra locks.
   return { ok: true };
 }
 
@@ -218,46 +160,14 @@ export async function unlockStaff(id: string): Promise<LoginActionResult> {
   return { ok: true };
 }
 
-/**
- * A new temporary password for someone who forgot theirs. The old one stops
- * working, they are logged out everywhere, the lock is cleared, and they must
- * choose their own password at their next login.
- */
+/** A new temporary password for someone who forgot theirs (src/lib/logins.ts). */
 export async function resetStaffPassword(id: string): Promise<LoginActionResult> {
   const found = await staffTarget(id);
   if (!found) return { ok: false };
-  const { me, target } = found;
-
-  const admin = createAdminClient(me.id);
-  // The flag first: if the password then fails, the worst is being asked to
-  // choose a new one at next login. The other way round, a lost flag would keep
-  // the slip's password in use for good (audit finding 3, 2026-12-11).
-  const { error: flagError } = await admin.from("profiles").update({ must_change_password: true }).eq("id", id);
-  if (flagError) {
-    console.error("resetStaffPassword: flag", flagError.code, flagError.message);
-    return { ok: false };
-  }
-  const password = makeTempPassword();
-  const { error } = await admin.auth.admin.updateUserById(id, { password });
-  if (error) {
-    console.error("resetStaffPassword: password", error.code, error.message);
-    return { ok: false };
-  }
-  // Any step failing means no slip: Super Admin sees "couldn't reset" and tries
-  // again, which makes a new password and repeats every step.
-  const { error: unlockError } = await admin.rpc("unlock_login", { p_email: target.email, p_unlocked_by: me.id });
-  if (unlockError) {
-    console.error("resetStaffPassword: unlock", unlockError.message);
-    return { ok: false };
-  }
-  const { error: endError } = await admin.rpc("end_user_sessions", { p_user: id });
-  if (endError) {
-    console.error("resetStaffPassword: end sessions", endError.message);
-    return { ok: false };
-  }
-
+  const handover = await resetLogin(found.me.id, found.target);
+  if (!handover) return { ok: false };
   revalidatePath(STAFF_PATH);
-  return { ok: true, handover: await makeHandover(target.fullName, target.email, password) };
+  return { ok: true, handover };
 }
 
 /**
@@ -268,6 +178,8 @@ export async function resetStaffPassword(id: string): Promise<LoginActionResult>
 export async function setAgent(profileId: string, on: boolean): Promise<AgentResult> {
   const me = await getCurrentUser();
   if (me.role !== "super_admin" || !isUuid(profileId) || typeof on !== "boolean") return { ok: false, problem: "not_allowed" };
+  // Staff only: getStaff() never finds a shop's login (T57).
+  if (!(await getStaff(profileId))) return { ok: false, problem: "not_allowed" };
   const supabase = await createClient();
   const { error } = await supabase.rpc("set_agent", { p_profile: profileId, p_on: on });
   if (error) return agentFail("setAgent", error);

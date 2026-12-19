@@ -17,7 +17,9 @@ export async function GET(request: NextRequest) {
       .select(PROFILE_COLUMNS)
       .eq("id", data.claims.sub)
       .maybeSingle<ProfileRow>();
-    if (profile?.is_active) return NextResponse.redirect(new URL("/", request.url));
+    // A shop login also stops when its shop is switched off (T57): my_shop() is null then.
+    const shopOn = profile?.role !== "shop" || Boolean((await supabase.rpc("my_shop")).data);
+    if (profile?.is_active && shopOn) return NextResponse.redirect(new URL("/", request.url));
     await supabase.auth.signOut({ scope: "local" });
   }
 

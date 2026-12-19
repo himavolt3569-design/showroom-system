@@ -1,7 +1,9 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-19, **after step C (agent money) went live.** With the developer's OK (one OK for the whole chain): T55 committed as `7401c83`; the real database **backed up** to `~/Backups/pasalpal-real-2026-12-19T0532-before-agent-money` (39 tables, 2 logins, 6 buckets, 18 files; no table has fewer rows than the 2026-12-18 backup); the **dry run** listed only `20261218120000_agent_money.sql`; it was **pushed** (a second dry run: up to date); `main` **fast-forwarded to `7401c83` and pushed** as `himavolt3569-design` (the branch `phase-2-agent-money` was pushed too, same commits); Vercel production deployment **Ready**; `/api/health` **ok**. **`main` = `7401c83` = live.** This handoff's own update is not committed (ask).
-- **Next (the developer, 2026-12-19): step D, shop logins, then real Reports** (section 6). "Complete it ASAP, no security bug or loophole." Agents already log in with email + password **and** the one-time QR (Staff page, T5); nothing new is needed for them.
+- **Written:** 2026-12-19, **during step D (shop logins), after T57.** Branch `phase-2-shop-logins` (from `main` = `7401c83` = live): `4ec6cc5` docs: handoff, step C is live; `bdf75f1` **T56, shop logins in the database**; **T57 (making shop logins + the shop gate) is committed** (`feat: making shop logins, the shop gate (T57)`, with this file; the developer's OK, 2026-12-19). **T56's migration is on the test database** (2026-12-19, developer's OK; the dry run listed only `…_shop_logins.sql`). Nothing pushed to GitHub or to the real database. Step C (agent money) went live earlier on 2026-12-19 (`7401c83`; backup `~/Backups/pasalpal-real-2026-12-19T0532-before-agent-money`).
+- **Next: T58** (section 6), the shop app: Home, Bills (with "I received it" / "Something is wrong"), Payments, Price list at `/shop`; the office's "Shop says…" on a bill and the `shopnote` bell alert. Step D's [design](superpowers/specs/2026-12-19-shop-logins-design.md) is **approved** (2026-12-19). Then T59 (e2e, guides), going live, then Reports.
+- **T57 in short (committed):** the **Logins** card on an external shop's page (Super Admin only; add name + email → temporary password + QR; reset password; switch off/on, each asks once more); `getCurrentUser()` sends a shop login to **`/shop`** from every office page and action; **`getShopUser()`** for shop pages (non-shop → `/`; shop or login off → logged out); `/shop` is a small placeholder (shop name, hello, Log out) until T58; switching a shop off also ends its logins' sessions; shop logins are not on Settings → Staff and no staff action can touch one; Permissions shows the **Shop login** role with only its four switches (no Delete); its four switches are hidden for other roles and people. Checks: lint and `tsc` clean, **613 unit tests** (2 new), browser tests `shop-logins` (new, 3: add a login, land on `/shop`, office pages send it back, **token check** on 10 tables, shop off / login off logs it out), `staff`, `permissions`, `login` on laptop and phone: **22 run, 16 passed, 6 skipped on purpose, 0 failed**; `branches` and `agents` on laptop: **27 passed**; `shop-logins` again after the last change: **6 passed**. Screenshots sent.
+- **T56 in short (`bdf75f1`):** `profiles.role` may be `'shop'` with `profiles.shop_id` (an external shop, fixed for good: trigger `profile_shop_check`); `my_shop()`; **`is_active_user()` is false for a shop login** and **`has_permission_for()` gives a shop login only `myshop.*`** (only while its shop is on) and nobody else ever `myshop.*`; four switches `myshop.bills`, `myshop.payments`, `myshop.pricelist`, `myshop.answer` (group `myshop`); `roles.is_shop` + a new role **"Shop login"** (a plain insert: if a role of that name exists the push stops, nothing overwritten); read functions `myshop_home()`, `myshop_bills()`, `myshop_bill(id)`, `myshop_payments()`, `myshop_price_token()`; table **`shop_bill_answers`** (a record: one per bill, final) written only by `myshop_answer(sale, ok, note)`; `alerts_for()` gains kind **`shopnote`** (shop name in `location_name`, the note in `detail`, the bill in `ref_id`/`ref_code`; to people with `shops.manage` who aren't agents, and to that shop's agent; 30 days).
 - **T51–T54 in short (`7611028`):** an agent's own commission % on his Staff page (Super Admin), a commission card on an agent's bill's page (never on the papers), "Cash with you" on the agent's Home with Hand over / Withdraw, his **My money** page (`/agent-money/<id>`), the office's **Agent money** page (`/agent-money`, menu item, needs `cash.view_agents`) with Confirm (red note when short) and Pay <agent>, two bell alerts (hand-over doesn't match, cash held too long), "Agent holding cash: warn after N days" on Settings → General, and "Agent commission Rs X" on the Dashboard's profit card.
 - **T50 in short:** `sale_items.commission_paisa` (fixed on an agent's bill), `profiles.commission_pct` + `set_agent_commission`, `agent_handovers` (a record) + `save_handover` / `withdraw_handover` / `confirm_handover`, the worked-out `agent_bills` and `agent_balances`, alert kinds `handover` and `holding` (`company_settings.agent_cash_days`, default 3), `profit_by_product` minus commission (new key `commission`), permissions **`cash.view_agents`** and **`cash.confirm_handover`** (the database refuses `agent_money.*`: no underscore in a key's first part). **1210 PGlite checks** (51 new), 601 unit tests, lint and `tsc` clean. Run the checks: `npm i @electric-sql/pglite@0.3` in a scratch folder, copy `supabase/checks/pglite-run.mjs` there, `node pglite-run.mjs <repo>/supabase/migrations`.
 - **New, 2026-12-18 (developer): the client's final date is 2026-12-20.** The developer asked to work fast with fewer checks and questions (no bugs or security holes still), and chose a **whole-app visual rework first, step C (agent money) after**. The rework is done and committed (section 4, "Visual rework"); step C's [design](superpowers/specs/2026-12-18-agent-money-design.md) is **approved** and committed with this handoff; its [drawings](https://claude.ai/artifact/U8J18YKasGNmYBnoB7wtyx) are made, **not approved** (the developer asked for the visuals instead). No plan yet.
@@ -35,7 +37,7 @@
 
 ## 1. The goal
 
-**Right now:** steps A (selling to shops), B (agents), the visual rework and **C (agent money) are live** (`7401c83`, 2026-12-19). **Real agents may start.** **Next: step D, shop logins, then Reports** (section 6). **Deadline: 2026-12-20.**
+**Right now:** steps A (selling to shops), B (agents), the visual rework and **C (agent money) are live** (`7401c83`, 2026-12-19). **Real agents may start.** **Step D, shop logins:** design approved, T56 (database) committed (`bdf75f1`, on the test database only), T57 committed; next T58 (section 6). Then Reports. **Deadline: 2026-12-20.**
 
 **Agreed on 2026-12-18 (developer): pictures with a purpose, everywhere.** "My client is a visual lover… a lot of text, it's not that professional." No stock photos, generated images or emoji: line icons (lucide) in PasalPal's colours, the words always beside the picture. Built once in `src/components/visual.tsx` and used by every page: title icons, a money bar, card part-bars, steps, stock level bars, people as initials, drawn empty lists. **Every new screen follows this** (step C's too: Ram's cash as a bar, the hand-over as steps).
 
@@ -425,6 +427,8 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 ## 3. Files involved
 
+**T56 (`bdf75f1`, not pushed):** new `supabase/migrations/20261219120000_shop_logins.sql`, `docs/superpowers/specs/2026-12-19-shop-logins-design.md`; `supabase/checks/pglite-run.mjs` (section "T56 shop logins", and three role counts 5→6 / 10→12 for the new role). No app code yet.
+
 **T55 (`7401c83`, live):** `docs/guide-for-prem-sir.md` ("Agent money") and `docs/guide-for-prem-sir-ne.md` ("एजेन्टको पैसा"), `src/app/(app)/agent-money/page.tsx` (phone card: long names cut off). **Step D will touch:** `src/app/login/*`, `src/lib/auth-rules.ts`, `src/lib/staff.ts` (the QR login), `src/components/shell/nav.ts` (a shop menu), `branches/[id]` ("Give this shop a login"), a new migration (role Shop, `profiles.shop_id`, RLS).
 
 **T51–T54 (done, `7611028`):** new `src/lib/agent-money.ts` (`loadBillCommission`, `loadBalances`, `loadAgentMoney`, `loadWaitingHandovers`, `loadAgentRows`, `loadAgentCashDays`; secret-key reads only after `agent_balances()` says the caller may see that agent), `src/lib/agent-money-rules.ts` + test (`moneyLines`, `daysHolding`, `handoverMismatch`), `src/app/(app)/agent-money/` (`page.tsx` the office's page, `[id]/page.tsx` one agent's money / his My money, `actions.ts` `startHandover` / `withdrawHandover` / `confirmHandover`, `money-ui.tsx` `CashCard` / `MoneyList` / `CashActions`, `handover-dialog.tsx` `HandoverButton` / `WaitingLine` / `ConfirmButton`), `e2e/agent-money.spec.ts`. Changed: `settings/staff/[id]/agent-card.tsx` (the % box with its example bar) and `page.tsx`, `settings/staff/actions.ts` (`setAgentCommission`), `src/lib/agents.ts` (`loadAgentOf` gives `pct`), `sales/[id]/page.tsx` (`CommissionCard`), `agent-home.tsx` (the cash card), `src/components/shell/nav.ts` (`agentMoney`, Wallet, after Sales), `src/lib/alert-rules.ts` (+ test) and `shell/notifications.tsx` (kinds `handover`, `holding`), `settings/summary-time.tsx` (`AgentDaysSetting`), `settings/actions.ts` (`setAgentCashDays`), `settings/page.tsx`, `src/lib/dashboard.ts` (`commission`), `(app)/page.tsx` (the profit note), both message files (`agentMoney`, `nav.agentMoney`, `settings.agentDays*`, `shell.alertHandover*` / `alertHolding*`, `dashboard.profitCommission`).
@@ -653,6 +657,24 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 ## 4. What changed
 
+**T57, making shop logins and the shop gate (2026-12-19), committed, not pushed.**
+- `src/lib/auth-rules.ts`: `Role` gains `"shop"`, `SHOP_PATH = "/shop"`, `CurrentUser.shopId`, `shop_id` in `PROFILE_COLUMNS`; `userFromProfile` keeps a shop login a shop login (anything else unknown is still staff).
+- `src/lib/auth.ts`: `getCurrentUser()` redirects a shop login to `/shop` (so `can()`, `requireSuperAdmin()` and every office page/action refuse it); new `getShopUser()` (non-shop → `/`, `my_shop()` not its shop → `SWITCHED_OFF_PATH`). `src/app/auth/switched-off/route.ts` also logs out a shop login whose shop is off (without this it looped `/shop` ↔ switched-off).
+- `src/app/account/password/actions.ts`: after choosing a password a shop login goes straight to `/shop` (a redirect chain `/` → `/shop` from the action left the page on "Choose your password").
+- **New `src/lib/logins.ts`:** `makeLogin`, `switchLogin`, `endSessions`, `resetLogin` (moved out of the Staff actions, same steps) and `loadShopLogins`. Settings → Staff's actions use them.
+- **New `src/app/(app)/branches/[id]/login-actions.ts`** (`createShopLogin`, `setShopLoginOn`, `resetShopLoginPassword`; Super Admin, and the target must be `role = 'shop'`) and **`shop-logins.tsx`** (the card; refreshes after each change). On the page only for an external shop and Super Admin.
+- `src/app/(app)/branches/actions.ts` `switchShop`: switching a shop off ends its logins' sessions.
+- `src/lib/staff.ts`: `listStaff` and `getStaff` never return a shop login; `setAgent` refuses anyone `getStaff` can't find. Staff role pickers and `roleExists` leave out the Shop login role; `deleteRole` refuses it.
+- `src/lib/permission-rules.ts`: the four `myshop.*` keys, group `myshop`, `isShopKey()`; `src/lib/permissions.ts` `Role.isShop`. Permissions page: the Shop login role shows only the shop group and its own note, no Delete; other roles and a person's page never show the shop group.
+- **New `src/app/(shop)/shop/page.tsx`** (placeholder for T58). Messages: `permissions.groups.myshop`, `permissions.keys.myshop.*`, `permissions.shopRoleText`, `shopApp`, `shopLogins` (English and Nepali; **the Nepali needs one read by the developer**).
+- **New `e2e/shop-logins.spec.ts`;** `src/lib/auth-rules.test.ts` 2 new tests.
+- **Left for later (said here so nobody thinks it's done):** per-login switches for a shop login (layer 3; the design mentions it; the role's switches work now), an Unlock button on the card (Reset password also unlocks), and **a shop login can't change its language or calendar yet** (T58's shell).
+
+**T56, shop logins in the database (2026-12-19), `bdf75f1`, not pushed.**
+- See the T56 line at the top. **Safety by design:** rather than adding a "not a shop" test to each of the ~40 policies, a shop login fails the two checks they all already use (`is_active_user()`, `has_permission()`), and reads its own data only through `myshop_*` functions that take the shop from the login, never from the page.
+- **Audited:** every function `authenticated` may run either checks a permission / `is_active_user()` or returns nothing secret (`best_price`, `shop_price`: maths; `default_location`, `nepal_today`, `purchases_on`). `find_by_code` returns null for a shop login. All views are `security_invoker`.
+- **Checks (1341, 131 new):** a shop login reads **every table and view** in `public` (listed from `information_schema`, so new tables are covered too) and gets nothing but its own profile; office functions give nothing or refuse; it can't make bills, payments, cancels or write an answer directly; office switches never reach it, shop switches never reach staff; its own home / bills / payments only (no `commission`, `cost`, `agent`, `variant_id` in a bill); answers once, note needed and tidied, final; the bell to the Manager and Ram (Sharma's agent), not Shyam, the Storekeeper or the shop; shop off or login off = nothing.
+
 **T55, the full check and the guides (2026-12-19), `7401c83`, live.**
 - **Checks:** lint and `tsc` clean; **611 unit tests**; **1210 PGlite checks**; the **whole e2e** (316 tests, about 1 hour on the test database): **210 passed, 1 failed, 102 skipped** (laptop-only tests skip on the phone, by design), 3 not run (after the failure, the serial agent-money tests stop). The failure was `agent-money` T52 on the laptop ("Rs 500 waiting" still there after 15 s): **the test database was slow** (T53 took 1.2 min in that run). Run again alone: **agent-money 10 of 10 passed** (laptop and phone), and again on the phone after the fix: 5 of 5.
 - **Click-through** of the design's Success story by a throwaway copy of `e2e/agent-money.spec.ts` with screenshots (deleted after): laptop and a **360px phone**, English and Nepali: the % on Staff, the bill's commission card, Cash with you, Hand over, My money, Confirm with the short note, Pay <agent>, the office's page, "The company owes you", the bell. Screens were right except one:
@@ -877,6 +899,10 @@ These are also the **rules** for new work.
 
 | What failed | Why, and the rule now |
 |---|---|
+| T57: "Add login" said "Only Super Admin…" for Super Admin | The shop check asked for `shops.deleted_at`, which doesn't exist (shops are only switched off); the error was ignored, so it found "no shop". **Rule:** check `error` on every query, and shops have no `deleted_at`. |
+| T57: after choosing a password the shop stayed on "Choose your password" | The action redirected to `/`, which redirects a shop to `/shop`: the chain didn't finish. **Rule:** send people straight to where they belong from an action. |
+| T56: the first run of the new checks threw `profiles_email_check` | Profile emails must be lower case; the test names had capitals (`sharmaShop`). **Rule:** lower-case any made-up email. |
+| T56: three old checks failed on role counts | They counted rows per role (5 roles); the new Shop login role makes 6. **Rule:** a new role changes every "a row for every role" count. |
 | T55: the whole e2e failed once (`agent-money` T52, "Rs 500 waiting" still there after 15 s) | The test database was slow in a one-hour run (T53 took 1.2 min). Run alone: 10 of 10. **Rule:** run a failed file again by itself before calling it a bug. |
 | T55: screenshots in Nepali came out as the loading skeleton | `waitForTimeout(400)` is too short after a language change. **Rule:** wait for a word of the loaded page (`getByText(...).waitFor()`) before a screenshot. |
 | T55: on a phone a long agent name ran over the amount on Agent money | A `Link` around `<Person>` is an inline box, so `truncate` had no width. **Rule:** make the link `flex min-w-0` and the amount `shrink-0` wherever a name sits beside a number. |
@@ -1095,18 +1121,19 @@ These are also the **rules** for new work.
 
 ## 6. Next step
 
-### Start here: step D, shop logins (then Reports)
+### Start here: step D, shop logins, T58 (then T59, live, Reports)
 
-**1. Check first:** `git branch --show-current`, `git status`, `git log --oneline -2`. `main` = `7401c83` = live. Make a new branch from `main`: `phase-2-shop-logins`. If this file is uncommitted, ask for the OK to commit it (`docs: handoff, step C is live`).
+**1. Check first:** `git branch --show-current` (`phase-2-shop-logins`), `git status`, `git log --oneline -3`. `main` = `7401c83` = live. The top commit should be T57 (`feat: making shop logins, the shop gate (T57)`). If anything is uncommitted, ask the developer first.
 
-**2. Deadline 2026-12-20. Work fast** (the developer): few questions, make calls and say them; **no security bug or loophole**. Test what you touch. The developer wants most of the rest done today.
+**2. Deadline 2026-12-20. Work fast** (the developer): few questions, make calls and say them; **no security bug or loophole**. Test what you touch.
 
-**3. Step D, shop logins. The developer's words (2026-12-19):** "Same login form. When Super Admin logs in, he gets everything. When agents log in, they just get what they have, the options enabled by Super Admin. Shops similar to agents: they receive the things enabled for them, and if Super Admin enables a few other things, that thing. Email and password, and QR code as well. It should be pretty beautiful and distraction free." **So (my reading, confirm in the design):**
-- A shop login is a **normal login on the same `/login` form** (email + password, and the one-time QR like staff, T5), with a new role **Shop** and a link `profiles.shop_id` → `shops.id`. **No public sign-up** (hard rule): Prem Sir (or someone with "Add and edit shops") makes it from the shop's page ("Give this shop a login"), like Settings → Staff makes staff.
-- **What a shop sees** is only its own data, **enforced in the database** (RLS, like an agent's own shops in step B): its Home (what it owes, late bills, last payments), its bills and the two papers, its payments, the price list if switched on. Never other shops, stock, cost, profit, agents' money. The Shop role's permissions decide the rest; Super Admin can switch more on per role or per person (the existing 3 layers).
-- **"I received it"** on a bill (the shop confirms the goods came), and a **bell alert** to the office when a shop says something is wrong. Phone + PIN later (offline phase).
-- **Distraction free:** a short shop menu (Home, Bills, Payments, Price list), big cards, the visual rules of section 1.
-- **Security checks before live:** a shop can't read another shop's rows by API (PGlite checks + an e2e that calls Supabase with the shop's token), can't make or cancel bills or payments, can't see `cost`, `commission_paisa` or agent rows; switching a shop off also switches its logins off; logins of a deleted shop stop working.
+**3. The approved design:** [2026-12-19-shop-logins-design.md](superpowers/specs/2026-12-19-shop-logins-design.md). Its "Calls I made" were accepted with the approval: only Super Admin makes shop logins; external shops only; a shop may have several logins; extra switches for a shop only from the four `myshop.*`; no phone + PIN now.
+
+**4. T57 is done** (section 4). T56's migration is on the **test** database.
+
+**5. T58, the shop app (next):** build on `src/app/(shop)/shop/page.tsx` (today a placeholder; every page starts with `getShopUser()`) with its own small shell (logo, shop name, 4 tabs: Home, Bills, Payments, Price list; language/calendar, password, log out; no bell, no side menu), big cards, the visual rules of section 1. Data only through `myshop_home`, `myshop_bills`, `myshop_bill`, `myshop_payments`, `myshop_price_token` (then the existing public price list loader with that token), as the logged-in person (never the secret key). Bill page: the two papers (reuse the office's paper components with the `myshop_bill` fields), **"I received it"** / **"Something is wrong"** (`myshop_answer`). Office side: on a shop bill's page "Shop says: received on <date>" / "Shop says something is wrong: <note>" (read `shop_bill_answers`); the bell's new kind **`shopnote`** in `src/lib/alert-rules.ts` + `shell/notifications.tsx` (opens the bill). Both message files.
+
+**6. T59:** e2e (the shop's pages; **a token check**: log in as the shop with the Supabase JS client and read every table directly, expect nothing; try another shop's bill id), both guides ("Shop logins" / Nepali), laptop + phone screenshots, the full check (lint, `tsc`, unit, PGlite, e2e). Then going live as in step C (each step with an OK).
 
 **4. Then Reports:** Reports → Overview still says "Coming soon" (`src/app/(app)/reports/page.tsx`). Propose: sales by period / place / kind (counter, shop, agent), profit by product (exists as `profit_by_product`), what shops owe with age (0–30, 31–60, 60+ days), agent money (exists), stock value at cost (Prem Sir only), expiry, supplier dues; each opens the page with filters, plus **Print** and **Export (CSV)**. Read-only, ideally no migration. **Accounting** (phase 2) and **Customers** (phase 3) also say "Coming soon": leave unless the developer asks.
 
@@ -1137,11 +1164,14 @@ These are also the **rules** for new work.
 After every commit this file is rewritten and this prompt is updated for the next task.
 
 ```
-Read docs/HANDOFF.md first. Step C (agent money) is live (main =
-7401c83). Next is step D, shop logins, then Reports (section 6).
-Deadline 2026-12-20: work fast, but no security bug or loophole.
-Make a short design for shop logins first and show it to me, then
-build it. One task at a time, no subagents.
+Read docs/HANDOFF.md first. Step D (shop logins): T56 and T57
+(making shop logins, the shop gate) are committed on
+phase-2-shop-logins, not pushed; T56's migration is on the test
+database. Next is T58 (section 6): the shop app at /shop (Home,
+Bills with "I received it" / "Something is wrong", Payments, Price
+list), the office's "Shop says…" on a bill and the shopnote bell.
+Deadline 2026-12-20: work fast, but no security bug or loophole. One
+task at a time, no subagents.
 
 Stop and ask me before you:
 - push anything (a migration or a branch)

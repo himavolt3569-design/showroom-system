@@ -10,6 +10,7 @@ import { formatDay } from "@/lib/dates";
 import { fill, messagesFor } from "@/lib/i18n";
 import { getDates } from "@/lib/i18n-server";
 import { nepalDate } from "@/lib/nepali-date";
+import { isShopKey } from "@/lib/permission-rules";
 import { loadPermissionSetup, loadPersonSwitches } from "@/lib/permissions";
 import { loadBalances } from "@/lib/shop-bills";
 import { normalShopPct } from "@/lib/shops";
@@ -64,7 +65,7 @@ async function StaffMemberContent({ params }: Pick<PageProps<"/settings/staff/[i
 
   const groups = permissionGroups(ptext, (key) => {
     const s = switches.find((sw) => sw.key === key);
-    if (!s) return null;
+    if (!s || isShopKey(key)) return null; // shop switches never reach staff
     switch (s.effective.source) {
       case "locked":
         return { on: false, disabled: true, note: ptext.onlySuperAdmin, noteTone: "locked" };
@@ -95,7 +96,7 @@ async function StaffMemberContent({ params }: Pick<PageProps<"/settings/staff/[i
           action={updateStaff.bind(null, member.id)}
           values={{ fullName: member.fullName, email: member.email, phone: member.phone, roleId: member.roleId }}
           photoUrl={member.photoUrl}
-          roles={isStaff ? setup.roles : undefined}
+          roles={isStaff ? setup.roles.filter((r) => !r.isShop) : undefined}
           text={text}
         />
         <LoginCard member={member} isMe={member.id === me.id} offDate={offDate} text={text} />

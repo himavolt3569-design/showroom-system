@@ -306,7 +306,8 @@
       "purchase": "Purchase",
       "people": "People",
       "sales": "Sales and shops",
-      "money": "Money"
+      "money": "Money",
+      "myshop": "A shop's own login"
     },
     "keys": {
       "products.view": "See products",
@@ -337,14 +338,19 @@
       "cash.view_agents": "See agent money",
       "cash.confirm_handover": "Confirm cash hand-overs",
       "cost.view": "See cost prices",
-      "profit.view": "See profit"
+      "profit.view": "See profit",
+      "myshop.bills": "See own bills",
+      "myshop.payments": "See own payments",
+      "myshop.pricelist": "See the price list",
+      "myshop.answer": "Say \"I received it\""
     },
     "deleteRole": "Delete role",
     "deleteRoleTitle": "Delete {role}?",
     "deleteRoleText": "It moves to Deleted items (Settings → Records). You can restore it from there.",
     "roleInUse": "To delete this role, first move its {count} staff to another role.",
     "cancel": "Cancel",
-    "roleInUseNow": "Someone has this role now. Move them to another role first."
+    "roleInUseNow": "Someone has this role now. Move them to another role first.",
+    "shopRoleText": "What every shop login can do. Only these four ever reach a shop: office switches never do."
   },
   "records": {
     "subtitle": "Every change: who, when, and what it was before. Deleted things wait here to be restored.",
@@ -2925,5 +2931,42 @@
     "never": "Never",
     "noAgents": "No agents yet. Switch someone to Agent on Settings → Staff.",
     "pageNote": "The orange bar compares how much each agent holds; the four marks are days since his last hand-over (orange at {days}, red after). Sold, cash taken, commission and handed over are for the period. \"Holds now\" is always today's."
+  },
+  "shopApp": {
+    "hello": "Hello, {name}.",
+    "comingText": "Your bills, payments and price list will be here soon.",
+    "logOut": "Log out"
+  },
+  "shopLogins": {
+    "title": "Logins",
+    "note": "The shop's owner or helper logs in with these to see their own bills, payments and price list. Nothing else.",
+    "none": "No logins yet.",
+    "statusOn": "On",
+    "statusOff": "Switched off",
+    "statusFirst": "Not logged in yet",
+    "addTitle": "Add a login",
+    "name": "Name",
+    "email": "Email",
+    "add": "Add login",
+    "adding": "Adding…",
+    "handoverTitle": "Login for {name} is ready",
+    "shopOff": "This shop is switched off. Switch it on to add logins.",
+    "ask": {
+      "off": "Switch off {name}'s login? They are logged out at once.",
+      "on": "Switch {name}'s login back on?",
+      "reset": "Give {name} a new temporary password? The old one stops working."
+    },
+    "yes": {
+      "off": "Switch off",
+      "on": "Switch on",
+      "reset": "Reset password"
+    },
+    "problems": {
+      "badName": "Write a name (up to 100 letters).",
+      "badEmail": "Write a correct email.",
+      "emailTaken": "This email already has a login.",
+      "notAllowed": "Only Super Admin can add logins, for a shop that is on.",
+      "failed": "Couldn't save. Check the internet and try again."
+    }
   }
 }
