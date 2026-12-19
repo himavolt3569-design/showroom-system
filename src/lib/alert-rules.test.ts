@@ -81,6 +81,7 @@ describe("alertHref", () => {
   it("agent money (T54): a hand-over opens Agent money, cash held opens that agent", () => {
     expect(alertHref({ kind: "handover", placeId: null, day: null, refId: PLACE })).toBe("/agent-money");
     expect(alertHref({ kind: "holding", placeId: null, day: null, refId: PLACE })).toBe(`/agent-money/${PLACE}`);
+    expect(alertHref({ kind: "shopnote", placeId: null, day: null, refId: PLACE })).toBe(`/sales/${PLACE}`);
   });
 
   it("low and out open that place's Stock page, filtered", () => {

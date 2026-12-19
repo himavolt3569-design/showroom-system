@@ -180,8 +180,10 @@ type Job = { papers: Kind[]; copy: boolean; round: number };
  * and takes `print` out of the address so a reload doesn't print again.
  * While printing, the papers are put in <body> as #shop-print (globals.css).
  */
-export function ShopPapers({ sale, company, qrSvg, printFirst, lang, text, pageText }: {
+export function ShopPapers({ sale, company, qrSvg, printFirst, lang, text, pageText, narrow = false }: {
   sale: Sale; company: Company; qrSvg: string; printFirst: boolean; lang: Lang; text: ShopPaperText; pageText: Messages["shopSale"];
+  /** In a narrow column (the shop's app, T58): the two papers one under the other at every width. */
+  narrow?: boolean;
 }) {
   const id = useId();
   const inBrowser = useSyncExternalStore(noChange, () => true, () => false);
@@ -228,9 +230,9 @@ export function ShopPapers({ sale, company, qrSvg, printFirst, lang, text, pageT
       <p className="mt-2 text-caption text-text-muted">{pageText.copyNote}</p>
 
       {/* A4 shown small; side by side when the card is wide (below the 2xl two-column page). */}
-      <div className="mt-4 grid justify-items-center gap-3 rounded-card bg-surface-muted p-3 xl:grid-cols-2 2xl:grid-cols-1">
+      <div className={`mt-4 grid justify-items-center gap-3 rounded-card bg-surface-muted p-3 ${narrow ? "" : "xl:grid-cols-2 2xl:grid-cols-1"}`}>
         {(["bill", "slip"] as const).map((kind) => (
-          <div key={kind} aria-label={kind === "bill" ? text.bill : text.slip} role="group" className="w-fit overflow-hidden bg-white shadow-card [zoom:0.42] max-[400px]:[zoom:0.36] xl:[zoom:0.55] 2xl:[zoom:0.42]">
+          <div key={kind} aria-label={kind === "bill" ? text.bill : text.slip} role="group" className={`w-fit overflow-hidden bg-white shadow-card [zoom:0.42] max-[400px]:[zoom:0.36] ${narrow ? "md:[zoom:0.55]" : "xl:[zoom:0.55] 2xl:[zoom:0.42]"}`}>
             <div style={{ width: "186mm", padding: "12mm" }}>
               <ShopPaper kind={kind} copy {...props} />
             </div>

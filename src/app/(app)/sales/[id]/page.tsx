@@ -1,4 +1,4 @@
-import { CircleOff } from "lucide-react";
+import { CircleCheck, CircleOff, MessageSquareWarning } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -16,6 +16,7 @@ import { can } from "@/lib/permissions";
 import { isSaleCode, lineText, pctLabel, receiptPrinters } from "@/lib/receipt-rules";
 import { loadSale, receiptOf, type SaleLine } from "@/lib/sales";
 import { isUuid } from "@/lib/staff";
+import { createClient } from "@/lib/supabase/server";
 import { Photo } from "../../inventory/products/product-table";
 import { qtyText } from "../../inventory/stock/stock-ui";
 import { BackLink } from "../../suppliers/supplier-ui";
@@ -56,9 +57,10 @@ async function SaleContent({ params, searchParams }: Pick<PageProps<"/sales/[id]
   const sale = await loadSale(by);
   if (!sale) notFound();
   // Commission only on an agent's bill (T51); agent_bills() shows it to him and to "See agent money".
-  const [receipt, printers, commission, me] = await Promise.all([
+  const [receipt, printers, commission, me, shopSays] = await Promise.all([
     receiptOf(sale, messages.stock.oneSize), loadPrinterSwitches(),
     sale.shop?.agent ? loadBillCommission(sale.id) : null, getCurrentUser(),
+    sale.shop ? loadShopAnswer(sale.id) : null,
   ]);
   const cancelled = sale.cancelledAt !== null;
   const shop = sale.shop;
@@ -113,6 +115,20 @@ async function SaleContent({ params, searchParams }: Pick<PageProps<"/sales/[id]
             <span className="block font-semibold">{text.cancelledBanner}</span>
             <span className="block text-text-muted">{fill(text.cancelledBy, { name: sale.cancelledByName ?? "—", when: formatWhen(sale.cancelledAt!, dates) })}</span>
             {sale.cancelReason && <span className="block text-text-muted">{fill(text.reasonWas, { reason: sale.cancelReason })}</span>}
+          </span>
+        </section>
+      )}
+
+      {shopSays && (
+        <section role="note" className={`mb-4 flex gap-2.5 rounded-card p-4 text-body-sm ${shopSays.answer === "received" ? "bg-good-bg text-good" : "bg-danger-bg text-danger"}`}>
+          {shopSays.answer === "received"
+            ? <CircleCheck size={20} strokeWidth={1.9} aria-hidden="true" className="mt-px shrink-0" />
+            : <MessageSquareWarning size={20} strokeWidth={1.9} aria-hidden="true" className="mt-px shrink-0" />}
+          <span>
+            <span className="block font-semibold">
+              {fill(shopSays.answer === "received" ? shopText.shopReceived : shopText.shopProblem, { date: formatWhen(shopSays.answered_at, dates) })}
+            </span>
+            {shopSays.note && <span className="block text-charcoal">“{shopSays.note}”</span>}
           </span>
         </section>
       )}
@@ -280,6 +296,15 @@ async function SaleContent({ params, searchParams }: Pick<PageProps<"/sales/[id]
       </div>
     </>
   );
+}
+
+/** What the shop's login said about this bill (T58), read as the person (RLS: whoever sees shops' money). */
+async function loadShopAnswer(saleId: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("shop_bill_answers").select("answer, note, answered_at").eq("sale_id", saleId)
+    .maybeSingle<{ answer: "received" | "problem"; note: string | null; answered_at: string }>();
+  if (error) throw new Error(`Couldn't read the shop's answer: ${error.message}`);
+  return data;
 }
 
 /** A live shop bill's state: paid, owes, or late (past its "pay by" date). */

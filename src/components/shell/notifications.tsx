@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, CircleAlert, ClipboardCheck, Clock, HandCoins, PackageMinus, PackageX, ReceiptText, TriangleAlert, Wallet, type LucideIcon } from "lucide-react";
+import { Bell, CircleAlert, ClipboardCheck, Clock, HandCoins, MessageSquareWarning, PackageMinus, PackageX, ReceiptText, TriangleAlert, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { Suspense, use, useCallback, useEffect, useRef, useState } from "react";
 import { markAlertsRead, refreshAlerts } from "@/lib/alert-actions";
@@ -229,6 +229,13 @@ function describe(alert: Alert, text: Text, dates: Dates): { label: string; tone
         title: fill(text.alertHoldingTitle, { name: alert.detail ?? "—", days: count(alert.bills) }),
         detail: fill(text.alertHoldingText, { amount: formatRs((alert.total ?? 0) / 100) }),
         when: formatWhen(alert.since, dates),
+      };
+    // T58: the shop's name, the bill and the shop's own words.
+    case "shopnote":
+      return {
+        label: text.alertShopNote, tone: "bg-danger-bg text-danger", Icon: MessageSquareWarning,
+        title: fill(text.alertShopNoteTitle, { shop: place, code: alert.refCode ?? "—" }),
+        detail: alert.detail ?? "", when: formatWhen(alert.since, dates),
       };
     case "sales": {
       const received = formatRs((alert.received ?? 0) / 100);

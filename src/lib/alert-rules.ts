@@ -8,7 +8,7 @@
  */
 import type { Unit } from "./product-rules";
 
-export const ALERT_KINDS = ["low", "out", "soon", "expired", "sales", "writeoff", "count", "handover", "holding"] as const;
+export const ALERT_KINDS = ["low", "out", "soon", "expired", "sales", "writeoff", "count", "handover", "holding", "shopnote"] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 
 export type Alert = {
@@ -135,6 +135,9 @@ export function alertHref(alert: Pick<Alert, "kind" | "placeId" | "day"> & { ref
       return "/agent-money";
     case "holding":
       return alert.refId ? `/agent-money/${alert.refId}` : "/agent-money";
+    // Step D (T58): a shop says something is wrong with its bill (ref = the bill).
+    case "shopnote":
+      return alert.refId ? `/sales/${alert.refId}` : "/sales/bills";
   }
 }
 
