@@ -1,9 +1,12 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-19, **after Reports (R1): committed as `9b3db41` (developer's OK), not pushed, not live.** This file's update after that commit is not committed yet. Branch `phase-2-reports`, made from `phase-2-shop-logins` = `main` (`cccd829`, live) + `54bac22` docs: handoff, step D is live (docs only, so the code is the same as `main`). **No migration.** Nothing pushed. Step D (shop logins) is live, see the next line.
+- **Written:** 2026-12-19, **after the richer dashboards (D1) went live** (`6d92094`). `main` = `phase-2-reports` = D1 + this handoff commit (docs only), both pushed to `main`. **No migration since step D.** Nothing is waiting to go live.
+- **D1 went live, 2026-12-19 (developer's OK):** `main` **fast-forwarded** (`dc168a0..6d92094`) and **pushed** as `himavolt3569-design`; Vercel Ready (~26 s); `/api/health` ok on pasalpal.com, www and showroomsystem.vercel.app; logged-out `/`, `/shop`, `/agent-money` and `/reports/shops-owe` go to the login page. No database touched. **Nobody has looked at the new boxes on the live site logged in yet.**
+- **R1 went live, 2026-12-19 (developer's OK):** the handoff was committed (`dc168a0`), `main` **fast-forwarded** (`cccd829..dc168a0`) and **pushed** as `himavolt3569-design`; Vercel Ready (~28 s); `/api/health` ok on pasalpal.com, www and showroomsystem.vercel.app; a logged-out `/reports/sales/csv` goes to `/login?next=…`. No database touched.
+- **D1, richer dashboards, in short (`6d92094`, live):** [design](superpowers/specs/2026-12-19-dashboards-design.md), approved 2026-12-19. **Prem Sir's Dashboard** gains a last row: **Sales by Product Category** (the Sales Dashboard's donut), **Money to collect** (shops owe split not late / 1–30 / 31–60 / 60+ days late as a `SplitBar`, then the 5 shops that owe most; "View All" opens `/reports/shops-owe`; only with the shop-money switches) and **Cash with agents** (each agent holding cash, red after the warn days, opens `/agent-money/<id>`; only with `cash.view_agents` and when the company has an agent). **Agent's Home:** a not late / late bar over his shops and **"My last 7 days"** bars (his own shop bills, same query as Today). **Shop's Home:** **"Credit used: N%"** bar (orange at 80%, red at 100%) and **"Bought each month"** bars, last 6 months, BS or AD (hidden when its Bills switch is off). New `MoneyBars` (SVG) in `sales/dashboard-ui.tsx`; `lastDays` / `lastMonths` in `dashboard-rules.ts`; `loadOwedByShop()` moved out of the Shops owe report into `reports.ts` (the report uses it too). Checks: lint and `tsc` clean, **622 unit tests**; e2e `dashboard`, `agents`, `shop-app`, `reports` (37 passed, 0 failed, 15 skipped on purpose) and `agent-money` (10 passed). Screenshots sent (laptop, phone).
 - **Going live, 2026-12-19 (developer's OK at each step):** real database **backed up** to `~/Backups/pasalpal-real-2026-12-19T1026-before-shop-logins` (40 tables, 2 logins, 18 photos; no table fewer rows than the 05:32 backup; no role named "Shop login" there); the **dry run** listed exactly `20261219120000_shop_logins.sql`; **pushed** to the real database (it now has all 33, up to date). `main` **fast-forwarded** (`7401c83..cccd829`) and **pushed** as `himavolt3569-design`; Vercel put it live (Ready, ~30 s); `/api/health` ok on pasalpal.com, www and showroomsystem.vercel.app; a logged-out `/shop` goes to `/login?next=%2Fshop`. **Step D is live.**
-- **R1, Reports, in short (`9b3db41`, not live):** Reports → Overview no longer says "Coming soon": one card per report the person may open, with this month's number (Sales report, Profit by product, Stock value, Shops owe with the 60+ days late part, Supplier dues) plus cards that open Agent money, Expiry Alerts and Price list. Each report `/reports/<sales|profit|stock-value|shops-owe|suppliers>` has From/To (BS or AD; default this month), Place where it makes sense, number cards, tables with totals, **Print** (the menu, top bar and phone tabs hide on paper) and **Export (CSV)** at `/reports/<kind>/csv` (same query, same login; 403 when not allowed; cells starting = + - @ get a leading '). All read-only through existing database functions with the person's own login; no secret key. [Design](superpowers/specs/2026-12-19-reports-design.md), approved 2026-12-19. Checks: lint and `tsc` clean, **619 unit tests**, e2e `reports` (3 new), `everything-opens`, `price-list`: 26 passed, 0 failed (laptop).
-- **Next (developer, 2026-12-19): the client wants "all the visual stuff" ASAP.** Agreed order: **first fill the pages that still say "Coming soon"** (Reports overview `/reports`, Accounting `/accounting`, Customers `/customers`), **then make the three dashboards richer with charts and pictures** (Prem Sir's `/`, the agent's Home, the shop's `/shop`). Each: a short design the developer approves, then code, tests, live. The developer also wants finished work put in production quickly (every 2–3 days at most), so the client sees it.
+- **R1, Reports, in short (`9b3db41`, live since `dc168a0`):** Reports → Overview no longer says "Coming soon": one card per report the person may open, with this month's number (Sales report, Profit by product, Stock value, Shops owe with the 60+ days late part, Supplier dues) plus cards that open Agent money, Expiry Alerts and Price list. Each report `/reports/<sales|profit|stock-value|shops-owe|suppliers>` has From/To (BS or AD; default this month), Place where it makes sense, number cards, tables with totals, **Print** (the menu, top bar and phone tabs hide on paper) and **Export (CSV)** at `/reports/<kind>/csv` (same query, same login; 403 when not allowed; cells starting = + - @ get a leading '). All read-only through existing database functions with the person's own login; no secret key. [Design](superpowers/specs/2026-12-19-reports-design.md), approved 2026-12-19. Checks: lint and `tsc` clean, **619 unit tests**, e2e `reports` (3 new), `everything-opens`, `price-list`: 26 passed, 0 failed (laptop).
+- **Next (developer, 2026-12-19): the client wants "all the visual stuff" ASAP.** (Reports and the dashboards are done; Accounting and Customers are left.) Agreed order: **first fill the pages that still say "Coming soon"** (Reports overview `/reports`, Accounting `/accounting`, Customers `/customers`), **then make the three dashboards richer with charts and pictures** (Prem Sir's `/`, the agent's Home, the shop's `/shop`). Each: a short design the developer approves, then code, tests, live. The developer also wants finished work put in production quickly (every 2–3 days at most), so the client sees it.
 - **T59 in short (`48b0273`):** `shop-app` e2e gained two tests (laptop only): each `myshop.*` switch off (as a person switch in `person_permissions`) hides its tab, shows "This part isn't switched on for you", and the database refuses it (`myshop_bills` empty, `myshop_bill` null, `myshop_payments` empty, `myshop_price_token` null, `myshop_answer` → `not_allowed`); a cancelled bill shows "This bill was cancelled.", no answer buttons, and `myshop_answer` → `cancelled`. Both guides gained "Shop logins" / "पसलको लगइन" (after Agent money). **Full check at `48b0273`:** lint and `tsc` clean, **613 unit tests**, **1341 PGlite checks**, 0 failed, the build, and the **whole e2e: 227 passed, 0 failed, 105 skipped on purpose** (1.1 hours). No new screens, so no new screenshots. Note: the UI changes the four switches only for the **Shop login role** (Settings → Permissions), i.e. every shop login at once; there is no screen for one shop login's own switches (the database supports it). Step D's [design](superpowers/specs/2026-12-19-shop-logins-design.md) is **approved**.
 - **T58 in short (`56cd7ce`):** a shop login's own app at **`/shop`**: green bar (logo, the shop's name as the page's h1, language/calendar, Change password, Log out) and 4 tabs (Home, Bills, Payments, Price list; a tab is hidden when its `myshop.*` switch is off). **Home:** "You owe Rs X" (red card when something is late) with the paid / not late / late bar, credit left, late bills, "Bills to check" (no answer yet), last 3 payments. **Bills:** newest first with state and answer pills; one bill: items, total, still to pay, **"I received it"** (asks once more) / **"Something is wrong"** (a note, up to 300), final once sent, and both papers (Print bill / Print delivery slip, the office's `ShopPapers` with a new `narrow` prop). **Payments** and **Price list** (the shared list through `myshop_price_token()`; "isn't shared right now" when off). **Office:** a green/red "Shop says…" note on a shop bill's page (`/sales/<id>`), and the bell's new kind **`shopnote`** (opens the bill). Checks: lint and `tsc` clean, **613 unit tests**, new browser test **`shop-app`** (laptop + phone: **5 passed, 1 skipped on purpose**), and `shop-logins`, `alerts` again: **18 passed, 4 skipped, 0 failed**. Screenshots (Home on phone and laptop, a bill on a laptop, a bill on a 360px phone in Nepali, the office's bell and note) sent; no sideways scrolling.
 - **T57 in short (`d122ce5`):** the **Logins** card on an external shop's page (Super Admin only), `getCurrentUser()` sends a shop login to `/shop`, `getShopUser()` for shop pages, switching a shop off ends its logins' sessions, the **Shop login** role on Permissions with its four switches. 613 unit tests; `shop-logins`, `staff`, `permissions`, `login`, `branches`, `agents` passed.
@@ -41,7 +44,7 @@
 
 ## 1. The goal
 
-**Right now:** steps A (selling to shops), B (agents), the visual rework, C (agent money) and **D (shop logins) are live** (`cccd829`, 2026-12-19). **Real agents and shop logins may start.** Next: the Coming soon pages, then richer dashboards (section 6). **Deadline: 2026-12-20.**
+**Right now:** steps A (selling to shops), B (agents), the visual rework, C (agent money), D (shop logins), R1 (Reports) and **D1 (richer dashboards) are live** (`6d92094`, 2026-12-19). Next: Accounting or Customers (section 6). **Deadline: 2026-12-20.**
 
 **Agreed on 2026-12-18 (developer): pictures with a purpose, everywhere.** "My client is a visual lover… a lot of text, it's not that professional." No stock photos, generated images or emoji: line icons (lucide) in PasalPal's colours, the words always beside the picture. Built once in `src/components/visual.tsx` and used by every page: title icons, a money bar, card part-bars, steps, stock level bars, people as initials, drawn empty lists. **Every new screen follows this** (step C's too: Ram's cash as a bar, the hand-over as steps).
 
@@ -431,7 +434,9 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 ## 3. Files involved
 
-**R1, Reports (`9b3db41`):** new `src/lib/reports.ts` (server only: `REPORTS`, `mayOpenReport`, `reportFilter`, `loadReport`), `src/lib/report-rules.ts` + test (`toCsv`, `csvCell`, `lateGroup`, `totalRow`), `src/app/(app)/reports/[report]/page.tsx`, `.../[report]/print-button.tsx`, `.../[report]/csv/route.ts`, `e2e/reports.spec.ts`, `docs/superpowers/specs/2026-12-19-reports-design.md`; changed `src/app/(app)/reports/page.tsx` (the cards), `src/app/globals.css` (report print rule), `src/messages/en.json` and `ne.json` (new `reports` block).
+**D1, richer dashboards (`6d92094`):** changed `src/app/(app)/page.tsx` (row 5), `src/app/(app)/dashboard-ui.tsx` (`MoneyToCollect`, `CashWithAgents`), `src/app/(app)/agent-home.tsx`, `src/app/(shop)/shop/page.tsx`, `src/app/(app)/sales/dashboard-ui.tsx` (`MoneyBars`), `src/lib/dashboard-rules.ts` + test (`lastDays`, `lastMonths`), `src/lib/reports.ts` (`loadOwedByShop`), `src/messages/en.json` and `ne.json` (`dashboard.collect*`, `dashboard.agents*`, `agents.home.last7`, `shopApp.creditUsed`, `shopApp.boughtTitle`), e2e `dashboard`, `agents`, `shop-app`, `agent-money` (optional screenshots with `SHOTS_DIR`); new `docs/superpowers/specs/2026-12-19-dashboards-design.md`.
+
+**R1, Reports (`9b3db41`, live):** new `src/lib/reports.ts` (server only: `REPORTS`, `mayOpenReport`, `reportFilter`, `loadReport`), `src/lib/report-rules.ts` + test (`toCsv`, `csvCell`, `lateGroup`, `totalRow`), `src/app/(app)/reports/[report]/page.tsx`, `.../[report]/print-button.tsx`, `.../[report]/csv/route.ts`, `e2e/reports.spec.ts`, `docs/superpowers/specs/2026-12-19-reports-design.md`; changed `src/app/(app)/reports/page.tsx` (the cards), `src/app/globals.css` (report print rule), `src/messages/en.json` and `ne.json` (new `reports` block).
 
 **T56 (`bdf75f1`, not pushed):** new `supabase/migrations/20261219120000_shop_logins.sql`, `docs/superpowers/specs/2026-12-19-shop-logins-design.md`; `supabase/checks/pglite-run.mjs` (section "T56 shop logins", and three role counts 5→6 / 10→12 for the new role). No app code yet.
 
@@ -663,7 +668,12 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 ## 4. What changed
 
-**R1, Reports (2026-12-19), `9b3db41`, not pushed, not live. No migration.**
+**D1, richer dashboards (2026-12-19), `6d92094`, live since 2026-12-19. No migration.**
+- **Who sees what:** the donut with sales (as the other sales boxes); Money to collect with `canSeeShopMoney()`; Cash with agents with `can("cash.view_agents")` (the database's `agent_balances` checks `may_see_agent_money` again). The agent's chart reads his own bills only (`loadSales(..., { kind: "shop", agent: me.id })`); the shop's chart uses `myshop_bills()` it already loads.
+- **Changed from the design:** the agent's shops bar is not late / late only (paid isn't loaded there); Cash with agents is hidden when the company has no agent (and says "No agent is holding cash." when none holds any).
+- **Limits:** "Bought each month" uses whatever `myshop_bills()` returns; the bar chart is 400 wide, so its words are bigger on a laptop than the rest of the page.
+
+**R1, Reports (2026-12-19), `9b3db41`, live since 2026-12-19 (`dc168a0`). No migration.**
 - **Who sees what:** Sales report: Super Admin, "See everyone's sales" (everyone's) or "See own sales" (only their own; no "By salesperson", no profit). Profit by product and Stock value: Super Admin only (Stock value also needs See stock, which he has). Shops owe: the shop-money switches (`canSeeShopMoney`). Supplier dues: suppliers switched on + "Manage purchases". Agents (a live bag) and shop logins: none. The database checks the same things again (`sales_summary`, `profit_by_product`, `shop_bill_balances`, `stock_sizes`, `product_costs` RLS, `supplier_balances` is `security_invoker`).
 - **Limits, on purpose:** Profit by product lists the **50** products that made the most profit (`profit_by_product` allows at most 50; the cards' totals are for all). Sales by kind (counter / shop / agent) is **not** split: "By salesperson" and "By place" show agents and places instead (no migration needed). "By category" is before the bill discount, so it can add up to a bit more than Sold (its title says so). Shops owe and Supplier dues are "today", no dates.
 - **Overview numbers** are the reports' own first cards for this month, so they always match the report.
@@ -920,6 +930,8 @@ These are also the **rules** for new work.
 
 | What failed | Why, and the rule now |
 |---|---|
+| D1: on a phone the first bar chart's words were too small to read | It was drawn 560 wide and shrunk to ~330 px. **Rule:** an SVG chart meant for a phone is drawn about 400 wide. |
+| D1: "Cash with agents" didn't show on the Dashboard in the dashboard test | `agent_balances` lists only agents with a bag; the agents tests take their test agent away at the end. Not a bug. **Rule:** check agent boxes inside `agent-money.spec.ts`, while its agent exists. |
 | T57: "Add login" said "Only Super Admin…" for Super Admin | The shop check asked for `shops.deleted_at`, which doesn't exist (shops are only switched off); the error was ignored, so it found "no shop". **Rule:** check `error` on every query, and shops have no `deleted_at`. |
 | T57: after choosing a password the shop stayed on "Choose your password" | The action redirected to `/`, which redirects a shop to `/shop`: the chain didn't finish. **Rule:** send people straight to where they belong from an action. |
 | T56: the first run of the new checks threw `profiles_email_check` | Profile emails must be lower case; the test names had capitals (`sharmaShop`). **Rule:** lower-case any made-up email. |
@@ -1142,17 +1154,17 @@ These are also the **rules** for new work.
 
 ## 6. Next step
 
-### Start here: commit R1, then the next "Coming soon" page or the dashboards
+### Start here: Accounting or Customers
 
-**1. Check first:** `git branch --show-current` (`phase-2-reports`), `git status`, `git log --oneline -3` (`9b3db41` R1). Only this file may be uncommitted (its update after the commit): commit it with the developer's OK. Anything else uncommitted: ask first.
+**1. Check first:** `git status` (clean) and `git log --oneline -3` (this handoff, then `6d92094` D1). **Start the next step on a new branch from `main`.** Anything uncommitted: ask first.
 
 **2. Deadline 2026-12-20. Work fast** (the developer): few questions, make calls and say them; **no security bug or loophole**. Test what you touch.
 
-**3. Going live with R1** (no migration, so no backup or database push needed): with the developer's OK, fast-forward `main` to `phase-2-reports` and push as `himavolt3569-design`; Vercel deploys; check `/api/health` on pasalpal.com, www and showroomsystem.vercel.app, and that a logged-out `/reports/sales/csv` goes to the login page.
+**3. Going live, each time, with the developer's OK:** fast-forward with `git fetch . <branch>:main` (a branch name; a short commit id is refused), push `main` as `himavolt3569-design`, check that `origin/main` really moved and that a new Vercel production deployment is Ready, then check `/api/health` on the three addresses. A migration needs a backup first (below).
 
-**4. Next, ask the developer which:** (a) **Accounting** (`/accounting`, phase 2) or **Customers** (`/customers`, phase 3), still "Coming soon"; or (b) **richer dashboards** for Prem Sir (`/`), the agent's Home and the shop's `/shop`. Each: a short design the developer approves, then code, tests on the test database, then live.
+**4. Next, ask the developer which:** **Accounting** (`/accounting`, phase 2) or **Customers** (`/customers`, phase 3), both still "Coming soon". Customers likely needs a migration (sales don't record counter customers). Each: a short design the developer approves, then code, tests on the test database, then live.
 
-**5. Small R1 follow-ups if asked:** a counter / shop / agent split in the Sales report (needs one read-only migration adding a kind split to `sales_summary`); Excel (.xlsx) instead of CSV (the price list already has `price-list-xlsx.ts`); a phone check of the report pages (only laptop was looked at).
+**5. Small follow-ups if asked:** a counter / shop / agent split in the Sales report (needs one read-only migration adding a kind split to `sales_summary`); Excel (.xlsx) instead of CSV (the price list already has `price-list-xlsx.ts`); a phone check of the report pages; "paid" in the agent's shops bar; a look at a Cash with agents row with real cash held (the test only saw the empty box).
 
 **6. The developer, on the live site:** company details (name, address, phone, PAN), the first real shop with its credit and its first shop login, the first real agent with his %. Read the guides' new parts.
 
@@ -1166,23 +1178,21 @@ These are also the **rules** for new work.
 | Company name, address, phone and PAN. The shop's bill needs them | Prem Sir |
 | "0 days ago" on Agent money for a hand-over today: "Today" reads better. Small | Developer |
 | Fix "1 items" and the wide Bills table on a laptop (T49)? Small | Developer |
-| Read the new Nepali words on Reports once (`reports` in `ne.json`) | Developer |
+| Read the new Nepali words on Reports and the dashboards once (`reports`, `dashboard.collect*`, `dashboard.agents*`, `agents.home.last7`, `shopApp.creditUsed`, `shopApp.boughtTitle` in `ne.json`) | Developer |
 | The other questions of 2026-12-13; the open clashes C1–C4 in the requirements file | Prem Sir / Developer |
 
-**Working rules:** every e2e test that makes a showroom switches it off at the end (`clearTestRows(db)` does), and gives each run its own names; a test that changes a staff switch or `suppliers_on` puts it back. Nothing unfinished goes to `main`. The whole e2e takes about an hour; run a failed file again on its own before calling it a bug.
+**Working rules:** every e2e test that makes a showroom switches it off at the end (`clearTestRows(db)` does), and gives each run its own names; a test that changes a staff switch or `suppliers_on` puts it back. Nothing unfinished goes to `main`. The whole e2e takes about an hour; run a failed file again on its own before calling it a bug. `shop-app.spec.ts` is serial: run the whole file, not one test with `-g`. Screenshots: `SHOTS_DIR=<folder> pnpm test:e2e <file>`.
 
 ### Paste this to start the next session
 
 After every commit this file is rewritten and this prompt is updated for the next task.
 
 ```
-Read docs/HANDOFF.md first. Reports (R1) is committed on
-phase-2-reports (9b3db41), not live. The handoff update after it
-may be uncommitted: ask me, commit it, then ask me before putting
-R1 live (fast-forward main, push; no migration).
+Read docs/HANDOFF.md first. Reports (R1) and the richer
+dashboards (D1) are live; nothing is waiting. Start on a new
+branch from main.
 Next (section 6): ask me which comes next: Accounting or
-Customers ("Coming soon"), or the richer dashboards for Prem Sir,
-the agent and the shop. Start with a short design for me to
+Customers ("Coming soon"). Start with a short design for me to
 approve. Deadline 2026-12-20: work fast, but no security bug or
 loophole. One task at a time, no subagents.
 
