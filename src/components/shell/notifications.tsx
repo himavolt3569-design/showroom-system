@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, CircleAlert, ClipboardCheck, Clock, PackageMinus, PackageX, ReceiptText, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Bell, CircleAlert, ClipboardCheck, Clock, HandCoins, PackageMinus, PackageX, ReceiptText, TriangleAlert, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { Suspense, use, useCallback, useEffect, useRef, useState } from "react";
 import { markAlertsRead, refreshAlerts } from "@/lib/alert-actions";
@@ -208,6 +208,26 @@ function describe(alert: Alert, text: Text, dates: Dates): { label: string; tone
           place: alert.detail ? `${place} · ${alert.detail}` : place,
           differ: alert.pieces === 1 ? text.alertCountOne : fill(text.alertCountMany, { count: count(alert.pieces) }),
         }),
+        when: formatWhen(alert.since, dates),
+      };
+    // Step C (T54): total = sent, received = counted, pieces = what he should have handed over.
+    case "handover": {
+      const sent = alert.total ?? 0, counted = alert.received ?? 0, should = alert.pieces ?? 0;
+      const rs = (p: number) => formatRs(p / 100);
+      return {
+        label: text.alertHandover, tone: "bg-danger-bg text-danger", Icon: HandCoins,
+        title: fill(text.alertHandoverTitle, { name: alert.detail ?? "—" }),
+        detail: counted < sent ? fill(text.alertHandoverShort, { sent: rs(sent), counted: rs(counted), short: rs(sent - counted) })
+          : counted > sent ? fill(text.alertHandoverMore, { sent: rs(sent), counted: rs(counted), more: rs(counted - sent) })
+          : fill(text.alertHandoverOver, { sent: rs(sent), should: rs(should) }),
+        when: formatWhen(alert.since, dates),
+      };
+    }
+    case "holding":
+      return {
+        label: text.alertHolding, tone: "bg-warning-bg text-warning", Icon: Wallet,
+        title: fill(text.alertHoldingTitle, { name: alert.detail ?? "—", days: count(alert.bills) }),
+        detail: fill(text.alertHoldingText, { amount: formatRs((alert.total ?? 0) / 100) }),
         when: formatWhen(alert.since, dates),
       };
     case "sales": {

@@ -8,7 +8,7 @@
  */
 import type { Unit } from "./product-rules";
 
-export const ALERT_KINDS = ["low", "out", "soon", "expired", "sales", "writeoff", "count"] as const;
+export const ALERT_KINDS = ["low", "out", "soon", "expired", "sales", "writeoff", "count", "handover", "holding"] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 
 export type Alert = {
@@ -130,6 +130,11 @@ export function alertHref(alert: Pick<Alert, "kind" | "placeId" | "day"> & { ref
       return alert.refId ? `/inventory/write-offs/${alert.refId}` : "/inventory/write-offs";
     case "count":
       return alert.refId ? `/inventory/counts/${alert.refId}` : "/inventory/counts";
+    // Step C (T54): a hand-over that didn't match, and cash held too long (ref = the agent).
+    case "handover":
+      return "/agent-money";
+    case "holding":
+      return alert.refId ? `/agent-money/${alert.refId}` : "/agent-money";
   }
 }
 

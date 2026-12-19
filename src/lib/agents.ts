@@ -69,19 +69,21 @@ export function agentFail(where: string, error: { code?: string; message: string
  * A staff member's agent side, for their page (Super Admin): their live bag
  * with how many pieces it holds, and their shops. Null while not an agent.
  */
-export async function loadAgentOf(profileId: string): Promise<{ bag: { id: string; name: string; pieces: number }; shopIds: string[] } | null> {
+export async function loadAgentOf(profileId: string): Promise<{ bag: { id: string; name: string; pieces: number }; shopIds: string[]; pct: number | null } | null> {
   const supabase = await createClient();
   const { data: bag, error } = await supabase.from("locations").select("id, name")
     .eq("agent_id", profileId).is("deleted_at", null).maybeSingle<{ id: string; name: string }>();
   if (error) throw new Error(`Couldn't read the bag: ${error.message}`);
   if (!bag) return null;
-  const [piles, shops] = await Promise.all([
+  const [piles, shops, profile] = await Promise.all([
     supabase.from("stock_on_hand").select("qty").eq("location_id", bag.id),
     supabase.from("shops").select("id").eq("agent_id", profileId),
+    supabase.from("profiles").select("commission_pct").eq("id", profileId).single<{ commission_pct: number | string | null }>(),
   ]);
-  if (piles.error || shops.error) throw new Error(`Couldn't read the agent: ${(piles.error ?? shops.error)!.message}`);
+  if (piles.error || shops.error || profile.error) throw new Error(`Couldn't read the agent: ${(piles.error ?? shops.error ?? profile.error)!.message}`);
   const pieces = (piles.data as { qty: number }[]).reduce((sum, p) => sum + Math.max(Number(p.qty), 0), 0);
-  return { bag: { ...bag, pieces }, shopIds: (shops.data as { id: string }[]).map((s) => s.id) };
+  const pct = profile.data.commission_pct;
+  return { bag: { ...bag, pieces }, shopIds: (shops.data as { id: string }[]).map((s) => s.id), pct: pct === null ? null : Number(pct) };
 }
 
 // ---------------------------------------------------------------- The agent's Home (T48)

@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
 import { myBag } from "@/lib/agents";
+import { loadBillCommission } from "@/lib/agent-money";
+import { getCurrentUser } from "@/lib/auth";
 import { ShopPapers } from "@/components/shop-papers";
 import { formatDay, formatWhen } from "@/lib/dates";
 import { parseDay } from "@/lib/expiry";
@@ -20,7 +22,7 @@ import { BackLink } from "../../suppliers/supplier-ui";
 import { SaleStatus, rs } from "../sale-ui";
 import { CancelSale } from "./cancel-sale";
 import { PrintAgain } from "./print-again";
-import { Title, Person } from "@/components/visual";
+import { Title, Person, SplitBar } from "@/components/visual";
 
 // One sale (T23c): its items with the batches they came from, the totals,
 // how it was paid, who sold it, its receipt (Print again) and Cancel. Opened
@@ -53,7 +55,11 @@ async function SaleContent({ params, searchParams }: Pick<PageProps<"/sales/[id]
 
   const sale = await loadSale(by);
   if (!sale) notFound();
-  const [receipt, printers] = await Promise.all([receiptOf(sale, messages.stock.oneSize), loadPrinterSwitches()]);
+  // Commission only on an agent's bill (T51); agent_bills() shows it to him and to "See agent money".
+  const [receipt, printers, commission, me] = await Promise.all([
+    receiptOf(sale, messages.stock.oneSize), loadPrinterSwitches(),
+    sale.shop?.agent ? loadBillCommission(sale.id) : null, getCurrentUser(),
+  ]);
   const cancelled = sale.cancelledAt !== null;
   const shop = sale.shop;
   const shopText = messages.shopSale;
@@ -242,6 +248,13 @@ async function SaleContent({ params, searchParams }: Pick<PageProps<"/sales/[id]
           </section>
           )}
 
+          {commission && shop?.agent && (
+            <CommissionCard
+              commission={commission} lines={sale.lines} total={sale.total} owed={shop.stillOwed}
+              name={sale.soldBy === me.id ? null : shop.agent.name} oneSize={messages.stock.oneSize} text={messages.agentMoney}
+            />
+          )}
+
           {!cancelled && canCancel && <CancelSale id={sale.id} text={shop ? { ...text, cancelText: shopText.cancelText } : text} />}
         </div>
 
@@ -275,4 +288,48 @@ function ShopStatus({ owed, late, text }: { owed: number; late: boolean; text: M
     : late ? [text.statusLate, "bg-danger-bg text-danger"]
     : [fill(text.statusOwes, { amount: rs(owed) }), "bg-warning-bg text-warning"];
   return <span className={`inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-caption whitespace-nowrap ${tone}`}>{label}</span>;
+}
+
+/** An agent's bill (T51, drawing "2 · A bill's page"): his commission, the part earned so far and each line's. Never on the papers. */
+function CommissionCard({ commission, lines, total, owed, name, oneSize, text }: {
+  commission: NonNullable<Awaited<ReturnType<typeof loadBillCommission>>>; lines: SaleLine[]; total: number; owed: number | null;
+  name: string | null; oneSize: string; text: Messages["agentMoney"];
+}) {
+  const left = commission.commission - commission.earned;
+  return (
+    <section aria-labelledby="sale-commission" className="mt-4 rounded-card bg-surface p-4 shadow-card md:p-5">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="sale-commission" className="text-heading">{name ? fill(text.commissionOf, { name }) : text.commissionMine}</h2>
+        <b className="text-heading">{commission.commission > 0 ? rs(commission.commission) : text.noCommission}</b>
+      </div>
+      {commission.commission > 0 && (
+        <div className="mt-3">
+          <SplitBar parts={[
+            { label: text.earned, value: commission.earned, tone: "green", text: rs(commission.earned) },
+            { label: text.toCome, value: left, tone: "grey", text: rs(left) },
+          ]} />
+          <p className="mt-2 text-body-sm text-text-muted">
+            {owed !== null
+              ? fill(text.earnedLine, { earned: rs(commission.earned), paid: rs(total - owed), total: rs(total) })
+              : fill(text.earnedShort, { earned: rs(commission.earned) })}
+          </p>
+        </div>
+      )}
+      <ul className="mt-3 grid gap-1.5 text-body-sm">
+        {lines.map((l) => {
+          const c = commission.lines.get(l.itemId) ?? 0;
+          return (
+            <li key={l.itemId} className="flex justify-between gap-3 border-b border-divider pb-1.5 last:border-b-0">
+              <span className="min-w-0">
+                {l.productName} · {l.size ?? oneSize} × {l.qty}
+                {c === 0 && l.mrp === null && <span className="text-text-muted"> · {text.noMrp}</span>}
+              </span>
+              <b className={`shrink-0 ${c === 0 ? "font-medium text-text-muted" : ""}`}>{c > 0 ? rs(c) : text.noCommission}</b>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-3 text-caption text-text-muted">{text.fixedNote}</p>
+    </section>
+  );
 }

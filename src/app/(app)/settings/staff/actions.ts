@@ -275,3 +275,28 @@ export async function setAgent(profileId: string, on: boolean): Promise<AgentRes
   revalidatePath("/", "layout");
   return { ok: true };
 }
+
+/**
+ * An agent's own commission % (T51): "" = empty, each product's own % is used.
+ * Super Admin only; set_agent_commission() checks it again and the change log
+ * names them. Counts only for his new bills.
+ */
+export async function setAgentCommission(profileId: string, pct: string): Promise<{ ok: true } | { ok: false; problem: "bad_pct" | "not_allowed" | "not_an_agent" | "failed" }> {
+  const me = await getCurrentUser();
+  if (me.role !== "super_admin" || !isUuid(profileId) || typeof pct !== "string") return { ok: false, problem: "not_allowed" };
+  const typed = pct.trim();
+  if (typed !== "" && !/^\d{1,3}(\.\d{1,2})?$/.test(typed)) return { ok: false, problem: "bad_pct" };
+  const value = typed === "" ? null : Number(typed);
+  if (value !== null && value > 100) return { ok: false, problem: "bad_pct" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_agent_commission", { p_profile: profileId, p_pct: value });
+  if (error) {
+    if (error.message.includes("bad_pct")) return { ok: false, problem: "bad_pct" };
+    if (error.message.includes("not_agent")) return { ok: false, problem: "not_an_agent" };
+    if (error.code === "42501") return { ok: false, problem: "not_allowed" };
+    console.error("setAgentCommission:", error.code, error.message);
+    return { ok: false, problem: "failed" };
+  }
+  revalidatePath(`${STAFF_PATH}/${profileId}`);
+  return { ok: true };
+}

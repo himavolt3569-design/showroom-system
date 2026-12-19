@@ -10,7 +10,7 @@ import { canApproveCounts, countWaitingCounts } from "@/lib/counts";
 import { loadProductProfit } from "@/lib/dashboard";
 import { branchRows, changePct, methodShares, namesPlaces, previousRange, trendPoints } from "@/lib/dashboard-rules";
 import { alertOrder, expiryState, parseDay } from "@/lib/expiry";
-import { moneyCard } from "@/lib/format";
+import { formatRs, moneyCard } from "@/lib/format";
 import { fill, messagesFor } from "@/lib/i18n";
 import { getDates } from "@/lib/i18n-server";
 import { can } from "@/lib/permissions";
@@ -219,7 +219,11 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchPa
             )}
             {profit ? (
               <NumberCard icon={TrendingUp} label={text.cardProfit} value={moneyCard(profit.profit)}
-                note={profit.pct !== null ? fill(text.profitPct, { pct: pctLabel(profit.pct) }) : salesText.profitNote} tone="sage" href={salesHref} />
+                note={[
+                  profit.pct !== null ? fill(text.profitPct, { pct: pctLabel(profit.pct) }) : salesText.profitNote,
+                  // Step C (T54): how much agent commission was taken off.
+                  profit.commission > 0 ? fill(text.profitCommission, { amount: formatRs(profit.commission / 100) }) : null,
+                ].filter(Boolean).join(" · ")} tone="sage" href={salesHref} />
             ) : summary && (
               <NumberCard icon={ReceiptText} label={text.cardBills} value={summary.bills.toLocaleString("en-IN")} note={note(summary.bills, previous?.bills)} tone="sage" href={billsHref} />
             )}

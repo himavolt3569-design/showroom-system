@@ -12,6 +12,7 @@ import { getDates } from "@/lib/i18n-server";
 import { nepalDate } from "@/lib/nepali-date";
 import { loadPermissionSetup, loadPersonSwitches } from "@/lib/permissions";
 import { loadBalances } from "@/lib/shop-bills";
+import { normalShopPct } from "@/lib/shops";
 import { getStaff } from "@/lib/staff";
 import { resetPersonSwitch, setPersonSwitch } from "../../permissions/actions";
 import { rs } from "../../../suppliers/supplier-ui";
@@ -35,7 +36,7 @@ export default function StaffMemberPage({ params }: PageProps<"/settings/staff/[
 
 async function StaffMemberContent({ params }: Pick<PageProps<"/settings/staff/[id]">, "params">) {
   const [{ id }, me, dates] = await Promise.all([params, getCurrentUser(), getDates()]);
-  const { staff: text, permissions: ptext, agents: atext } = messagesFor(dates.lang);
+  const { staff: text, permissions: ptext, agents: atext, agentMoney: mtext } = messagesFor(dates.lang);
 
   if (me.role !== "super_admin") {
     return (
@@ -55,7 +56,7 @@ async function StaffMemberContent({ params }: Pick<PageProps<"/settings/staff/[i
       loadAgentOf(member.id),
     ])
     : [[], null];
-  const balances = agent?.shopIds.length ? await loadBalances() : null;
+  const [balances, shopPct] = await Promise.all([agent?.shopIds.length ? loadBalances() : null, agent ? normalShopPct() : 25]);
   const owes = agent?.shopIds.reduce((sum, id) => sum + (balances?.get(id)?.owes ?? 0), 0) ?? 0;
 
   const offDate = member.switchedOffAt ? formatDay(nepalDate(new Date(member.switchedOffAt)), dates) : null;
@@ -104,7 +105,11 @@ async function StaffMemberContent({ params }: Pick<PageProps<"/settings/staff/[i
             profileId={member.id}
             bag={agent?.bag ?? null}
             shops={agent ? { count: agent.shopIds.length, owes: rs(owes) } : null}
+            pct={agent?.pct ?? null}
+            name={member.fullName}
+            shopPct={shopPct}
             text={atext}
+            moneyText={mtext}
           />
         )}
 

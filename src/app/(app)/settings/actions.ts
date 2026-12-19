@@ -85,6 +85,20 @@ export async function setSummaryTime(time: string): Promise<{ ok: boolean }> {
   return { ok: true };
 }
 
+/** Warn when an agent holds cash with no hand-over for more than this many days (T54), 1–60. */
+export async function setAgentCashDays(days: number): Promise<{ ok: boolean }> {
+  await requireSuperAdmin();
+  if (!Number.isInteger(days) || days < 1 || days > 60) return { ok: false };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("company_settings").update({ agent_cash_days: days }).eq("id", true).select("id");
+  if (error || !data?.length) {
+    console.error("setAgentCashDays:", error?.code, error?.message ?? "no row");
+    return { ok: false };
+  }
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
 export type CompanyDetails = { name: string; address: string; phone: string; pan: string };
 export type CompanyFail = "badPan" | "tooLong" | "failed";
 

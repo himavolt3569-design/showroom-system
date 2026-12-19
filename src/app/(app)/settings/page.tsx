@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
 import { clockText } from "@/lib/alert-rules";
+import { loadAgentCashDays } from "@/lib/agent-money";
 import { loadSummaryTime } from "@/lib/alerts";
 import { getCurrentUser } from "@/lib/auth";
 import { fill, messagesFor } from "@/lib/i18n";
@@ -14,7 +15,7 @@ import { loadPlaces } from "@/lib/stock";
 import { CompanyDetailsForm } from "./company-details";
 import { CompanySwitches } from "./company-switches";
 import { ShopPricesCard } from "./shop-prices";
-import { SummaryTimeSetting } from "./summary-time";
+import { AgentDaysSetting, SummaryTimeSetting } from "./summary-time";
 import { placeRows, printerRows, salesRows } from "./settings-ui";
 import { Title } from "@/components/visual";
 
@@ -34,8 +35,9 @@ export default function GeneralSettingsPage() {
 }
 
 async function GeneralSettings() {
-  const [me, lang, suppliersOn, printers, vatOn, places, company, summaryTime, canPrice] = await Promise.all([
+  const [me, lang, suppliersOn, printers, vatOn, places, company, summaryTime, canPrice, agentDays] = await Promise.all([
     getCurrentUser(), getLang(), purchasesOn(), loadPrinterSwitches(), salesVatOn(), loadPlaces(), loadCompany(), loadSummaryTime(), can("prices.edit"),
+    loadAgentCashDays(),
   ]);
   const { settings: text, nav } = messagesFor(lang);
   const isAdmin = me.role === "super_admin";
@@ -100,7 +102,10 @@ async function GeneralSettings() {
         <h2 id="bell-alerts" className="text-heading">{text.alertsTitle}</h2>
         <p className="text-body-sm text-text-muted">{text.alertsNote}</p>
         {isAdmin ? (
-          <SummaryTimeSetting value={summaryTime} text={text} />
+          <>
+            <SummaryTimeSetting value={summaryTime} text={text} />
+            <AgentDaysSetting value={agentDays} text={text} />
+          </>
         ) : (
           <>
             <dl className="mt-3 flex items-center justify-between gap-3 border-b border-divider pb-3 text-body-sm">
@@ -109,6 +114,13 @@ async function GeneralSettings() {
                 <span className="block text-caption text-text-muted">{text.summaryTimeNote}</span>
               </dt>
               <dd className="font-semibold whitespace-nowrap">{summaryTime ? fill(text.summaryAt, { time: clockText(summaryTime) }) : text.summaryNextMorning}</dd>
+            </dl>
+            <dl className="mt-3 flex items-center justify-between gap-3 border-b border-divider pb-3 text-body-sm">
+              <dt>
+                <span className="block font-medium">{text.agentDays}</span>
+                <span className="block text-caption text-text-muted">{text.agentDaysNote}</span>
+              </dt>
+              <dd className="font-semibold whitespace-nowrap">{agentDays} {text.agentDaysUnit}</dd>
             </dl>
             <p className="mt-3 text-caption text-text-muted">{text.onlyAdmin}</p>
           </>

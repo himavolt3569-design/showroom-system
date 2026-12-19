@@ -28,11 +28,13 @@ export type ProfitSummary = {
   pct: number | null;
   /** Lines left out because their size has no cost. */
   noCost: number;
+  /** Agents' commission already taken off the profit (T50, step C), paisa. */
+  commission: number;
   top: ProductProfit[];
 };
 
 type ProfitJson = {
-  sales: number | string; cost: number | string; profit: number | string; no_cost: number | string;
+  sales: number | string; cost: number | string; profit: number | string; no_cost: number | string; commission?: number | string;
   top: { product_id: string; product_name: string; qty: number | string; sales: number | string; cost: number | string; profit: number | string }[];
 };
 
@@ -58,6 +60,7 @@ export async function loadProductProfit(opts: { from: string | null; to?: string
     profit,
     pct: pctOnCost(profit, cost),
     noCost: Number(r.no_cost),
+    commission: Number(r.commission ?? 0),
     top: r.top.map((t) => ({
       productId: t.product_id,
       productName: t.product_name,

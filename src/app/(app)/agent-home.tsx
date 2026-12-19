@@ -1,8 +1,9 @@
-import { Backpack, Banknote, ChevronDown, Plus, ReceiptText, Store } from "lucide-react";
+import { Backpack, Banknote, ChevronDown, ChevronRight, Plus, ReceiptText, Store } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { StatePill } from "@/components/bill-state";
 import { getCurrentUser } from "@/lib/auth";
+import { loadAgentMoney } from "@/lib/agent-money";
 import { loadAgentToday, loadBagItems, loadLateDays } from "@/lib/agents";
 import { nepalToday } from "@/lib/batches";
 import { formatIsoDay, monthLabel } from "@/lib/dates";
@@ -13,6 +14,7 @@ import { loadBalances } from "@/lib/shop-bills";
 import { loadShops } from "@/lib/shops";
 import { rs, SupplierPhoto } from "./suppliers/supplier-ui";
 import { EmptyState } from "@/components/visual";
+import { CashActions, CashCard } from "./agent-money/money-ui";
 
 // The agent's Home (T48), copying drawing "1 · Agent Home": his bag, his
 // shops, today. Phone first; on a laptop the same column, centred. Every row
@@ -25,8 +27,8 @@ const row = "flex min-h-11 items-center gap-3 border-t border-divider py-2 text-
 
 export async function AgentHome({ bag }: { bag: { id: string; name: string } }) {
   const [me, dates, today] = await Promise.all([getCurrentUser(), getDates(), nepalToday()]);
-  const [items, shops, balances, lateDays, day] = await Promise.all([
-    loadBagItems(bag.id), loadShops(), loadBalances(), loadLateDays(), loadAgentToday(me.id, today),
+  const [items, shops, balances, lateDays, day, money] = await Promise.all([
+    loadBagItems(bag.id), loadShops(), loadBalances(), loadLateDays(), loadAgentToday(me.id, today), loadAgentMoney(me.id),
   ]);
   const messages = messagesFor(dates.lang);
   const text = messages.agents.home;
@@ -63,6 +65,18 @@ export async function AgentHome({ bag }: { bag: { id: string; name: string } }) 
           <Banknote size={20} strokeWidth={1.9} aria-hidden="true" />{text.takePayment}
         </Link>
       </div>
+
+      {money && (
+        // Step C (T52): what cash he holds, and Hand over.
+        <CashCard balance={money.balance} dates={dates} text={messages.agentMoney} title={
+          <Link href={`/agent-money/${me.id}`} className="inline-flex min-h-11 items-center gap-1 text-charcoal hover:text-green">
+            {money.balance.holds < 0 ? messages.agentMoney.companyOwes : messages.agentMoney.withYou}
+            <ChevronRight size={18} strokeWidth={1.9} aria-hidden="true" />
+          </Link>
+        }>
+          <CashActions balance={money.balance} waiting={money.waiting} meId={me.id} canConfirm={false} dates={dates} text={messages.agentMoney} />
+        </CashCard>
+      )}
 
       <Box id="my-bag" title={text.myBag} side={items.length > 0 && fill(text.bagCount, { items: items.length, pieces: pieces.toLocaleString("en-IN") })}>
         {items.length === 0 && <EmptyState icon={Backpack} className="">{text.bagEmpty}</EmptyState>}

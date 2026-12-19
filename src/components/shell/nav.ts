@@ -1,7 +1,7 @@
 import {
   ArrowLeftRight, Barcode, Boxes, CalendarClock, ChartColumn, ChartLine, ClipboardCheck, History, House,
   NotebookText, Package, PackageMinus, ReceiptText, ScanBarcode, Settings, ShieldCheck, ShoppingBag, ShoppingCart, SlidersHorizontal,
-  Store, Tags, Truck, UserCog, Users, type LucideIcon,
+  Store, Tags, Truck, UserCog, Users, Wallet, type LucideIcon,
 } from "lucide-react";
 import type { Messages } from "@/lib/i18n";
 import type { PermissionKey } from "@/lib/permission-rules";
@@ -50,6 +50,8 @@ export const NAV: NavItem[] = [
   },
   { key: "purchase", href: "/purchase", icon: ShoppingBag, phase: 1, permissions: PURCHASE },
   { key: "sales", href: "/sales", icon: ChartColumn, phase: 1, permissions: ["sales.create", "sales.cancel", "sales.view_own", "sales.view_all"] },
+  // Step C (T53): every agent's cash and commission.
+  { key: "agentMoney", href: "/agent-money", icon: Wallet, phase: 1, permissions: ["cash.view_agents"] },
   { key: "accounting", href: "/accounting", icon: NotebookText, phase: 2 },
   {
     key: "reports",

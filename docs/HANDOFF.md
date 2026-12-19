@@ -1,6 +1,6 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-18 night, **after T50 (`cf73f7b`): step C's database part is committed and on the TEST database** (developer's OK; the dry run listed only `20261218120000_agent_money.sql`; a second dry run: up to date). The real database is untouched. Before it: the visual rework (`354e506`) and step C's design, drawings and plan, all **approved**. All on `phase-2-agent-money`, not pushed, not live. `main` = `9aca097` = live.
+- **Written:** 2026-12-18 late night, **after T51–T54 (step C's screens), built and tested, NOT committed yet** (the developer said: ask before committing). On `phase-2-agent-money` on top of `5d1756d` (T50's handoff). Not pushed, not live. The real database is untouched; the test database is unchanged since T50 (no new migration). `main` = `9aca097` = live. **T51–T54 in short:** an agent's own commission % on his Staff page (Super Admin), a commission card on an agent's bill's page (never on the papers), "Cash with you" on the agent's Home with Hand over / Withdraw, his **My money** page (`/agent-money/<id>`), the office's **Agent money** page (`/agent-money`, menu item, needs `cash.view_agents`) with Confirm (red note when short) and Pay <agent>, two bell alerts (hand-over doesn't match, cash held too long), "Agent holding cash: warn after N days" on Settings → General, and "Agent commission Rs X" on the Dashboard's profit card. Checks: lint and `tsc` clean, **611 unit tests** (10 new), `e2e/agent-money.spec.ts` (new, 5 tests) **10 passed on laptop and phone**, older touched tests (`agents`, `alerts`, `dashboard`, `sales`, `staff`, laptop): **32 passed, 0 failed**. Next: the developer's OK to commit, then T55 (section 6).
 - **T50 in short:** `sale_items.commission_paisa` (fixed on an agent's bill), `profiles.commission_pct` + `set_agent_commission`, `agent_handovers` (a record) + `save_handover` / `withdraw_handover` / `confirm_handover`, the worked-out `agent_bills` and `agent_balances`, alert kinds `handover` and `holding` (`company_settings.agent_cash_days`, default 3), `profit_by_product` minus commission (new key `commission`), permissions **`cash.view_agents`** and **`cash.confirm_handover`** (the database refuses `agent_money.*`: no underscore in a key's first part). **1210 PGlite checks** (51 new), 601 unit tests, lint and `tsc` clean. Run the checks: `npm i @electric-sql/pglite@0.3` in a scratch folder, copy `supabase/checks/pglite-run.mjs` there, `node pglite-run.mjs <repo>/supabase/migrations`.
 - **New, 2026-12-18 (developer): the client's final date is 2026-12-20.** The developer asked to work fast with fewer checks and questions (no bugs or security holes still), and chose a **whole-app visual rework first, step C (agent money) after**. The rework is done and committed (section 4, "Visual rework"); step C's [design](superpowers/specs/2026-12-18-agent-money-design.md) is **approved** and committed with this handoff; its [drawings](https://claude.ai/artifact/U8J18YKasGNmYBnoB7wtyx) are made, **not approved** (the developer asked for the visuals instead). No plan yet.
 - **Before that:** step B was checked and live; `phase-2-agents` = `9aca097` + its handoff commit. Step B is T45, T46 (`85ad4f2`), T47 (`aa1605f`), T48 (`fb1722b`) and T49's docs (`9aca097`). The long version, with the session notes of T12–T21, is in git at `e30d859`.
@@ -190,7 +190,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 - **`sales`** holds shop bills too since T33 (`shop_id` set), made only by `save_shop_bill()`. **`save_sale(p)`** is unchanged: it still refuses a bill that isn't fully paid (`not_paid`). Leave the counter's alone.
 - **`sale_payments`** stay for the counter only. A shop's money is in `shop_payments` (T33).
 - **`shops`** has its price and credit columns since T32; T34's card on an external shop's page shows and sets them. The page still says "Bills and payments come next." until T37.
-- **Products** already have `commission_pct` (% of MRP). Agents' own percentages don't exist.
+- **Products** have `commission_pct` (% of MRP). **Since T50/T51** an agent may have his own `profiles.commission_pct` (Settings → Staff), used first.
 - **Permissions:** "Sell to shops", "Manage shop credit" and "Collect cash" can be switched since T32. From T34 they (and "Cancel sales", "See everyone's sales") open Branches, read-only; "Manage shop credit" sets credit. The **Agent** role has "Make sales" but not "Add and edit shops". Nothing limits a person to their own shops, so **give nobody the Agent role yet**.
 - **A size without an MRP can't have a counter price** (a check on `product_variants`). The price for shops works without one (T32).
 - **`sales_summary()`** has `received` since T38, and its `methods` add up money **received** (not sold), so Payment Methods matches Received, not Total Sales.
@@ -422,6 +422,8 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 ## 3. Files involved
 
+**T51–T54 (built, not committed):** new `src/lib/agent-money.ts` (`loadBillCommission`, `loadBalances`, `loadAgentMoney`, `loadWaitingHandovers`, `loadAgentRows`, `loadAgentCashDays`; secret-key reads only after `agent_balances()` says the caller may see that agent), `src/lib/agent-money-rules.ts` + test (`moneyLines`, `daysHolding`, `handoverMismatch`), `src/app/(app)/agent-money/` (`page.tsx` the office's page, `[id]/page.tsx` one agent's money / his My money, `actions.ts` `startHandover` / `withdrawHandover` / `confirmHandover`, `money-ui.tsx` `CashCard` / `MoneyList` / `CashActions`, `handover-dialog.tsx` `HandoverButton` / `WaitingLine` / `ConfirmButton`), `e2e/agent-money.spec.ts`. Changed: `settings/staff/[id]/agent-card.tsx` (the % box with its example bar) and `page.tsx`, `settings/staff/actions.ts` (`setAgentCommission`), `src/lib/agents.ts` (`loadAgentOf` gives `pct`), `sales/[id]/page.tsx` (`CommissionCard`), `agent-home.tsx` (the cash card), `src/components/shell/nav.ts` (`agentMoney`, Wallet, after Sales), `src/lib/alert-rules.ts` (+ test) and `shell/notifications.tsx` (kinds `handover`, `holding`), `settings/summary-time.tsx` (`AgentDaysSetting`), `settings/actions.ts` (`setAgentCashDays`), `settings/page.tsx`, `src/lib/dashboard.ts` (`commission`), `(app)/page.tsx` (the profit note), both message files (`agentMoney`, `nav.agentMoney`, `settings.agentDays*`, `shell.alertHandover*` / `alertHolding*`, `dashboard.profitCommission`).
+
 **Visual rework (done, `354e506`):** new `src/components/visual.tsx` (`Title`, `Person`, `SplitBar`, `PartBar`, `StockLevel`, `Steps`, `EmptyState`; helpers `initials`, `toneOf`, `barWidths`, `stockLevel`) and `visual.test.ts`; `src/components/shell/nav.ts` (`navIconFor`); `src/components/number-card.tsx` (`part`); 42 pages' titles; the shop's `money.tsx`, Sales and Dashboard cards; `stock-workspace.tsx`; write-off and count pages (steps); 25 empty lists; both message files. **Step C so far:** `docs/superpowers/specs/2026-12-18-agent-money-design.md`.
 
 **T45 (done, committed):** new `supabase/migrations/20261217120000_agents.sql`; `supabase/checks/pglite-run.mjs` (10 new `agents: …` checks, 92 asserts; five old asserts about the Agent role updated); `src/lib/stock.ts` (`kind` gains `"bag"`). Step B's docs copied from `phase-2-everything-opens`: the design, the plan, `tasks/todo-phase-2.md`, this file.
@@ -646,6 +648,13 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 ## 4. What changed
 
+**Step C screens, T51–T54 (2026-12-18), not committed** on `phase-2-agent-money`. No migration (all on T50's).
+- **T51:** Settings → Staff, an agent: "Agent's commission %" under the Agent switch (empty = each product's own %), with a bar "On an item with MRP Rs 200": shop's margin (the normal shop %), the agent, the company. A bill's page, for the agent ("Your commission") and for "See agent money" ("<name>'s commission"): the bill's commission, a bar earned / still to come, "Earned Rs X: Rs Y of Rs Z is paid", each line's commission ("No commission", "no MRP set"). Never on the Bill or Delivery Slip (tested). Office bills: no card.
+- **T52:** the agent's Home: "Cash with you Rs X" (or "The company owes you"), a bar of where his cash went (commission, handed over, with you), last hand-over, **Hand over** (amount starts at what he holds; Steps "You send it → Office counts → Confirmed"; note), the waiting one with **Withdraw**, and "I got Rs X: Confirm" when the office paid him. The card's title opens **My money** (`/agent-money/<his id>`): every cash payment, commission (one line per bill, dated at its last payment), hand-over, waiting, withdrawn and cancelled line, newest first, with "With you" after each; "Show older" after 30. Another agent opening it: not found.
+- **T53:** **Agent money** (menu, after Sales, `cash.view_agents`): period picker (as Sales, this month by default), "Waiting to confirm" (Confirm for `cash.confirm_handover`, never your own; a red note when counted ≠ sent or sent > held), one row per agent (table on a laptop, cards on a phone): sold, cash taken, commission (of the period's bills, as profit counts it), handed over, holds now with an orange compare bar, last hand-over with four day marks (orange on the warning day, red after), **Pay <name>** when the company owes him (never more than owed). A row opens that agent's money page (his list, plus Confirm / Pay for the office). No permission: "You can't see agent money".
+- **T54:** bell kinds `handover` ("<name>'s hand-over doesn't match", "Sent Rs 500, counted Rs 450 (Rs 50 short).", opens Agent money) and `holding` ("<name> holds cash for N days", opens his page). Settings → General → Bell alerts: "Agent holding cash: warn after [3] days" (Super Admin edits, others read). Dashboard profit card note: "… · Agent commission Rs X" when there is any. **No per-kind on/off switches** (the drawing had them; today's bell has none; ruling kept from the plan).
+- **Left out (small, say if wanted):** the drawing's "Commission" tile in the agent's Today box; the bills list on an agent's money page (his bills are on Bills `?agent=`); a Nepali check of the new words by the developer.
+
 **Visual rework (2026-12-18), `354e506`** on `phase-2-agent-money` (not pushed). No migration.
 - **Title icons:** `<Title path=…>` puts the page's menu icon (`navIconFor`: the longest menu address it starts with) in a green box beside each page title. Left off where a photo or icon already sits there: a shop, a product, a staff member, Sales.
 - **Money bar** on a shop's page, under its four cards: paid / owed, not late / late, with the amounts (`SplitBar`).
@@ -856,6 +865,11 @@ These are also the **rules** for new work.
 
 | What failed | Why, and the rule now |
 |---|---|
+| **T51: `getByRole("heading", { level: 1 })` on a bill's page found 3** | The Bill and Delivery Slip papers have their own `<h1>`. **Rule:** name the heading (`Sale S0661`). |
+| **T52: lint `react-hooks/refs` on a dialog that passed `open`/`close` through a render prop** | The rule treats a closure over a ref, made during render and handed to a function, as reading the ref. **Rule:** keep the button inside the sheet component, and pass `onClose={() => dialog.current?.close()}` as a prop (as `payment-dialog.tsx` does). |
+| **T54: "Route /settings: Date.now() while prerendering" in the e2e server's log** | A new loader called `createClient()` before the login check. **Rule:** a loader used beside `getCurrentUser()` in `Promise.all` starts with `await getCurrentUser()` (as `normalShopPct()`). |
+| **T53: a waiting hand-over on the office page showed "—" for the name** | Old test agents' bags are switched off by `clearTestRows()`, so they drop out of `agent_balances()`, but their waiting hand-overs (records) stay. **Fixed:** `loadWaitingHandovers()` reads each agent's name itself. The test database holds such old waiting test hand-overs; harmless. |
+| **T53: a Storekeeper's page HTML contained a test agent's name** | Not agent money: the bell's low-stock alert names his bag ("<name>'s bag"), as since step B. **Rule:** check `getByRole("main")`, not the whole HTML, when the bell may hold other alerts. |
 | **T49: "background task completed" notices came within minutes while the e2e run was still going (three times)** | The wrapper shell ended or the waiter couldn't see the test process; Playwright kept running and writing its log. **Rule:** judge a long run only by its own log's summary line (`N passed (…m)`); wait in the foreground in 10-minute chunks (`until grep -qE '^\s+[0-9]+ (passed|failed)' log …`). Never report a run done from the notice alone. |
 | **T49: the click-through's "Nepali" screenshots came out in English** | A `lang` cookie set before login is replaced: the profile's saved language wins (`DisplaySync`). **Rule:** in a script, set `profiles.lang` for that person (as the switch does) and set it back to `en` afterwards. |
 | **T49: the click-through stuck on the transfer form for 5 minutes** | The box is "Quantity (bottles)" (the item's unit), not "(pieces)". **Rule:** match it with `/^Quantity/`. |
@@ -1066,13 +1080,13 @@ These are also the **rules** for new work.
 
 ## 6. Next step
 
-### Start here: step C, agent money (drawings, then plan, then build)
+### Start here: step C, agent money: commit T51–T54, then T55 (full check, guides, live)
 
-**1. Check first:** `git branch --show-current` (`phase-2-agent-money`), `git status` (clean), `git log --oneline -2` (this handoff commit, then `354e506`). `main` = `9aca097` = live.
+**1. Check first:** `git branch --show-current` (`phase-2-agent-money`), `git status`, `git log --oneline -2`. If T51–T54 are still **uncommitted** (the files in section 3), they are finished and tested: ask the developer for the OK to commit them (one commit, `feat: agent money screens (T51-T54)`), then rewrite this file. `main` = `9aca097` = live.
 
 **2. Deadline 2026-12-20. Work fast** (the developer, 2026-12-18): few questions, make calls and say them; test what you touch.
 
-**3. Step C:** design, [drawings](https://claude.ai/artifact/U8J18YKasGNmYBnoB7wtyx) and [plan](superpowers/plans/2026-12-18-agent-money.md) are **approved**. **T50 is done** (database, `cf73f7b`, on the test database). **Next: T51** (the agent's % on his Staff page, the commission card on a bill's page), then T52 (Ram's cash card, hand-over, My money), T53 (the office's Agent money page), T54 (bell, days setting, profit note), T55 (full check, guides, live). The plan's ledger is in `.superpowers/sdd/2026-12-18-agent-money/progress.md` (git-ignored; its rulings are copied here: permission keys renamed; no on/off per alert kind). Build with the screens in `src/components/visual.tsx`.
+**3. Step C:** design, [drawings](https://claude.ai/artifact/U8J18YKasGNmYBnoB7wtyx) and [plan](superpowers/plans/2026-12-18-agent-money.md) are **approved**. T50 (database, `cf73f7b`, on the test database) and **T51–T54 (screens, section 4)** are done. **Next: T55:** lint, `tsc`, unit, PGlite, the **whole** e2e; a click-through of the design's Success story on the test database (laptop, 360px phone, English and Nepali); a short "Agent money" part in both guides (`guide-for-prem-sir*.md`); then, with the developer's OK at each step: back up the real database (point 5), dry run (must list only `20261218120000_agent_money.sql`), push it, fast-forward `main`, push `main` as `himavolt3569-design`, check `/api/health`. The plan's ledger is in `.superpowers/sdd/2026-12-18-agent-money/progress.md` (git-ignored).
 
 **3b. The rework on a phone:** run the touched browser tests with `--project=phone` when there is time.
 
@@ -1105,10 +1119,12 @@ These are also the **rules** for new work.
 After every commit this file is rewritten and this prompt is updated for the next task.
 
 ```
-Read docs/HANDOFF.md first. T50 (step C's database part) is
-committed on phase-2-agent-money and on the test database. Deadline
-2026-12-20: work fast. Do T51, then T52-T54 from the plan, on this
-branch. One task at a time, no subagents.
+Read docs/HANDOFF.md first. Step C (agent money) is built on
+phase-2-agent-money: T50 is committed and on the test database; T51-T54
+(the screens) are done and tested. Deadline 2026-12-20: work fast.
+If T51-T54 are still uncommitted, ask me to commit them first. Then do
+T55 from the plan: the full check and the guides, then going live.
+One task at a time, no subagents.
 
 Stop and ask me before you:
 - push anything (a migration or a branch)
