@@ -1,7 +1,9 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-19, **during step D (shop logins), after T58.** Branch `phase-2-shop-logins` (from `main` = `7401c83` = live): `4ec6cc5` docs: handoff, step C is live; `bdf75f1` **T56, shop logins in the database**; `d122ce5` **T57, making shop logins + the shop gate**; `56cd7ce` **T58, the shop app** (committed 2026-12-19 on the developer's word; this file's update after it is not committed yet). **T56's migration is on the test database** (2026-12-19, developer's OK). T58 has **no migration**. Nothing pushed to GitHub or to the real database. Step C (agent money) went live earlier on 2026-12-19 (`7401c83`; backup `~/Backups/pasalpal-real-2026-12-19T0532-before-agent-money`).
-- **Next: T59** (section 6): the rest of the e2e (permission switches off, a shop switched off mid-session), both guides ("Shop logins" / Nepali), the full check, then going live (backup, dry run of `…_shop_logins.sql`, push, fast-forward `main`), then Reports. Step D's [design](superpowers/specs/2026-12-19-shop-logins-design.md) is **approved**.
+- **Written:** 2026-12-19, **during step D (shop logins), after T59 (built and checked, not live).** Branch `phase-2-shop-logins` (from `main` = `7401c83` = live): `4ec6cc5` docs: handoff, step C is live; `bdf75f1` **T56, shop logins in the database**; `d122ce5` **T57, making shop logins + the shop gate**; `56cd7ce` **T58, the shop app**; `48b0273` **T59, the last e2e, both guides, full check** (committed 2026-12-19 on the developer's word; this file's update after it is not committed yet). **T56's migration is on the test database** (2026-12-19, developer's OK). T58 has **no migration**. Nothing pushed to GitHub or to the real database. Step C (agent money) went live earlier on 2026-12-19 (`7401c83`; backup `~/Backups/pasalpal-real-2026-12-19T0532-before-agent-money`).
+- **Going live, 2026-12-19 (developer's OK at each step):** real database **backed up** to `~/Backups/pasalpal-real-2026-12-19T1026-before-shop-logins` (40 tables, 2 logins, 18 photos; no table fewer rows than the 05:32 backup; no role named "Shop login" there); the **dry run** listed exactly `20261219120000_shop_logins.sql`; **pushed** to the real database (it now has all 33, up to date). Then `main` fast-forwarded and pushed (see below).
+- **Next: step D goes live** (section 6): backup of the real database, dry run of `20261219120000_shop_logins.sql`, push it, fast-forward `main`, push as `himavolt3569-design`, `/api/health`; each step with the developer's OK. Then Reports.
+- **T59 in short (`48b0273`):** `shop-app` e2e gained two tests (laptop only): each `myshop.*` switch off (as a person switch in `person_permissions`) hides its tab, shows "This part isn't switched on for you", and the database refuses it (`myshop_bills` empty, `myshop_bill` null, `myshop_payments` empty, `myshop_price_token` null, `myshop_answer` → `not_allowed`); a cancelled bill shows "This bill was cancelled.", no answer buttons, and `myshop_answer` → `cancelled`. Both guides gained "Shop logins" / "पसलको लगइन" (after Agent money). **Full check at `48b0273`:** lint and `tsc` clean, **613 unit tests**, **1341 PGlite checks**, 0 failed, the build, and the **whole e2e: 227 passed, 0 failed, 105 skipped on purpose** (1.1 hours). No new screens, so no new screenshots. Note: the UI changes the four switches only for the **Shop login role** (Settings → Permissions), i.e. every shop login at once; there is no screen for one shop login's own switches (the database supports it). Step D's [design](superpowers/specs/2026-12-19-shop-logins-design.md) is **approved**.
 - **T58 in short (`56cd7ce`):** a shop login's own app at **`/shop`**: green bar (logo, the shop's name as the page's h1, language/calendar, Change password, Log out) and 4 tabs (Home, Bills, Payments, Price list; a tab is hidden when its `myshop.*` switch is off). **Home:** "You owe Rs X" (red card when something is late) with the paid / not late / late bar, credit left, late bills, "Bills to check" (no answer yet), last 3 payments. **Bills:** newest first with state and answer pills; one bill: items, total, still to pay, **"I received it"** (asks once more) / **"Something is wrong"** (a note, up to 300), final once sent, and both papers (Print bill / Print delivery slip, the office's `ShopPapers` with a new `narrow` prop). **Payments** and **Price list** (the shared list through `myshop_price_token()`; "isn't shared right now" when off). **Office:** a green/red "Shop says…" note on a shop bill's page (`/sales/<id>`), and the bell's new kind **`shopnote`** (opens the bill). Checks: lint and `tsc` clean, **613 unit tests**, new browser test **`shop-app`** (laptop + phone: **5 passed, 1 skipped on purpose**), and `shop-logins`, `alerts` again: **18 passed, 4 skipped, 0 failed**. Screenshots (Home on phone and laptop, a bill on a laptop, a bill on a 360px phone in Nepali, the office's bell and note) sent; no sideways scrolling.
 - **T57 in short (`d122ce5`):** the **Logins** card on an external shop's page (Super Admin only), `getCurrentUser()` sends a shop login to `/shop`, `getShopUser()` for shop pages, switching a shop off ends its logins' sessions, the **Shop login** role on Permissions with its four switches. 613 unit tests; `shop-logins`, `staff`, `permissions`, `login`, `branches`, `agents` passed.
 - **T56 in short (`bdf75f1`):** `profiles.role` may be `'shop'` with `profiles.shop_id` (an external shop, fixed for good: trigger `profile_shop_check`); `my_shop()`; **`is_active_user()` is false for a shop login** and **`has_permission_for()` gives a shop login only `myshop.*`** (only while its shop is on) and nobody else ever `myshop.*`; four switches `myshop.bills`, `myshop.payments`, `myshop.pricelist`, `myshop.answer` (group `myshop`); `roles.is_shop` + a new role **"Shop login"** (a plain insert: if a role of that name exists the push stops, nothing overwritten); read functions `myshop_home()`, `myshop_bills()`, `myshop_bill(id)`, `myshop_payments()`, `myshop_price_token()`; table **`shop_bill_answers`** (a record: one per bill, final) written only by `myshop_answer(sale, ok, note)`; `alerts_for()` gains kind **`shopnote`** (shop name in `location_name`, the note in `detail`, the bill in `ref_id`/`ref_code`; to people with `shops.manage` who aren't agents, and to that shop's agent; 30 days).
@@ -38,7 +40,7 @@
 
 ## 1. The goal
 
-**Right now:** steps A (selling to shops), B (agents), the visual rework and **C (agent money) are live** (`7401c83`, 2026-12-19). **Real agents may start.** **Step D, shop logins:** design approved, T56 (database) committed (`bdf75f1`, on the test database only), T57 committed; next T58 (section 6). Then Reports. **Deadline: 2026-12-20.**
+**Right now:** steps A (selling to shops), B (agents), the visual rework and **C (agent money) are live** (`7401c83`, 2026-12-19). **Real agents may start.** **Step D, shop logins:** design approved, T56–T59 committed on `phase-2-shop-logins` (T56's migration on the test database only), full check passed; next: going live (section 6). Then Reports. **Deadline: 2026-12-20.**
 
 **Agreed on 2026-12-18 (developer): pictures with a purpose, everywhere.** "My client is a visual lover… a lot of text, it's not that professional." No stock photos, generated images or emoji: line icons (lucide) in PasalPal's colours, the words always beside the picture. Built once in `src/components/visual.tsx` and used by every page: title icons, a money bar, card part-bars, steps, stock level bars, people as initials, drawn empty lists. **Every new screen follows this** (step C's too: Ram's cash as a bar, the hand-over as steps).
 
@@ -658,6 +660,8 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 ## 4. What changed
 
+**T59, the last e2e and both guides (2026-12-19), `48b0273`, not pushed. No migration.** See the first lines of this file.
+
 **T58, the shop app (2026-12-19), `56cd7ce`, not pushed. No migration.**
 - **New `src/lib/my-shop.ts`** (server only): `myShopSwitches()` (`my_permissions()` → the four `myshop.*`), `loadMyShopHome()`, `loadMyBills()`, `loadMyPayments()`, `loadMyBill(id)` (shapes `myshop_bill` like the office's `SaleDetail` so `ShopPaper` draws it; no seller or agent name: "Made by —"; "Paid now" = the bill's own payments, as only those carry its id), `loadMyPriceToken()`, `billQr()`, and `loadPaperCompany()`. **The one secret-key read:** `loadPaperCompany()` reads only `company_name, company_address, company_phone, company_pan` (printed on every paper anyway) after `getShopUser()`, because a shop login may not read `company_settings`. Everything else goes through the `myshop_*` functions as the logged-in person.
 - **New `src/app/(shop)/shop/`:** `layout.tsx` (the shell, inside `<Suspense>`), `shop-tabs.tsx` (client, active tab), `shop-ui.tsx` (`Card`, `BillRows`, `PaymentRows`, `NotOn`), `page.tsx` (Home, replaces the T57 placeholder), `bills/page.tsx`, `bills/[id]/page.tsx` + `answer-bill.tsx`, `payments/page.tsx`, `price-list/page.tsx` (`PriceListView` with the shared list; Excel/PDF use `/p/price-list/<token>/download`), `actions.ts` (`answerBill` → `myshop_answer`; maps `not_allowed`, `not_found`, `cancelled`, `bad_note`, `already_answered`).
@@ -1130,9 +1134,9 @@ These are also the **rules** for new work.
 
 ## 6. Next step
 
-### Start here: step D, shop logins, T59 (then live, Reports)
+### Start here: step D, shop logins, going live (then Reports)
 
-**1. Check first:** `git branch --show-current` (`phase-2-shop-logins`), `git status`, `git log --oneline -3`. `main` = `7401c83` = live. The top commit should be T58 (`56cd7ce` feat: the shop app, Shop says and the shopnote bell (T58)); only this file may be uncommitted (the post-commit handoff). If anything else is uncommitted, ask the developer first.
+**1. Check first:** `git branch --show-current` (`phase-2-shop-logins`), `git status`, `git log --oneline -3`. `main` = `7401c83` = live. The top commit should be T59 (`48b0273` test, docs: shop switches off, cancelled bill, both guides (T59)); only this file may be uncommitted (the post-commit handoff). If anything else is uncommitted, ask the developer first.
 
 **2. Deadline 2026-12-20. Work fast** (the developer): few questions, make calls and say them; **no security bug or loophole**. Test what you touch.
 
@@ -1142,7 +1146,7 @@ These are also the **rules** for new work.
 
 **5. T58 is done** (`56cd7ce`, section 4). The developer may still click through it (`pnpm dev`, make a login on an external shop's page as Prem Sir, log in as the shop). Small things left for the developer to decide: the shop's papers say "Made by —" (staff names are hidden from shops by design); the test admin's bell holds old test runs' shop notes (test database only, gone after 30 days).
 
-**6. T59:** e2e: `shop-app` and `shop-logins` already cover the pages, the token check and another shop's bill; still add: each `myshop.*` switch off hides its tab and refuses (Super Admin's person switch), a cancelled bill can't be answered. Both guides ("Shop logins" / Nepali), laptop + phone screenshots, the full check (lint, `tsc`, unit, PGlite, e2e). Then going live as in step C (each step with an OK).
+**6. T59 is done** (`48b0273`, full check passed, see the first lines). **Now going live, as in step C, each step with the developer's OK:** (a) write the backup script again in the scratch folder (rules below), show it, run it with an OK, compare counts with `~/Backups/pasalpal-real-2026-12-19T0532-before-agent-money`; (b) `supabase db push --dry-run` against the real project: must list exactly `20261219120000_shop_logins.sql` (check first that no role named "Shop login" exists there: the insert would stop the push); (c) push it with an OK; (d) fast-forward `main` to `phase-2-shop-logins` and push as `himavolt3569-design` with an OK; (e) Vercel deploys by itself: check `/api/health` on pasalpal.com, www and showroomsystem.vercel.app, and that `/shop` sends a logged-out visitor to the login page. Then tell the developer: read the guides' new parts, make the first real shop login on the live site.
 
 **4. Then Reports:** Reports → Overview still says "Coming soon" (`src/app/(app)/reports/page.tsx`). Propose: sales by period / place / kind (counter, shop, agent), profit by product (exists as `profit_by_product`), what shops owe with age (0–30, 31–60, 60+ days), agent money (exists), stock value at cost (Prem Sir only), expiry, supplier dues; each opens the page with filters, plus **Print** and **Export (CSV)**. Read-only, ideally no migration. **Accounting** (phase 2) and **Customers** (phase 3) also say "Coming soon": leave unless the developer asks.
 
@@ -1173,14 +1177,15 @@ These are also the **rules** for new work.
 After every commit this file is rewritten and this prompt is updated for the next task.
 
 ```
-Read docs/HANDOFF.md first. Step D (shop logins): T56 and T57 are
-committed on phase-2-shop-logins, not pushed; T56's migration is on
-the test database. T58 (the shop app at /shop, "Shop says…" and the
-shopnote bell) is committed too (56cd7ce); the handoff update after
-it may be uncommitted: commit it with T59. Next is T59
-(section 6): the rest of the e2e, both guides, the full check, then
-going live. Deadline 2026-12-20: work fast, but no security bug or
-loophole. One task at a time, no subagents.
+Read docs/HANDOFF.md first. Step D (shop logins) is built and
+checked: T56–T59 are committed on phase-2-shop-logins (T59 =
+48b0273, full check passed: 227 e2e passed, 0 failed), not pushed;
+T56's migration is on the test database only. The handoff update
+after T59 may be uncommitted: commit it with the going-live step.
+Next (section 6): put step D live: backup of the real database,
+dry run, push the migration, fast-forward main, push, health check.
+Then Reports. Deadline 2026-12-20: work fast, but no security bug
+or loophole. One task at a time, no subagents.
 
 Stop and ask me before you:
 - push anything (a migration or a branch)
