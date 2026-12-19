@@ -8,6 +8,8 @@ import { clearTestRows } from "./test-rows";
 //     one, "Something is wrong" with a note on another; each is final.
 //   - The office sees "Shop says…" on the bill and the bell alert.
 //   - Another shop's bill: not found, and its token can't answer it.
+//   - T59: each myshop.* switch off hides its tab and the database refuses it;
+//     a cancelled bill can't be answered.
 // Each run makes its own two shops, product and login.
 
 const adminEmail = process.env.E2E_ADMIN_EMAIL ?? "";
@@ -189,4 +191,77 @@ test("I received it, something is wrong, and the office sees it", async ({ page,
   await expect(alert).toContainText("2 bottles broken");
   await alert.click();
   await expect(page).toHaveURL(`/sales/${bills[1].id}`);
+});
+
+test("each switch off hides its tab and the database refuses it", async ({ browser, isMobile }) => {
+  test.skip(isMobile, "Run once, on the laptop.");
+  const token = await signedIn(ownerEmail, ownPassword);
+  const me = (await token.auth.getUser()).data.user!.id;
+  // Super Admin's switch for this one login (layer 3), as Permissions saves it.
+  const turn = async (key: string, allowed: boolean | null) => {
+    const { error } = allowed === null
+      ? await db.from("person_permissions").delete().eq("profile_id", me).eq("permission_key", key)
+      : await db.from("person_permissions").upsert({ profile_id: me, permission_key: key, allowed });
+    if (error) throw new Error(error.message);
+  };
+  const tabs = (shop: Page) => shop.getByRole("navigation").getByRole("link");
+  const keys = ["myshop.bills", "myshop.payments", "myshop.pricelist", "myshop.answer"];
+  try {
+    await turn("myshop.bills", false);
+    let shop = await shopPage(browser, false);
+    await expect(tabs(shop).filter({ hasText: "Bills" })).toHaveCount(0);
+    await expect(tabs(shop).filter({ hasText: "Payments" })).toHaveCount(1);
+    await shop.goto("/shop/bills");
+    await expect(shop.getByText("This part isn't switched on for you. Ask the office.")).toBeVisible();
+    await shop.goto(`/shop/bills/${bills[2].id}`);
+    await expect(shop.getByText(/not found|could not be found|404/i).first()).toBeVisible();
+    expect((await token.rpc("myshop_bills")).data ?? []).toEqual([]);
+    expect((await token.rpc("myshop_bill", { p_id: bills[2].id })).data).toBeNull();
+    await shop.context().close();
+    await turn("myshop.bills", null);
+
+    await turn("myshop.payments", false);
+    await turn("myshop.pricelist", false);
+    shop = await shopPage(browser, false);
+    await expect(tabs(shop).filter({ hasText: "Payments" })).toHaveCount(0);
+    await expect(tabs(shop).filter({ hasText: "Price list" })).toHaveCount(0);
+    await expect(tabs(shop).filter({ hasText: "Bills" })).toHaveCount(1);
+    await shop.goto("/shop/payments");
+    await expect(shop.getByText("This part isn't switched on for you. Ask the office.")).toBeVisible();
+    await shop.goto("/shop/price-list");
+    await expect(shop.getByText(/isn't switched on for you|isn't shared right now/).first()).toBeVisible();
+    expect((await token.rpc("myshop_payments")).data ?? []).toEqual([]);
+    expect((await token.rpc("myshop_price_token")).data).toBeNull();
+    await shop.context().close();
+    await turn("myshop.payments", null);
+    await turn("myshop.pricelist", null);
+
+    await turn("myshop.answer", false);
+    shop = await shopPage(browser, false);
+    await shop.goto(`/shop/bills/${bills[2].id}`);
+    await expect(shop.getByRole("heading", { name: `Bill ${bills[2].code}` })).toBeVisible();
+    await expect(shop.getByRole("button", { name: "I received it" })).toHaveCount(0);
+    await expect(shop.getByText("This part isn't switched on for you. Ask the office.")).toBeVisible();
+    expect((await token.rpc("myshop_answer", { p_sale: bills[2].id, p_ok: true })).error?.message).toContain("not_allowed");
+    await shop.context().close();
+  } finally {
+    for (const k of keys) await turn(k, null);
+    await token.auth.signOut();
+  }
+});
+
+test("a cancelled bill can't be answered", async ({ browser, isMobile }) => {
+  test.skip(isMobile, "Run once, on the laptop.");
+  const { error } = await db.from("sales").update({ cancelled_at: new Date().toISOString(), cancel_reason: "E2E wrong shop" }).eq("id", bills[2].id);
+  if (error) throw new Error(error.message);
+  const shop = await shopPage(browser, false);
+  await shop.goto(`/shop/bills/${bills[2].id}`);
+  await expect(shop.getByText("This bill was cancelled.")).toBeVisible();
+  await expect(shop.getByRole("button", { name: "I received it" })).toHaveCount(0);
+  await expect(shop.getByRole("button", { name: "Something is wrong" })).toHaveCount(0);
+  await shop.context().close();
+
+  const token = await signedIn(ownerEmail, ownPassword);
+  expect((await token.rpc("myshop_answer", { p_sale: bills[2].id, p_ok: true })).error?.message).toContain("cancelled");
+  await token.auth.signOut();
 });

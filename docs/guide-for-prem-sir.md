@@ -231,6 +231,42 @@ after** (3 days unless you change it).
 **Profit:** the Dashboard's profit card shows **Agent commission Rs X**, and
 profit already has it taken off. Sales with no agent are not changed.
 
+### Shop logins
+A shop that buys from you can have its own login. The owner (or a helper) sees
+only that shop's own bills, payments and your price list, on a phone or a
+laptop. Nothing else of yours: no stock, no costs, no other shop, no staff names.
+
+**Add a login** (only you): **Branches** → an external shop → **Logins** → type a
+name and an email → **Add login**. A temporary password and a QR show once: give
+them to the shop. At the first login they choose their own password. A shop may
+have several logins. A login stays with its shop for good.
+- **Switch off** a login, or **Reset password**, on the same card. Switched off,
+  they are logged out at once.
+- **Switching the shop off** logs out all its logins too.
+
+**What the shop sees:** a green bar with its name, and four tabs.
+- **Home:** **You owe Rs X** (a red card when something is late), how much they
+  can still buy on credit, late bills, **Bills to check**, and the last payments.
+- **Bills:** every bill, newest first. On a bill: the items, the total, **Still to
+  pay**, and both papers to print (Bill and Delivery Slip).
+- **Payments:** what they have paid, and money given back.
+- **Price list:** your shared price list (only while it is switched on: section 5).
+
+**"I received it":** when the goods arrive, the shop counts them against the
+Delivery Slip, opens the bill and taps **I received it**, or **Something is
+wrong** with a short note (missing, broken or wrong goods). The answer is final.
+A cancelled bill can't be answered.
+
+**What the office sees:** on the bill's page, a green **Shop says: received** or
+a red **Shop says something is wrong** with their note. "Something is wrong" also
+rings the **bell** (for people who manage shops, and for that shop's agent):
+tap it to open the bill, then call the shop.
+
+**Turn parts off:** **Settings → Permissions → Shop login** has four switches:
+**See own bills**, **See own payments**, **See the price list** and **Say "I
+received it"**. Switched off, the tab is hidden for every shop login. Office
+switches never reach a shop.
+
 ### Check how things are going
 - **Dashboard:** sales, stock value, profit (only you), low stock, items
   expiring soon, and things waiting for your OK. Pick Today / This week / This
