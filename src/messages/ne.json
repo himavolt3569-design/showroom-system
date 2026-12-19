@@ -177,7 +177,13 @@
     "cardOwed": "पसलहरूले तिर्न बाँकी",
     "owedLate": "{amount} ढिला भयो",
     "owedNothingLate": "केही ढिला छैन",
-    "profitCommission": "एजेन्ट कमिसन {amount}"
+    "profitCommission": "एजेन्ट कमिसन {amount}",
+    "collectTitle": "उठाउन बाँकी पैसा",
+    "collectNone": "कुनै पसलले तिर्न बाँकी छैन।",
+    "collectLate": "{amount} ६० दिनभन्दा ढिलो",
+    "agentsTitle": "एजेन्टसँगको नगद",
+    "agentsNone": "कुनै एजेन्टसँग नगद छैन।",
+    "agentsDays": "{days} दिन"
   },
   "password": {
     "title": "आफ्नो पासवर्ड बनाउनुहोस्",
@@ -2820,7 +2826,8 @@
       "sold": "बिक्री",
       "cashTaken": "लिएको पैसा",
       "noBillsToday": "आज अहिलेसम्म कुनै बिल छैन।",
-      "backHome": "गृह"
+      "backHome": "गृह",
+      "last7": "मेरो पछिल्लो ७ दिन"
     }
   },
   "agentMoney": {
@@ -2997,7 +3004,9 @@
       "badNote": "के मिलेन लेख्नुहोस् (३०० अक्षरसम्म)।",
       "already": "यो बिलको जवाफ दिइसकिएको छ। पेज फेरि खोल्नुहोस्।",
       "failed": "पठाउन सकिएन। इन्टरनेट जाँचेर फेरि प्रयास गर्नुहोस्।"
-    }
+    },
+    "creditUsed": "क्रेडिट प्रयोग: {pct}%",
+    "boughtTitle": "हरेक महिनाको खरिद"
   },
   "shopLogins": {
     "title": "लगइन",

@@ -264,4 +264,9 @@ test("the days setting, the bell and the profit note (T54)", async ({ page }) =>
 
   // This month's profit says how much agent commission was taken off (his Rs 500 at least).
   await expect(page.getByText(/Agent commission Rs [\d,.]+/).filter({ visible: true }).first()).toBeVisible();
+
+  // D1: Cash with agents on the Dashboard, opening Agent money.
+  const cashBox = page.getByRole("region", { name: "Cash with agents" });
+  await expect(cashBox.getByRole("link", { name: "View All" })).toHaveAttribute("href", "/agent-money");
+  if (process.env.SHOTS_DIR) await cashBox.screenshot({ path: `${process.env.SHOTS_DIR}/cash-with-agents.png` });
 });

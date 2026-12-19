@@ -534,6 +534,11 @@ test.describe("the agent's Home and menu (T48)", () => {
     await expect(todayBox.getByRole("link", { name: /^Cash taken/ })).toContainText(rs(cash));
     await expect(todayBox.getByRole("link", { name: new RegExp(todayCode) })).toContainText("Part paid");
 
+    // D1: the last 7 days as bars (today's bar is what he sold today) and his shops' late part.
+    await expect(page.getByRole("region", { name: "My last 7 days" }).locator("svg title")).toContainText(rs(sold));
+    await expect(myShops.getByRole("figure")).toContainText("Late");
+    if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/agent-home-${test.info().project.name}.png`, fullPage: true });
+
     // Nothing of the office's Dashboard.
     await expect(page.getByText("Total Stock Value")).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

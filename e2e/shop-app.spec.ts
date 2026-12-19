@@ -127,6 +127,9 @@ test("Home, Bills, Payments and Price list", async ({ browser, isMobile }) => {
   await expect(shop.getByRole("heading", { name: "Bills to check" })).toBeVisible();
   await expect(shop.getByRole("link", { name: `Open bill ${bills[0].code}` }).first()).toBeVisible();
   await expect(shop.getByRole("heading", { name: "Last payments" })).toBeVisible();
+  // D1: what it bought each month; this month's bar holds its bills.
+  await expect(shop.getByRole("region", { name: "Bought each month" }).locator("svg title")).toContainText("Rs");
+  if (process.env.SHOTS_DIR) await shop.screenshot({ path: `${process.env.SHOTS_DIR}/shop-home-${test.info().project.name}.png`, fullPage: true });
 
   await shop.getByRole("link", { name: "Bills", exact: true }).click();
   await expect(shop).toHaveURL("/shop/bills");

@@ -347,3 +347,37 @@ export function PaymentMethods({ shares, received, methods, text }: {
     </Panel>
   );
 }
+
+// ---------------------------------------------------------------- Bar chart (D1)
+
+/** A plain bar chart of money (paisa), the last bar (today / this month) in green, the rest grey-green. */
+export function MoneyBars({ bars, label }: { bars: { label: string; value: number }[]; label: string }) {
+  // 400 wide, so its words stay readable on a phone.
+  const x0 = 44, x1 = 392, y0 = 26, y1 = 186;
+  const top = niceTop(Math.max(...bars.map((b) => b.value), 0));
+  const slot = (x1 - x0) / Math.max(bars.length, 1);
+  const w = Math.min(slot * 0.6, 56);
+  const y = (v: number) => y1 - (Math.max(v, 0) / top) * (y1 - y0);
+  return (
+    <svg viewBox="0 0 400 214" role="img" aria-label={label} className="mt-2 block h-auto max-h-80 w-full">
+      <title>{bars.map((b) => `${b.label}: ${rs(b.value)}`).join("; ")}</title>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <g key={i}>
+          <line x1={x0} x2={x1} y1={y((top / 4) * i)} y2={y((top / 4) * i)} className="stroke-divider" />
+          <text x={x0 - 8} y={y((top / 4) * i) + 4} fontSize="13" textAnchor="end" className="fill-text-muted">{axisRs((top / 4) * i)}</text>
+        </g>
+      ))}
+      {bars.map((b, i) => {
+        const cx = x0 + slot * (i + 0.5);
+        const last = i === bars.length - 1;
+        return (
+          <g key={i}>
+            {b.value > 0 && <rect x={cx - w / 2} y={y(b.value)} width={w} height={y1 - y(b.value)} rx={5} className="fill-green" opacity={last ? 1 : 0.4} />}
+            {b.value > 0 && <text x={cx} y={y(b.value) - 6} fontSize="13" fontWeight="600" textAnchor="middle" className="fill-charcoal">{axisRs(b.value)}</text>}
+            <text x={cx} y={205} fontSize="14" textAnchor="middle" className={last ? "fill-charcoal font-semibold" : "fill-text-muted"}>{b.label}</text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}

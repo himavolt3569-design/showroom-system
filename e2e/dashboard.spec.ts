@@ -144,6 +144,9 @@ test("Prem Sir sees the whole business today", async ({ page }) => {
   await expect(main.getByRole("region", { name: "Expiring Soon" })).toBeVisible();
   await expect(main.getByRole("region", { name: "Recent Sales Transactions" }).getByText(`${product} · 100g × 4`).filter({ visible: true })).toBeVisible();
   await expect(main.getByRole("region", { name: "Needs Your OK" })).toContainText("Write-offs waiting");
+  // D1: the category donut, Money to collect (opens the Shops owe report).
+  await expect(main.getByRole("region", { name: "Sales by Product Category" })).toBeVisible();
+  await expect(main.getByRole("region", { name: "Money to collect" }).getByRole("link", { name: "View All" })).toHaveAttribute("href", "/reports/shops-owe");
   await shot(page, "home-admin");
   if (shots) {
     await page.setViewportSize({ width: 1600, height: 900 });
@@ -183,6 +186,8 @@ test("a seller with See own sales sees their own, never cost or profit", async (
   await expect(main.getByRole("region", { name: "Top Products by Profit" })).toHaveCount(0);
   await expect(main.getByRole("region", { name: "Inventory Alerts" })).toHaveCount(0);
   await expect(main.getByRole("region", { name: "Needs Your OK" })).toHaveCount(0);
+  await expect(main.getByRole("region", { name: "Money to collect" })).toHaveCount(0); // D1: no shop money for her
+  await expect(main.getByRole("region", { name: "Cash with agents" })).toHaveCount(0);
   await expect(main.getByRole("region", { name: "Recent Sales Transactions" }).getByText(`${product} · 100g × 4`)).toHaveCount(0);
   await expect(main.getByRole("region", { name: "Recent Sales Transactions" }).getByText(`${product} · 100g × 2`).filter({ visible: true })).toBeVisible();
   await shot(page, "home-staff");

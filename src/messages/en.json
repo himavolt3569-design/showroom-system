@@ -177,7 +177,13 @@
     "cardOwed": "Shops owe us",
     "owedLate": "{amount} is late",
     "owedNothingLate": "Nothing late",
-    "profitCommission": "Agent commission {amount}"
+    "profitCommission": "Agent commission {amount}",
+    "collectTitle": "Money to collect",
+    "collectNone": "No shop owes anything.",
+    "collectLate": "{amount} 60+ days late",
+    "agentsTitle": "Cash with agents",
+    "agentsNone": "No agent is holding cash.",
+    "agentsDays": "{days} days"
   },
   "password": {
     "title": "Choose your password",
@@ -2820,7 +2826,8 @@
       "sold": "Sold",
       "cashTaken": "Cash taken",
       "noBillsToday": "No bills yet today.",
-      "backHome": "Home"
+      "backHome": "Home",
+      "last7": "My last 7 days"
     }
   },
   "agentMoney": {
@@ -2997,7 +3004,9 @@
       "badNote": "Type what is wrong (up to 300 letters).",
       "already": "This bill was already answered. Reload the page.",
       "failed": "Couldn't send. Check the internet and try again."
-    }
+    },
+    "creditUsed": "Credit used: {pct}%",
+    "boughtTitle": "Bought each month"
   },
   "shopLogins": {
     "title": "Logins",

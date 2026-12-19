@@ -7,7 +7,11 @@ import { loadAgentMoney } from "@/lib/agent-money";
 import { loadAgentToday, loadBagItems, loadLateDays } from "@/lib/agents";
 import { nepalToday } from "@/lib/batches";
 import { formatIsoDay, monthLabel } from "@/lib/dates";
-import { parseDay } from "@/lib/expiry";
+import { dayText, parseDay } from "@/lib/expiry";
+import { lastDays } from "@/lib/dashboard-rules";
+import { loadSales } from "@/lib/sales";
+import { SplitBar } from "@/components/visual";
+import { MoneyBars } from "./sales/dashboard-ui";
 import { fill, messagesFor } from "@/lib/i18n";
 import { getDates } from "@/lib/i18n-server";
 import { loadBalances } from "@/lib/shop-bills";
@@ -27,14 +31,21 @@ const row = "flex min-h-11 items-center gap-3 border-t border-divider py-2 text-
 
 export async function AgentHome({ bag }: { bag: { id: string; name: string } }) {
   const [me, dates, today] = await Promise.all([getCurrentUser(), getDates(), nepalToday()]);
-  const [items, shops, balances, lateDays, day, money] = await Promise.all([
+  // D1: his own shop bills of the last 7 days, the same query as "Today" over a week.
+  const weekStart = dayText(lastDays(today, 7, [])[0].day);
+  const [items, shops, balances, lateDays, day, money, week] = await Promise.all([
     loadBagItems(bag.id), loadShops(), loadBalances(), loadLateDays(), loadAgentToday(me.id, today), loadAgentMoney(me.id),
+    loadSales(`${weekStart}T00:00:00+05:45`, null, { kind: "shop", agent: me.id }),
   ]);
   const messages = messagesFor(dates.lang);
   const text = messages.agents.home;
   const mine = shops.filter((s) => s.kind === "external" && s.agentId === me.id);
   const owes = (id: string) => balances.get(id)?.owes ?? 0;
   const theyOwe = mine.reduce((sum, s) => sum + owes(s.id), 0);
+  const lateTotal = mine.reduce((sum, s) => sum + (balances.get(s.id)?.late ?? 0), 0);
+  const weekDays = messages.salesDashboard.weekdays;
+  const weekBars = lastDays(today, 7, week.filter((b) => !b.cancelled).map((b) => ({ at: b.createdAt, value: b.total })))
+    .map((d) => ({ label: weekDays[new Date(Date.UTC(d.day.year, d.day.month - 1, d.day.day)).getUTCDay()], value: d.value }));
   const pieces = items.reduce((sum, i) => sum + i.qty, 0);
   const todayDay = parseDay(today)!;
   const weekday = messages.salesDashboard.weekdays[new Date(Date.UTC(todayDay.year, todayDay.month - 1, todayDay.day)).getUTCDay()];
@@ -93,6 +104,14 @@ export async function AgentHome({ bag }: { bag: { id: string; name: string } }) 
 
       <Box id="my-shops" title={text.myShops} side={mine.length > 0 && <>{text.theyOwe} <b className="text-charcoal">{rs(theyOwe)}</b></>}>
         {mine.length === 0 && <EmptyState icon={Store} className="">{text.shopsEmpty}</EmptyState>}
+        {theyOwe > 0 && (
+          <div className="mb-2">
+            <SplitBar parts={[
+              { label: messages.shopMoney.notLateYet, value: theyOwe - lateTotal, tone: "orange", text: rs(theyOwe - lateTotal) },
+              { label: messages.shopMoney.late, value: lateTotal, tone: "red", text: rs(lateTotal) },
+            ]} />
+          </div>
+        )}
         {mine.map((s) => {
           const late = balances.get(s.id)?.late ?? 0;
           const note = late > 0
@@ -129,6 +148,10 @@ export async function AgentHome({ bag }: { bag: { id: string; name: string } }) 
             {b.state && <StatePill bill={{ state: b.state, lateDays: b.lateDays }} text={messages.shopMoney} />}
           </Link>
         ))}
+      </Box>
+
+      <Box id="my-week" title={text.last7}>
+        <MoneyBars bars={weekBars} label={text.last7} />
       </Box>
     </div>
   );

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { axisRs, branchRows, changePct, donutSlices, niceTop, methodShares, namesPlaces, previousRange, shareOf, trendPoints } from "./dashboard-rules";
+import { axisRs, branchRows, changePct, donutSlices, lastDays, lastMonths, niceTop, methodShares, namesPlaces, previousRange, shareOf, trendPoints } from "./dashboard-rules";
 import { adToBs, bsToAd } from "./nepali-date";
+import { dayText } from "./expiry";
 import { periodStart } from "./receipt-rules";
 
 describe("periodStart: this fiscal year", () => {
@@ -254,5 +255,28 @@ describe("namesPlaces", () => {
     expect(namesPlaces(company, [{ placeName: "Company" }])).toBe(false);
     expect(namesPlaces(company, [{ placeName: "Company" }, { placeName: "Showroom" }])).toBe(true);
     expect(namesPlaces([...company, { name: "Showroom" }], [])).toBe(true);
+  });
+});
+
+describe("lastDays (D1)", () => {
+  it("gives n days ending today, summing rows by Nepal day", () => {
+    const days = lastDays("2026-12-19", 3, [
+      { at: "2026-12-18T18:30:00Z", value: 100 }, // 00:15 on the 19th in Nepal
+      { at: "2026-12-18T18:00:00Z", value: 50 }, // 23:45 on the 18th
+      { at: "2026-12-10T05:00:00Z", value: 999 }, // too old
+    ]);
+    expect(days.map((d) => [dayText(d.day), d.value])).toEqual([["2026-12-17", 0], ["2026-12-18", 50], ["2026-12-19", 100]]);
+  });
+});
+
+describe("lastMonths (D1)", () => {
+  it("AD: months ending this month", () => {
+    const m = lastMonths("2026-12-19", 3, "ad", [{ at: "2026-10-01T00:00:00Z", value: 7 }, { at: "2026-12-01T00:00:00Z", value: 5 }]);
+    expect(m.map((x) => [dayText(x.start), x.value])).toEqual([["2026-10-01", 7], ["2026-11-01", 0], ["2026-12-01", 5]]);
+  });
+  it("BS: each month starts on its BS 1st", () => {
+    const m = lastMonths("2026-12-19", 2, "bs", []);
+    expect(m.map((x) => adToBs(x.start).day)).toEqual([1, 1]);
+    expect(adToBs(m[1].start).month).toBe(adToBs({ year: 2026, month: 12, day: 19 }).month);
   });
 });

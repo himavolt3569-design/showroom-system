@@ -17,6 +17,25 @@ import { canSeeShopMoney, loadShops } from "./shops";
 import { canSeeStock, loadPlaces, loadStockSizes, type Place } from "./stock";
 import { createClient } from "./supabase/server";
 
+/** What each shop owes, split not late / 1–30 / 31–60 / 60+ days late, most owed first (the shop-money switches; the database checks them). */
+export async function loadOwedByShop(): Promise<{ id: string; name: string | null; owed: number; groups: [number, number, number, number] }[]> {
+  const supabase = await createClient();
+  const [{ data, error }, shops] = await Promise.all([supabase.rpc("shop_bill_balances", { p_shop: null }), loadShops()]);
+  if (error) throw new Error(`Couldn't read what shops owe: ${error.message}`);
+  const byShop = new Map<string, [number, number, number, number]>();
+  for (const b of data as { shop_id: string; still_owed_paisa: number | string; late_days: number | null }[]) {
+    const owed = Number(b.still_owed_paisa);
+    if (owed <= 0) continue;
+    const groups = byShop.get(b.shop_id) ?? [0, 0, 0, 0];
+    groups[lateGroup(b.late_days)] += owed;
+    byShop.set(b.shop_id, groups);
+  }
+  const name = new Map(shops.map((s) => [s.id, s.name]));
+  return [...byShop]
+    .map(([id, groups]) => ({ id, name: name.get(id) ?? null, owed: groups[0] + groups[1] + groups[2] + groups[3], groups }))
+    .sort((a, b) => b.owed - a.owed);
+}
+
 // Reports (2026-12-19-reports-design.md). Every number is read with the
 // person's own login, so the database's own checks decide what they may see;
 // the checks here only keep a page from asking for what it would be refused.
@@ -151,21 +170,7 @@ export async function loadReport(kind: ReportKind, filter: ReportFilter, message
   }
 
   if (kind === "shops-owe") {
-    const supabase = await createClient();
-    const [{ data, error }, shops] = await Promise.all([supabase.rpc("shop_bill_balances", { p_shop: null }), loadShops()]);
-    if (error) throw new Error(`Couldn't read what shops owe: ${error.message}`);
-    const byShop = new Map<string, [number, number, number, number]>();
-    for (const b of data as { shop_id: string; still_owed_paisa: number | string; late_days: number | null }[]) {
-      const owed = Number(b.still_owed_paisa);
-      if (owed <= 0) continue;
-      const groups = byShop.get(b.shop_id) ?? [0, 0, 0, 0];
-      groups[lateGroup(b.late_days)] += owed;
-      byShop.set(b.shop_id, groups);
-    }
-    const name = new Map(shops.map((s) => [s.id, s.name]));
-    const rows: Cell[][] = [...byShop]
-      .map(([id, g]) => [name.get(id) ?? t.unknown, g[0] + g[1] + g[2] + g[3], ...g])
-      .sort((a, b) => (b[1] as number) - (a[1] as number));
+    const rows: Cell[][] = (await loadOwedByShop()).map((s) => [s.name ?? t.unknown, s.owed, ...s.groups]);
     const total = (i: number) => rows.reduce((sum, r) => sum + (r[i] as number), 0);
     return {
       title: t.shopsTitle, dates: false, places: null,

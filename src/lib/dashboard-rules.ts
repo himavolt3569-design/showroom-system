@@ -207,3 +207,31 @@ export function branchRows(selling: readonly { id: string; name: string }[], now
 export function namesPlaces(places: readonly { name: string }[], sales: readonly { placeName: string }[]): boolean {
   return places.length > 1 || sales.some((s) => s.placeName !== places[0]?.name);
 }
+
+// ---------------------------------------------------------------- Bar charts (D1)
+
+const nepalDayOf = (iso: string) => dayText(parseDay(new Date(Date.parse(iso) + NEPAL_MS).toISOString().slice(0, 10))!);
+
+/** The last `n` days up to today (Nepal), each with the sum of the rows made on it. Rows: an ISO time and paisa. */
+export function lastDays(todayAd: string, n: number, rows: readonly { at: string; value: number }[]): { day: CalendarDate; value: number }[] {
+  const today = parseDay(todayAd);
+  if (!today) return [];
+  return Array.from({ length: n }, (_, i) => {
+    const day = addDays(today, i - n + 1);
+    const key = dayText(day);
+    return { day, value: rows.filter((r) => nepalDayOf(r.at) === key).reduce((s, r) => s + r.value, 0) };
+  });
+}
+
+/** The last `n` months (BS or AD) up to this one, each with its first AD day and the sum of the rows made in it. */
+export function lastMonths(todayAd: string, n: number, cal: Cal, rows: readonly { at: string; value: number }[]): { start: CalendarDate; value: number }[] {
+  const today = parseDay(todayAd);
+  if (!today) return [];
+  const first = monthStart(today, cal);
+  return Array.from({ length: n }, (_, i) => {
+    const start = addMonths(first, i - n + 1, cal);
+    const from = dayText(start);
+    const to = dayText(addMonths(start, 1, cal));
+    return { start, value: rows.filter((r) => { const d = nepalDayOf(r.at); return d >= from && d < to; }).reduce((s, r) => s + r.value, 0) };
+  });
+}

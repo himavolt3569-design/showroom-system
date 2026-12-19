@@ -2,7 +2,11 @@ import { CircleCheck, TriangleAlert, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/coming-soon";
-import { SplitBar } from "@/components/visual";
+import { PartBar, SplitBar } from "@/components/visual";
+import { nepalToday } from "@/lib/batches";
+import { lastMonths } from "@/lib/dashboard-rules";
+import { adToBs } from "@/lib/nepali-date";
+import { MoneyBars } from "../../(app)/sales/dashboard-ui";
 import { getShopUser } from "@/lib/auth";
 import { fill, messagesFor } from "@/lib/i18n";
 import { getDates, getLang } from "@/lib/i18n-server";
@@ -27,15 +31,21 @@ export default function ShopHomePage() {
 }
 
 async function ShopHome() {
-  const [me, dates, home, on, bills, payments] = await Promise.all([
-    getShopUser(), getDates(), loadMyShopHome(), myShopSwitches(), loadMyBills(), loadMyPayments(),
+  const [me, dates, home, on, bills, payments, today] = await Promise.all([
+    getShopUser(), getDates(), loadMyShopHome(), myShopSwitches(), loadMyBills(), loadMyPayments(), nepalToday(),
   ]);
-  const { shopApp: text, shopMoney: money } = messagesFor(dates.lang);
+  const { shopApp: text, shopMoney: money, salesDashboard } = messagesFor(dates.lang);
   if (!home) return null;
   const live = bills.filter((b) => !b.cancelled);
   const paid = live.reduce((sum, b) => sum + b.total - b.stillOwed, 0);
   const late = live.filter((b) => b.state === "late");
   const waiting = live.filter((b) => b.answer === null);
+  // D1: what it bought each month, the last 6 months, from the bills it already sees.
+  const monthBars = lastMonths(today, 6, dates.cal, live.map((b) => ({ at: b.createdAt, value: b.total }))).map((m) => ({
+    label: dates.cal === "bs" ? salesDashboard.monthsShort[adToBs(m.start).month - 1] : salesDashboard.monthsShortAd[m.start.month - 1],
+    value: m.value,
+  }));
+  const creditPct = home.creditOn && home.creditLimit ? (home.owes / home.creditLimit) * 100 : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -71,9 +81,23 @@ async function ShopHome() {
           </div>
         )}
         {home.creditOn && home.creditLimit !== null && (
-          <p className="mt-3 text-body-sm text-text-muted">{fill(text.creditLeft, { amount: rs(Math.max(home.creditLimit - home.owes, 0)), limit: rs(home.creditLimit) })}</p>
+          <div className="mt-3">
+            {creditPct !== null && (
+              <>
+                <p className="mb-1 text-body-sm font-medium">{fill(text.creditUsed, { pct: Math.round(creditPct) })}</p>
+                <PartBar pct={creditPct} tone={creditPct >= 100 ? "red" : creditPct >= 80 ? "orange" : "green"} className="h-2.5! bg-divider!" />
+              </>
+            )}
+            <p className="mt-1 text-body-sm text-text-muted">{fill(text.creditLeft, { amount: rs(Math.max(home.creditLimit - home.owes, 0)), limit: rs(home.creditLimit) })}</p>
+          </div>
         )}
       </section>
+
+      {on.bills && live.length > 0 && (
+        <Card id="shop-months" title={text.boughtTitle}>
+          <MoneyBars bars={monthBars} label={text.boughtTitle} />
+        </Card>
+      )}
 
       {on.bills && late.length > 0 && (
         <Card id="shop-late" title={text.lateBills}>

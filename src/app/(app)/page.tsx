@@ -8,7 +8,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { loadExpiryList, nepalToday } from "@/lib/batches";
 import { canApproveCounts, countWaitingCounts } from "@/lib/counts";
 import { loadProductProfit } from "@/lib/dashboard";
-import { branchRows, changePct, methodShares, namesPlaces, previousRange, trendPoints } from "@/lib/dashboard-rules";
+import { branchRows, changePct, donutSlices, methodShares, namesPlaces, previousRange, trendPoints } from "@/lib/dashboard-rules";
 import { alertOrder, expiryState, parseDay } from "@/lib/expiry";
 import { formatRs, moneyCard } from "@/lib/format";
 import { fill, messagesFor } from "@/lib/i18n";
@@ -23,8 +23,11 @@ import { loadPlaces, loadStockSummary } from "@/lib/stock";
 import { stockAlertOrder, stockValue } from "@/lib/stock-rules";
 import { canApproveWriteOffs, countPendingWriteOffs } from "@/lib/write-offs";
 import { AgentHome } from "./agent-home";
-import { BoxRow, ExpiringList, PlacesTable, ProfitTable, StockAlerts, TopTiles, WAITING_ICONS, WaitingBox, type WaitingItem } from "./dashboard-ui";
-import { PaymentMethods, RecentSales, SalesChart } from "./sales/dashboard-ui";
+import { BoxRow, CashWithAgents, ExpiringList, MoneyToCollect, PlacesTable, ProfitTable, StockAlerts, TopTiles, WAITING_ICONS, WaitingBox, type WaitingItem } from "./dashboard-ui";
+import { CategoryDonut, PaymentMethods, RecentSales, SalesChart } from "./sales/dashboard-ui";
+import { loadAgentCashDays, loadBalances as loadAgentBalances } from "@/lib/agent-money";
+import { daysHolding } from "@/lib/agent-money-rules";
+import { loadOwedByShop } from "@/lib/reports";
 
 // The Super Admin dashboard (T20), copying project/Main.dc.html box by box.
 // Developer's answers, 2026-12-11:
@@ -59,9 +62,9 @@ async function HomeOrDashboard({ searchParams }: Pick<PageProps<"/">, "searchPar
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
-  const [me, dates, params, seesAllSales, viewOwn, seeExpiry, approveWriteOffs, approveCounts, buys, suppliersOn, places, seesShopMoney] = await Promise.all([
+  const [me, dates, params, seesAllSales, viewOwn, seeExpiry, approveWriteOffs, approveCounts, buys, suppliersOn, places, seesShopMoney, seesAgents] = await Promise.all([
     getCurrentUser(), getDates(), searchParams, can("sales.view_all"), can("sales.view_own"), can("expiry.view"),
-    canApproveWriteOffs(), canApproveCounts(), canPurchase(), purchasesOn(), loadPlaces(), canSeeShopMoney(),
+    canApproveWriteOffs(), canApproveCounts(), canPurchase(), purchasesOn(), loadPlaces(), canSeeShopMoney(), can("cash.view_agents"),
   ]);
   const messages = messagesFor(dates.lang);
   const text = messages.dashboard;
@@ -82,7 +85,7 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchPa
   const before = previousRange(period, today, now, dates.cal);
   const where = { person, place: place?.id ?? null };
 
-  const [summary, previous, recent, profit, stock, expiry, writeOffs, counts, purchases, balances] = await Promise.all([
+  const [summary, previous, recent, profit, stock, expiry, writeOffs, counts, purchases, balances, owedByShop, agentCash, warnDays] = await Promise.all([
     salesOf ? loadSalesSummary({ from, ...where, bucket: period === "today" ? "hour" : "day" }) : null,
     salesOf && before ? loadSalesSummary({ from: before.from, to: before.to, ...where }) : null,
     salesOf ? loadSales(from, place?.id ?? null, { person, limit: ROWS }) : [],
@@ -93,6 +96,10 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchPa
     approveCounts ? countWaitingCounts() : null,
     suppliersOn && buys ? loadOwedToSuppliers() : null,
     seesShopMoney ? loadBalances() : null,
+    // D1: Money to collect and Cash with agents.
+    seesShopMoney ? loadOwedByShop() : null,
+    seesAgents ? loadAgentBalances() : null,
+    seesAgents ? loadAgentCashDays() : 0,
   ]);
   const owed = balances ? [...balances.values()].reduce((sum, b) => ({ owes: sum.owes + b.owes, late: sum.late + b.late }), { owes: 0, late: 0 }) : null;
 
@@ -272,6 +279,19 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/">, "searchPa
                 />
               ),
               waiting.length > 0 && <WaitingBox items={waiting} text={text} />,
+            ]}
+          />
+
+          {/* Row 5 (D1): Sales by category, Money to collect, Cash with agents. */}
+          <BoxRow
+            full={3}
+            className="md:grid-cols-2 md:[&>*:nth-child(3)]:col-span-2 2xl:grid-cols-3 2xl:[&>*:nth-child(3)]:col-span-1"
+            boxes={[
+              summary && <CategoryDonut slices={donutSlices(summary.categories, 6)} total={summary.total} text={salesText} />,
+              owedByShop && <MoneyToCollect shops={owedByShop} text={text} lateText={messages.reports} />,
+              agentCash && agentCash.length > 0 && (
+                <CashWithAgents agents={agentCash.map((a) => ({ ...a, days: daysHolding(a, new Date(now)) }))} warnDays={warnDays} text={text} />
+              ),
             ]}
           />
         </>

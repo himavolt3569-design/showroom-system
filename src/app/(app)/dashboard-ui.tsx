@@ -1,4 +1,4 @@
-import { CalendarClock, ClipboardCheck, Inbox, type LucideIcon, PackageMinus, ShoppingBag, Store, TrendingUp, TriangleAlert, Truck } from "lucide-react";
+import { Banknote, CalendarClock, ClipboardCheck, Inbox, type LucideIcon, PackageMinus, ShoppingBag, Store, TrendingUp, TriangleAlert, Truck, Wallet } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Photo } from "@/app/(app)/inventory/products/product-table";
@@ -10,7 +10,7 @@ import type { ExpiryState } from "@/lib/expiry";
 import { fill, type Messages } from "@/lib/i18n";
 import { pctLabel } from "@/lib/receipt-rules";
 import type { TopItem } from "@/lib/sales";
-import { EmptyState } from "@/components/visual";
+import { EmptyState, Person, SplitBar } from "@/components/visual";
 
 // The Super Admin dashboard's own boxes (T20), copying project/Main.dc.html.
 // The mockup's sales chart and recent transactions are the Sales Dashboard's
@@ -229,6 +229,71 @@ export function WaitingBox({ items, text }: { items: WaitingItem[]; text: Text }
           </li>
         ))}
       </ul>
+    </Panel>
+  );
+}
+
+// ---------------------------------------------------------------- D1: Money to collect, Cash with agents
+
+/** Shops owe, split by how late, and the 5 shops that owe most (each opens its page). */
+export function MoneyToCollect({ shops, text, lateText }: {
+  shops: { id: string; name: string | null; owed: number; groups: readonly number[] }[];
+  text: Text; lateText: { notLate: string; late1: string; late2: string; late3: string };
+}) {
+  const sum = (i: number) => shops.reduce((s, x) => s + x.groups[i], 0);
+  return (
+    <Panel icon={Wallet} title={text.collectTitle} link={{ href: "/reports/shops-owe", label: text.viewAll }}>
+      {shops.length === 0 ? <Empty text={text.collectNone} /> : (
+        <>
+          <div className="mt-3">
+            <SplitBar parts={[
+              { label: lateText.notLate, value: sum(0), tone: "green", text: rs(sum(0)) },
+              { label: lateText.late1, value: sum(1), tone: "orange", text: rs(sum(1)) },
+              { label: lateText.late2, value: sum(2), tone: "sand", text: rs(sum(2)) },
+              { label: lateText.late3, value: sum(3), tone: "red", text: rs(sum(3)) },
+            ]} />
+          </div>
+          <ul className="mt-3">
+            {shops.slice(0, 5).map((s) => (
+              <li key={s.id}>
+                <Link href={`/branches/${s.id}`} className="flex min-h-11 items-center gap-3 border-t border-divider py-1.5 text-charcoal hover:text-green">
+                  <Person name={s.name ?? "—"} />
+                  <span className="ml-auto text-right text-body-sm whitespace-nowrap">
+                    <b className="block">{rs(s.owed)}</b>
+                    {s.groups[3] > 0 && <span className="text-caption font-semibold text-danger">{fill(text.collectLate, { amount: rs(s.groups[3]) })}</span>}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Panel>
+  );
+}
+
+/** Each agent holding cash: how much, and for how many days (red after the warn days). Opens Agent money. */
+export function CashWithAgents({ agents, warnDays, text }: {
+  agents: { agentId: string; name: string; holds: number; days: number }[]; warnDays: number; text: Text;
+}) {
+  const holding = agents.filter((a) => a.holds > 0).sort((a, b) => b.holds - a.holds);
+  return (
+    <Panel icon={Banknote} title={text.agentsTitle} link={{ href: "/agent-money", label: text.viewAll }}>
+      {holding.length === 0 ? <Empty text={text.agentsNone} /> : (
+        <ul className="mt-2">
+          {holding.slice(0, 5).map((a) => (
+            <li key={a.agentId}>
+              <Link href={`/agent-money/${a.agentId}`} className="flex min-h-11 items-center gap-3 border-t border-divider py-1.5 text-charcoal hover:text-green">
+                <Person name={a.name} />
+                <span className="ml-auto text-right text-body-sm whitespace-nowrap">
+                  <b className="block">{rs(a.holds)}</b>
+                  <span className={`text-caption ${a.days > warnDays ? "font-semibold text-danger" : "text-text-muted"}`}>{fill(text.agentsDays, { days: a.days })}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </Panel>
   );
 }
