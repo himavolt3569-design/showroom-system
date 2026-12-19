@@ -175,3 +175,14 @@
     display: block;
   }
 }
+
+/* A report (2026-12-19-reports-design.md) prints as it is, without the menu, top bar or phone tabs. */
+@media print {
+  body:has(#report-print) :is(aside, header, nav, a[href="#content"]):not(#report-print *) {
+    display: none !important;
+  }
+
+  body:has(#report-print) #content {
+    padding: 0;
+  }
+}
