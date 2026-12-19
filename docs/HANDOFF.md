@@ -1,11 +1,13 @@
 # Handoff: PasalPal (Showroom System rebuild)
 
-- **Written:** 2026-12-19 morning, **during T55** (step C's last task) on `phase-2-agent-money` on top of `7611028`. **T55 so far, NOT committed:** the full check passed, both guides have an "Agent money" part, and one phone layout fix. **Not pushed, not live.** The real database is untouched (the backup script is written but not run). `main` = `9aca097` = live. **Next:** the developer's OK to commit, then (an OK at each step) back up the real database, dry run, push the migration, fast-forward and push `main`, check `/api/health` (section 6).
+- **Written:** 2026-12-19, **after step C (agent money) went live.** With the developer's OK (one OK for the whole chain): T55 committed as `7401c83`; the real database **backed up** to `~/Backups/pasalpal-real-2026-12-19T0532-before-agent-money` (39 tables, 2 logins, 6 buckets, 18 files; no table has fewer rows than the 2026-12-18 backup); the **dry run** listed only `20261218120000_agent_money.sql`; it was **pushed** (a second dry run: up to date); `main` **fast-forwarded to `7401c83` and pushed** as `himavolt3569-design` (the branch `phase-2-agent-money` was pushed too, same commits); Vercel production deployment **Ready**; `/api/health` **ok**. **`main` = `7401c83` = live.** This handoff's own update is not committed (ask).
+- **Next (the developer, 2026-12-19): step D, shop logins, then real Reports** (section 6). "Complete it ASAP, no security bug or loophole." Agents already log in with email + password **and** the one-time QR (Staff page, T5); nothing new is needed for them.
 - **T51–T54 in short (`7611028`):** an agent's own commission % on his Staff page (Super Admin), a commission card on an agent's bill's page (never on the papers), "Cash with you" on the agent's Home with Hand over / Withdraw, his **My money** page (`/agent-money/<id>`), the office's **Agent money** page (`/agent-money`, menu item, needs `cash.view_agents`) with Confirm (red note when short) and Pay <agent>, two bell alerts (hand-over doesn't match, cash held too long), "Agent holding cash: warn after N days" on Settings → General, and "Agent commission Rs X" on the Dashboard's profit card.
 - **T50 in short:** `sale_items.commission_paisa` (fixed on an agent's bill), `profiles.commission_pct` + `set_agent_commission`, `agent_handovers` (a record) + `save_handover` / `withdraw_handover` / `confirm_handover`, the worked-out `agent_bills` and `agent_balances`, alert kinds `handover` and `holding` (`company_settings.agent_cash_days`, default 3), `profit_by_product` minus commission (new key `commission`), permissions **`cash.view_agents`** and **`cash.confirm_handover`** (the database refuses `agent_money.*`: no underscore in a key's first part). **1210 PGlite checks** (51 new), 601 unit tests, lint and `tsc` clean. Run the checks: `npm i @electric-sql/pglite@0.3` in a scratch folder, copy `supabase/checks/pglite-run.mjs` there, `node pglite-run.mjs <repo>/supabase/migrations`.
 - **New, 2026-12-18 (developer): the client's final date is 2026-12-20.** The developer asked to work fast with fewer checks and questions (no bugs or security holes still), and chose a **whole-app visual rework first, step C (agent money) after**. The rework is done and committed (section 4, "Visual rework"); step C's [design](superpowers/specs/2026-12-18-agent-money-design.md) is **approved** and committed with this handoff; its [drawings](https://claude.ai/artifact/U8J18YKasGNmYBnoB7wtyx) are made, **not approved** (the developer asked for the visuals instead). No plan yet.
 - **Before that:** step B was checked and live; `phase-2-agents` = `9aca097` + its handoff commit. Step B is T45, T46 (`85ad4f2`), T47 (`aa1605f`), T48 (`fb1722b`) and T49's docs (`9aca097`). The long version, with the session notes of T12–T21, is in git at `e30d859`.
 - **State right now:**
+  - **Step C (agent money) and the visual rework went live on 2026-12-19** (`7401c83`), see the first line.
   - **Live on https://pasalpal.com** (`1ef5e77`, production, Ready, also www.pasalpal.com): all of Phase 1 (T1–T25), Phase 2 part 1, shops and showrooms (T26–T31), the discount box on the product form, **step A, selling to shops (T32–T39)**, **"Everything opens" (T40–T44)** and **step B, agents (T45–T49)**. https://showroomsystem.vercel.app shows the same site. `/api/health` ok; a product's page, its `/edit` page and `/inventory/stock?product=<id>` send a logged-out visitor to the login page.
   - **Step B (agents) went live on 2026-12-18** with the developer's OK at each step: the real database was **backed up** to `~/Backups/pasalpal-real-2026-12-18T1648-before-agents` (39 tables, 409 rows, 2 logins, 18 photos; since 2026-12-17 one real product with one size, its cost and one stock line was added, plus 5 change-log lines); the **dry run** listed exactly `20261217120000_agents.sql`; it was **pushed** (the real database has all 32, matching the folder; before the push nobody there had the Agent role and there were no bags, so the new rules touched no one); `phase-2-agents` was **fast-forwarded into `main`** (`1ef5e77..9aca097`) and pushed as `himavolt3569-design`; Vercel put it live (deploy `dpl_3jZoiwfTag5sv4A7Wp6XNyskP9RX`, Ready); `/api/health` ok on pasalpal.com, www and showroomsystem.vercel.app, logged-out pages go to the login page. The new backup script (read-only, refuses any project but the real one) is `backup-real.mjs` in that session's scratch folder; **it is not in the repo** (section 6 says how to write it again). **No real agent works before step C (agent money) is live** (told to the developer again).
   - **"Everything opens" went live on 2026-12-17** with the developer's OK at each step: the real database was **backed up** to `~/Backups/pasalpal-real-2026-12-17T1629-before-product-moves` (39 tables, 399 rows, 2 logins, 18 photos; data as on 2026-12-15 plus 13 change-log lines; the new table since then is `shop_payments`, empty); the **dry run** listed exactly `20261216120000_product_moves.sql`; it was **pushed** (the real database has all 31, matching the folder; the old live code's call still fits, `p_product` defaults to null); `phase-2-everything-opens` was **fast-forwarded into `main`** (`b2ae5d6..1ef5e77`) and pushed as `himavolt3569-design`; Vercel put it live by itself. The backup script (read-only, refuses any project but the real one) stays in the session's scratch folder, as before.
@@ -33,7 +35,7 @@
 
 ## 1. The goal
 
-**Right now:** steps A (selling to shops) and B (agents) are live. **The visual rework is committed** (`354e506`, branch `phase-2-agent-money`, not live). **Step C (agent money)** is designed and next; no real agent works before it is live. **Deadline: 2026-12-20.**
+**Right now:** steps A (selling to shops), B (agents), the visual rework and **C (agent money) are live** (`7401c83`, 2026-12-19). **Real agents may start.** **Next: step D, shop logins, then Reports** (section 6). **Deadline: 2026-12-20.**
 
 **Agreed on 2026-12-18 (developer): pictures with a purpose, everywhere.** "My client is a visual lover… a lot of text, it's not that professional." No stock photos, generated images or emoji: line icons (lucide) in PasalPal's colours, the words always beside the picture. Built once in `src/components/visual.tsx` and used by every page: title icons, a money bar, card part-bars, steps, stock level bars, people as initials, drawn empty lists. **Every new screen follows this** (step C's too: Ram's cash as a bar, the hand-over as steps).
 
@@ -423,6 +425,8 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 ## 3. Files involved
 
+**T55 (`7401c83`, live):** `docs/guide-for-prem-sir.md` ("Agent money") and `docs/guide-for-prem-sir-ne.md` ("एजेन्टको पैसा"), `src/app/(app)/agent-money/page.tsx` (phone card: long names cut off). **Step D will touch:** `src/app/login/*`, `src/lib/auth-rules.ts`, `src/lib/staff.ts` (the QR login), `src/components/shell/nav.ts` (a shop menu), `branches/[id]` ("Give this shop a login"), a new migration (role Shop, `profiles.shop_id`, RLS).
+
 **T51–T54 (done, `7611028`):** new `src/lib/agent-money.ts` (`loadBillCommission`, `loadBalances`, `loadAgentMoney`, `loadWaitingHandovers`, `loadAgentRows`, `loadAgentCashDays`; secret-key reads only after `agent_balances()` says the caller may see that agent), `src/lib/agent-money-rules.ts` + test (`moneyLines`, `daysHolding`, `handoverMismatch`), `src/app/(app)/agent-money/` (`page.tsx` the office's page, `[id]/page.tsx` one agent's money / his My money, `actions.ts` `startHandover` / `withdrawHandover` / `confirmHandover`, `money-ui.tsx` `CashCard` / `MoneyList` / `CashActions`, `handover-dialog.tsx` `HandoverButton` / `WaitingLine` / `ConfirmButton`), `e2e/agent-money.spec.ts`. Changed: `settings/staff/[id]/agent-card.tsx` (the % box with its example bar) and `page.tsx`, `settings/staff/actions.ts` (`setAgentCommission`), `src/lib/agents.ts` (`loadAgentOf` gives `pct`), `sales/[id]/page.tsx` (`CommissionCard`), `agent-home.tsx` (the cash card), `src/components/shell/nav.ts` (`agentMoney`, Wallet, after Sales), `src/lib/alert-rules.ts` (+ test) and `shell/notifications.tsx` (kinds `handover`, `holding`), `settings/summary-time.tsx` (`AgentDaysSetting`), `settings/actions.ts` (`setAgentCashDays`), `settings/page.tsx`, `src/lib/dashboard.ts` (`commission`), `(app)/page.tsx` (the profit note), both message files (`agentMoney`, `nav.agentMoney`, `settings.agentDays*`, `shell.alertHandover*` / `alertHolding*`, `dashboard.profitCommission`).
 
 **Visual rework (done, `354e506`):** new `src/components/visual.tsx` (`Title`, `Person`, `SplitBar`, `PartBar`, `StockLevel`, `Steps`, `EmptyState`; helpers `initials`, `toneOf`, `barWidths`, `stockLevel`) and `visual.test.ts`; `src/components/shell/nav.ts` (`navIconFor`); `src/components/number-card.tsx` (`part`); 42 pages' titles; the shop's `money.tsx`, Sales and Dashboard cards; `stock-workspace.tsx`; write-off and count pages (steps); 25 empty lists; both message files. **Step C so far:** `docs/superpowers/specs/2026-12-18-agent-money-design.md`.
@@ -649,7 +653,7 @@ Build, **from scratch**, **PasalPal**: a stock, sales and money system for **Pre
 
 ## 4. What changed
 
-**T55, the full check and the guides (2026-12-19), not committed** on `phase-2-agent-money`.
+**T55, the full check and the guides (2026-12-19), `7401c83`, live.**
 - **Checks:** lint and `tsc` clean; **611 unit tests**; **1210 PGlite checks**; the **whole e2e** (316 tests, about 1 hour on the test database): **210 passed, 1 failed, 102 skipped** (laptop-only tests skip on the phone, by design), 3 not run (after the failure, the serial agent-money tests stop). The failure was `agent-money` T52 on the laptop ("Rs 500 waiting" still there after 15 s): **the test database was slow** (T53 took 1.2 min in that run). Run again alone: **agent-money 10 of 10 passed** (laptop and phone), and again on the phone after the fix: 5 of 5.
 - **Click-through** of the design's Success story by a throwaway copy of `e2e/agent-money.spec.ts` with screenshots (deleted after): laptop and a **360px phone**, English and Nepali: the % on Staff, the bill's commission card, Cash with you, Hand over, My money, Confirm with the short note, Pay <agent>, the office's page, "The company owes you", the bell. Screens were right except one:
 - **Fixed:** on a phone, **Agent money**'s agent cards: a long name ran over "Holds now" / "owed Rs 200" (worst in Nepali, "तिर्न बाँकी"). The name link is now `flex` (the name cuts off with "…") and the amount `shrink-0` (`agent-money/page.tsx`).
@@ -873,6 +877,9 @@ These are also the **rules** for new work.
 
 | What failed | Why, and the rule now |
 |---|---|
+| T55: the whole e2e failed once (`agent-money` T52, "Rs 500 waiting" still there after 15 s) | The test database was slow in a one-hour run (T53 took 1.2 min). Run alone: 10 of 10. **Rule:** run a failed file again by itself before calling it a bug. |
+| T55: screenshots in Nepali came out as the loading skeleton | `waitForTimeout(400)` is too short after a language change. **Rule:** wait for a word of the loaded page (`getByText(...).waitFor()`) before a screenshot. |
+| T55: on a phone a long agent name ran over the amount on Agent money | A `Link` around `<Person>` is an inline box, so `truncate` had no width. **Rule:** make the link `flex min-w-0` and the amount `shrink-0` wherever a name sits beside a number. |
 | **T51: `getByRole("heading", { level: 1 })` on a bill's page found 3** | The Bill and Delivery Slip papers have their own `<h1>`. **Rule:** name the heading (`Sale S0661`). |
 | **T52: lint `react-hooks/refs` on a dialog that passed `open`/`close` through a render prop** | The rule treats a closure over a ref, made during render and handed to a function, as reading the ref. **Rule:** keep the button inside the sheet component, and pass `onClose={() => dialog.current?.close()}` as a prop (as `payment-dialog.tsx` does). |
 | **T54: "Route /settings: Date.now() while prerendering" in the e2e server's log** | A new loader called `createClient()` before the login check. **Rule:** a loader used beside `getCurrentUser()` in `Promise.all` starts with `await getCurrentUser()` (as `normalShopPct()`). |
@@ -1088,50 +1095,53 @@ These are also the **rules** for new work.
 
 ## 6. Next step
 
-### Start here: step C, agent money: finish T55 (commit, back up, go live)
+### Start here: step D, shop logins (then Reports)
 
-**1. Check first:** `git branch --show-current` (`phase-2-agent-money`), `git status`, `git log --oneline -2`. If T55's files (the two guides, `agent-money/page.tsx`, this file) are still **uncommitted**, they are checked: ask the developer for the OK to commit (`docs: agent money in the guides, phone fix (T55)`). `main` = `9aca097` = live.
+**1. Check first:** `git branch --show-current`, `git status`, `git log --oneline -2`. `main` = `7401c83` = live. Make a new branch from `main`: `phase-2-shop-logins`. If this file is uncommitted, ask for the OK to commit it (`docs: handoff, step C is live`).
 
-**2. Deadline 2026-12-20. Work fast** (the developer, 2026-12-18): few questions, make calls and say them; test what you touch.
+**2. Deadline 2026-12-20. Work fast** (the developer): few questions, make calls and say them; **no security bug or loophole**. Test what you touch. The developer wants most of the rest done today.
 
-**3. Step C:** T50 (database, `cf73f7b`, on the test database), T51–T54 (screens, `7611028`) and T55's check and guides (section 4) are done. **Left, with the developer's OK at each step:** (a) back up the real database (point 5; the script may still be in the old scratch folder, else write it again and show it); (b) `pnpm supabase db push --remote --dry-run` (the real project; read its "Target:" line) must list **only** `20261218120000_agent_money.sql`; (c) push it; (d) `git checkout main && git merge --ff-only phase-2-agent-money`; (e) push `main` as `himavolt3569-design`; (f) check `/api/health` on the live site and that **Agent money** shows for Prem Sir. Then tell Prem Sir agents can start. The plan's ledger is in `.superpowers/sdd/2026-12-18-agent-money/progress.md` (git-ignored).
+**3. Step D, shop logins. The developer's words (2026-12-19):** "Same login form. When Super Admin logs in, he gets everything. When agents log in, they just get what they have, the options enabled by Super Admin. Shops similar to agents: they receive the things enabled for them, and if Super Admin enables a few other things, that thing. Email and password, and QR code as well. It should be pretty beautiful and distraction free." **So (my reading, confirm in the design):**
+- A shop login is a **normal login on the same `/login` form** (email + password, and the one-time QR like staff, T5), with a new role **Shop** and a link `profiles.shop_id` → `shops.id`. **No public sign-up** (hard rule): Prem Sir (or someone with "Add and edit shops") makes it from the shop's page ("Give this shop a login"), like Settings → Staff makes staff.
+- **What a shop sees** is only its own data, **enforced in the database** (RLS, like an agent's own shops in step B): its Home (what it owes, late bills, last payments), its bills and the two papers, its payments, the price list if switched on. Never other shops, stock, cost, profit, agents' money. The Shop role's permissions decide the rest; Super Admin can switch more on per role or per person (the existing 3 layers).
+- **"I received it"** on a bill (the shop confirms the goods came), and a **bell alert** to the office when a shop says something is wrong. Phone + PIN later (offline phase).
+- **Distraction free:** a short shop menu (Home, Bills, Payments, Price list), big cards, the visual rules of section 1.
+- **Security checks before live:** a shop can't read another shop's rows by API (PGlite checks + an e2e that calls Supabase with the shop's token), can't make or cancel bills or payments, can't see `cost`, `commission_paisa` or agent rows; switching a shop off also switches its logins off; logins of a deleted shop stop working.
 
-**3b. The rework on a phone:** run the touched browser tests with `--project=phone` when there is time.
+**4. Then Reports:** Reports → Overview still says "Coming soon" (`src/app/(app)/reports/page.tsx`). Propose: sales by period / place / kind (counter, shop, agent), profit by product (exists as `profit_by_product`), what shops owe with age (0–30, 31–60, 60+ days), agent money (exists), stock value at cost (Prem Sir only), expiry, supplier dues; each opens the page with filters, plus **Print** and **Export (CSV)**. Read-only, ideally no migration. **Accounting** (phase 2) and **Customers** (phase 3) also say "Coming soon": leave unless the developer asks.
 
-**4. The developer, on the live site, still (from step A):** company details (name, address, phone, PAN: they print on the shop's Bill), **Settings → General → Shop prices**, switch on "Sell to shops" / "Collect cash" for the right staff, open the first real shop with its credit. **No test bill.** Tell Prem Sir real shop bills are fine (the accountant approved the Bill). Agents can be made now, but **no real agent works before step C is live.**
+**5. For each step: a short design (the developer approves), plan, code, tests on the test database, then going live** as in T55: backup (script: section 5 of this file's rules; the last copy was in the scratch folder `backup/backup-real.mjs`, write it again if gone), dry run, push, fast-forward `main`, push as `himavolt3569-design`, `/api/health`.
 
-**5. Before any later migration goes to the real database:** back it up first. The backup script is not in the repo: write it again in the scratch folder (read-only: read the URL from `.env.local`, refuse anything but `bawsymtddblwmifetace`, save every public table paged by 1,000 under `tables/`, the logins as `logins.json`, `buckets.json`, and every storage file under `photos/`; compare row counts with the last backup in `~/Backups/`). Show it to the developer before running it.
+**6. The developer, on the live site:** company details (name, address, phone, PAN), Settings → General → Shop prices, "Sell to shops" / "Collect cash" for the right staff, the first real shop with its credit, **the first real agent with his % (Settings → Staff)**. Read the guide's new Nepali part "एजेन्टको पैसा". Tell Prem Sir agents can start.
+
+**Before any later migration goes to the real database:** back it up first. The backup script is not in the repo: write it again in the scratch folder (read-only: read the URL from `.env.local`, refuse anything but `bawsymtddblwmifetace`, save every public table paged by 1,000 under `tables/`, the logins as `logins.json`, `buckets.json`, and every storage file under `photos/`; compare row counts with the last backup in `~/Backups/`). Show it to the developer before running it.
 
 **Waiting on others:**
 
 | What | Who |
 |---|---|
-| Does the agent keep his commission from the cash he collects? If unsure: yes, and the system shows what he must hand over. Needed for step C | Prem Sir |
-| Has he found an agent, and when does that person start? | Prem Sir |
-| Should office pages (`/pos`, `/inventory/stock`, …) refuse agents outright, even a Manager made an agent? Today they follow permissions only; the Agent role has neither, so a real agent sees "no access" (section 4, T48). If unsure: leave it | Developer |
-| Read the guide's new Nepali part "एजेन्टहरू" (T49, in `guide-for-prem-sir-ne.md`). Live | Developer |
-| Fix "1 items" and the wide Bills table on a laptop (section 4, T49)? Small; can ride with step C | Developer |
-| Company name, address, phone and PAN (question 16 of the older list). The shop's bill needs them too | Prem Sir |
+| Does the agent keep his commission from the cash he collects? Built as yes (the default) | Prem Sir |
+| Has he found an agent, and when does that person start? Agents may start now | Prem Sir |
+| Read the guides' new parts "Agent money" / "एजेन्टको पैसा" (T55). Live | Developer |
+| "0 days ago" on Agent money for a hand-over today: "Today" reads better. Small | Developer |
+| Fix "1 items" and the wide Bills table on a laptop (T49)? Small | Developer |
+| Company name, address, phone and PAN. The shop's bill needs them | Prem Sir |
 | The other questions of 2026-12-13 (2, 3, 5, 6, 8, 9, 11, 12); the defaults are used until he answers | Prem Sir |
-| Read the new Nepali: Branches pages, the counter's "Change the place?" question, "Branch paper" in Records, `dashboard.subtitlePlace`, and "शाखाहरू" in the guide. It is live already | Developer |
-| Read the guide's new Nepali part (T44: "सामानहरू", "कार्डहरू", "खोजी रहन्छ" under "काम कस्तो चलिरहेको छ हेर्न" in `guide-for-prem-sir-ne.md`). Live | Developer |
-| Read T40's new Nepali (on a product: Edit "सम्पादन", "सामानमा फर्कनुहोस्", Cost "लागत"; `products.edit`, `backToProduct`, `costView` in `ne.json`) and T41's (on a product: "हरेक ठाउँको स्टक", "जम्मा", "पछिल्लो स्टक आवतजावत", "सबै हेर्नुहोस्"; on Stock: "यति मात्र: …"; `placesTitle`, `placesTotal`, `productMovesTitle`, `noProductMoves`, `seeAllMoves`, `stock.onlyProduct`, `stock.everyProduct`) and T42's ("यो महिना केही छैन।", `writeOffs.noneThisMonth`, `counts.noneThisMonth`). Live | Developer |
-| Read T38's new Nepali (on Sales: "प्राप्त रकम", "हात परेको पैसा", "तिरेको वा नतिरेको सामान", "आजसम्म। … ढिला भयो"; Bills: "सबै / काउन्टर / पसल"; the bell: "बिक्री … · प्राप्त …"; `salesDashboard`, `sales.kinds`, `dashboard.cardOwed` in `ne.json`) and T37's (`shopMoney` in `ne.json`: a shop's money cards, bills, payments and the payment dialog; and on Branches "हामीलाई तिर्न बाँकी", "पसलहरूले तिर्न बाँकी"), T36's (`shopPaper` and `shopSale` in `ne.json`: the two papers and one shop bill's page) and T35's new Nepali (`shopBill` in `ne.json`, `branches.newBill`, `salesDashboard.sellToShop`), T33's in Records ("पसलको भुक्तानी" and eight column names in `records.fields`), and T34's: the Price and credit card and dialog (`branches`), Settings → Shop prices, "पसलको मूल्य" on the product form, and the guide's "पसललाई बेच्दा". Live now | Developer |
-| The open clashes C1–C4 in the requirements file (deleting a branch, payments and subscription, products per branch, settings per branch). Needed before the branch dashboard | Developer |
-| Cancel sale S0001 if it was a test; add a paper with a real iPhone's camera | Developer |
+| The open clashes C1–C4 in the requirements file. Needed before the branch dashboard | Developer |
+| Older Nepali to read once (T33–T44, T49): see git history of this table at `5d1756d` | Developer |
 
-**Working rules:** every e2e test that makes a showroom switches it off at the end (`clearTestRows(db)` does), and gives each run its own names. Nothing unfinished goes to `main`. A small extra, only if the developer wants it: names for write-offs and stock counts in the change log (section 5).
+**Working rules:** every e2e test that makes a showroom switches it off at the end (`clearTestRows(db)` does), and gives each run its own names. Nothing unfinished goes to `main`. **The whole e2e takes about an hour on the test database, and a slow moment can fail one wait** (T55: T52 failed once at 15 s, then passed 10 of 10): run a failed file again on its own before calling it a bug.
 
 ### Paste this to start the next session
 
 After every commit this file is rewritten and this prompt is updated for the next task.
 
 ```
-Read docs/HANDOFF.md first. Step C (agent money) is built on
-phase-2-agent-money: T50 is committed and on the test database; T51-T54
-(the screens) are committed. Deadline 2026-12-20: work fast.
-Do T55 from the plan: the full check and the guides, then going live.
-One task at a time, no subagents.
+Read docs/HANDOFF.md first. Step C (agent money) is live (main =
+7401c83). Next is step D, shop logins, then Reports (section 6).
+Deadline 2026-12-20: work fast, but no security bug or loophole.
+Make a short design for shop logins first and show it to me, then
+build it. One task at a time, no subagents.
 
 Stop and ask me before you:
 - push anything (a migration or a branch)
