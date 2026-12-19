@@ -150,8 +150,8 @@ payment.
 
 ### Agents
 An agent takes goods from the company to external shops, makes the bill there
-on his phone and takes the money. **Don't let a real agent start yet:** handing
-over the cash he collects, and his commission, come in the next part.
+on his phone and takes the money. His commission and the cash he hands over are
+in **Agent money** below.
 
 **Make an agent:**
 1. **Settings → Staff → Add Staff**, with the role **Agent** (as for any staff).
@@ -189,6 +189,47 @@ showroom, Company's stock, cost or profit.
 
 **What the office sees:** **Sales → Bills** has an **Agent** column and filter.
 A bill the office makes for an agent's shop still takes its goods from Company.
+
+### Agent money
+The agent keeps the cash he collects until he hands it over to the office. His
+commission comes out of that cash, so the system shows what he must hand over.
+
+**Set his commission** (only you): **Settings → Staff** → the agent → **Agent's
+commission %** (a % of MRP on everything he sells). A bar shows an example on an
+item with MRP Rs 200. Leave it empty to use each product's own %. A change counts
+only on his new bills; an old bill's commission never changes. Commission never
+prints on the Bill or the Delivery Slip.
+
+**How he earns it:** a bill's commission is fixed when he makes the bill, and he
+earns it as the shop pays that bill (cash, eSewa, cheque or bank, whoever takes
+it). Only cash he takes himself adds to **Cash with you**. On a bill's page he
+sees **Your commission**: earned, and still to come.
+
+**What the agent does:** his **Home** shows **Cash with you Rs X** (or **The
+company owes you**), where his cash went, and his last hand-over.
+1. He gives the cash to the office and taps **Hand over**, with the amount (he
+   may give less) and a note if he wants. It waits for the office.
+2. Until the office confirms, he can **Withdraw** it.
+3. **My money** (tap the card's title) lists every cash payment, commission and
+   hand-over, with what is left with him after each.
+
+**What the office does:** **Agent money** in the menu (needs **See agent money**
+under the person's permissions).
+- **Waiting to confirm:** count the cash, type what you counted, **Confirm**
+  (needs **Confirm cash hand-overs**). If it is short or more, a red note says so
+  and you get a bell alert. Nobody confirms his own. A confirmed hand-over never
+  changes.
+- One row per agent for the period: sold, cash taken, commission, handed over,
+  what he holds now, and the last hand-over. Tap a row for his full list.
+- **Pay <name>:** when the company owes him (his commission is more than the
+  cash he held), pay him and he confirms on his phone that he got it.
+
+**The bell** rings when a hand-over doesn't match, and when an agent holds cash
+too long. Set how long on **Settings → General → Agent holding cash: warn
+after** (3 days unless you change it).
+
+**Profit:** the Dashboard's profit card shows **Agent commission Rs X**, and
+profit already has it taken off. Sales with no agent are not changed.
 
 ### Check how things are going
 - **Dashboard:** sales, stock value, profit (only you), low stock, items

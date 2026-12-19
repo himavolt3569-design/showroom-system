@@ -135,7 +135,7 @@ async function AgentMoneyContent({ searchParams }: Pick<PageProps<"/agent-money"
           {rows.map((r) => (
             <li key={r.agentId} className="flex flex-col gap-2 border-b border-divider py-3 first:pt-0 last:border-b-0">
               <div className="flex items-center justify-between gap-3">
-                <Link href={`/agent-money/${r.agentId}`} className="min-h-11 min-w-0 content-center font-semibold hover:text-green"><Person name={r.name} /></Link>
+                <Link href={`/agent-money/${r.agentId}`} className="flex min-h-11 min-w-0 items-center font-semibold hover:text-green"><Person name={r.name} /></Link>
                 <Holds row={r} most={most} text={text} />
               </div>
               <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-body-sm">
@@ -159,9 +159,9 @@ type Text = Messages["agentMoney"];
 
 /** What he holds now, with an orange bar against the agent who holds most; "owed" when the company owes him. */
 function Holds({ row, most, text }: { row: AgentRow; most: number; text: Text }) {
-  if (row.holds < 0) return <b className="text-body-sm whitespace-nowrap text-green">{fill(text.owedShort, { amount: rs(-row.holds) })}</b>;
+  if (row.holds < 0) return <b className="shrink-0 text-body-sm whitespace-nowrap text-green">{fill(text.owedShort, { amount: rs(-row.holds) })}</b>;
   return (
-    <span className="flex min-w-28 flex-col gap-1">
+    <span className="flex min-w-28 shrink-0 flex-col gap-1">
       <b className="text-body-sm whitespace-nowrap">{rs(row.holds)}</b>
       <span aria-hidden="true" className="block h-1.5 w-full overflow-hidden rounded-full bg-divider">
         <span className="block h-full rounded-full bg-tangerine" style={{ width: `${Math.max((row.holds / most) * 100, row.holds > 0 ? 4 : 0)}%` }} />
