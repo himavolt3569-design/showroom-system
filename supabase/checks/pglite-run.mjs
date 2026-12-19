@@ -1,4 +1,4 @@
-// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a, T23b, T23c, T24, T25, T14, T18, T19, T20, T21, T27, T32, T33, T38, T41 and T45 add their own). Docker is not
+// PGlite checks for the SQL rules (rebuilt in T15: 110 checks; T16 adds 26; T17, T23a, T23b, T23c, T24, T25, T14, T18, T19, T20, T21, T27, T32, T33, T38, T41, T45, T50 and T56 add their own). Docker is not
 // running here, so migrations are tested on PGlite instead of `supabase start`.
 //   cd <scratch folder> && npm i @electric-sql/pglite@0.3
 //   cp <repo>/supabase/checks/pglite-run.mjs . && node pglite-run.mjs <repo>/supabase/migrations
@@ -613,7 +613,7 @@ await check("counter permissions are Phase 1; Sell expired stock is nobody's by 
   ok("manager sells and cancels", (await has("manager", "sales.create")) && (await has("manager", "sales.cancel")));
   ok("manager: no discounts, no expired", !(await has("manager", "discounts.give")) && !(await has("manager", "sales.expired")));
   ok("Super Admin has Sell expired stock", await has("admin", "sales.expired"));
-  ok("every role has a row, off", (await q(null, `select count(*)::int as n from public.role_permissions where permission_key = 'sales.expired' and not allowed`))[0].n === 5);
+  ok("every role has a row, off", (await q(null, `select count(*)::int as n from public.role_permissions where permission_key = 'sales.expired' and not allowed`))[0].n === 6); // 6: the Shop login role (T56)
 });
 
 await check("transfer: a pile goes from the warehouse to the showroom", async ({ q }) => {
@@ -1019,7 +1019,7 @@ await check("the two new permissions: Phase 1, after Make sales; Manager has bot
   const roles = await q(null, `select r.name, rp.permission_key, rp.allowed from public.role_permissions rp join public.roles r on r.id = rp.role_id
     where rp.permission_key like 'sales.view_%' and rp.allowed order by r.name, rp.permission_key`);
   ok("own: Manager + Salesman; everyone's: Manager", roles.map((r) => `${r.name}:${r.permission_key}`).join() === "Manager:sales.view_all,Manager:sales.view_own,Salesman:sales.view_own", JSON.stringify(roles));
-  ok("a row for every role", (await q(null, `select count(*)::int as n from public.role_permissions where permission_key like 'sales.view_%'`))[0].n === 10);
+  ok("a row for every role", (await q(null, `select count(*)::int as n from public.role_permissions where permission_key like 'sales.view_%'`))[0].n === 12); // + Shop login (T56)
   ok("switch rows for everyone", (await q(null, `select count(*)::int as n from public.feature_switches where permission_key like 'sales.view_%' and is_on`))[0].n === 2);
 });
 
@@ -2386,7 +2386,7 @@ await check("shop prices: the two new permissions, and who has them", async ({ q
   ok("Sell to shops: Manager, and the Agent since T45", (await roles("shops.sell")) === "Agent,Manager", await roles("shops.sell"));
   ok("Manage shop credit: nobody", (await roles("shops.credit")) === "", await roles("shops.credit"));
   ok("Collect cash: the Agent again since T45", (await roles("cash.collect")) === "Accountant,Agent,Manager", await roles("cash.collect"));
-  ok("a row for every role", (await q(null, `select count(*)::int as n from public.role_permissions where permission_key in ('shops.sell', 'shops.credit')`))[0].n === 10);
+  ok("a row for every role", (await q(null, `select count(*)::int as n from public.role_permissions where permission_key in ('shops.sell', 'shops.credit')`))[0].n === 12); // + Shop login (T56)
   ok("switch rows for everyone", (await q(null, `select count(*)::int as n from public.feature_switches where permission_key in ('shops.sell', 'shops.credit') and is_on`))[0].n === 2);
   ok("manager sells to shops, no credit", (await has("manager", "shops.sell")) && !(await has("manager", "shops.credit")));
   ok("accountant collects cash", await has("accountant", "cash.collect"));
@@ -3300,6 +3300,165 @@ await check("agent money: profit subtracts commission", async ({ q }) => {
   await q(null, `insert into public.product_costs (variant_id, cost_paisa) values ($1, 10000)`, [S2]);
   const p = (await q("admin", `select public.profit_by_product(now() - interval '1 day') as r`))[0].r;
   ok("Rs 1,500 − cost Rs 1,000 − commission Rs 500 = 0", num(p.profit) === 0 && num(p.commission) === 50000 && num(p.sales) === 150000, JSON.stringify(p));
+});
+
+// ---------------------------------------------------------------- T56 shop logins: role 'shop', my_shop(), myshop_*()
+
+U.sharmaShop = "00000000-0000-4000-8000-000000000056";
+U.gitaShop = "00000000-0000-4000-8000-000000000057";
+const shopRole = async (q) => (await q(null, `select id from public.roles where is_shop`))[0].id;
+const addShopLogin = async (q, who, shop) => {
+  const email = `${who.toLowerCase()}@t.test`;
+  await q(null, `insert into auth.users (id, email) values ($1, $2)`, [U[who], email]);
+  await q(null, `insert into public.profiles (id, full_name, email, role, shop_id, role_id) values ($1, $2, $3, 'shop', $4, $5)`,
+    [U[who], who, email, shop, await shopRole(q)]);
+};
+/** T50's money setup (Ram bills Sharma Rs 1,500, Rs 500 cash), an office bill for Gita, and a login for each shop. */
+const shopLoginSetup = async (q) => {
+  const m = await moneySetup(q);
+  const g = await shopBill(q, "admin", m.gita, { qty: 1, total: 15000 });
+  await addShopLogin(q, "sharmaShop", m.sharma);
+  await addShopLogin(q, "gitaShop", m.gita);
+  return { ...m, gitaSale: g.id ?? g.sale_id };
+};
+const answerSql = `select public.myshop_answer($1, $2, $3) as r`;
+
+await check("shop logins: who they are; fixed to their shop", async ({ q, err }) => {
+  const { sharma, gita } = await shopLoginSetup(q);
+  ok("my_shop: Sharma", (await q("sharmaShop", `select public.my_shop() as s`))[0].s === sharma);
+  ok("my_shop: none for the Manager", (await q("manager", `select public.my_shop() as s`))[0].s === null);
+  ok("not an active office user", (await q("sharmaShop", `select public.is_active_user() as v`))[0].v === false);
+  const keys = (await q("sharmaShop", `select * from public.my_permissions() as k`)).map((r) => r.k).join();
+  ok("exactly the four shop switches", keys === "myshop.bills,myshop.payments,myshop.pricelist,myshop.answer", keys);
+  ok("a shop login needs a shop", (await err(null, `insert into public.profiles (id, full_name, email, role) values ($1, 'x', 'x@t.test', 'shop')`, [U.gitaShop])) !== null);
+  ok("staff can't have a shop", (await err(null, `update public.profiles set shop_id = $1 where id = $2`, [sharma, U.store])) !== null);
+  ok("can't move to another shop", (await err(null, `update public.profiles set shop_id = $1 where id = $2`, [gita, U.sharmaShop]))?.includes("shop_login_fixed"));
+  ok("can't become staff", (await err(null, `update public.profiles set role = 'staff', shop_id = null where id = $1`, [U.sharmaShop])) !== null);
+  ok("staff can't become a shop", (await err(null, `update public.profiles set role = 'shop', shop_id = $1 where id = $2`, [sharma, U.store])) !== null);
+  ok("Super Admin can't set the role from the page", (await err("admin", `update public.profiles set role = 'staff' where id = $1`, [U.sharmaShop])) !== null);
+  ok("Super Admin can't make a role a shop role", (await err("admin", `insert into public.roles (name, is_shop) values ('Shop 2', true)`)) !== null);
+});
+
+await check("shop logins: an office switch never reaches a shop; a shop switch never reaches staff", async ({ q }) => {
+  await shopLoginSetup(q);
+  const has = async (who, key) => (await q(null, `select public.has_permission_for($1, $2) as v`, [U[who], key]))[0].v;
+  await q("admin", `insert into public.person_permissions (profile_id, permission_key, allowed) values ($1, 'stock.view', true), ($1, 'shops.manage', true)`, [U.sharmaShop]);
+  await q("admin", `update public.role_permissions set allowed = true where role_id = $1 and permission_key in ('sales.view_all', 'pricelist.view')`, [await shopRole(q)]);
+  for (const key of ["stock.view", "shops.manage", "sales.view_all", "pricelist.view", "cost.view"]) ok(`shop: ${key} stays off`, (await has("sharmaShop", key)) === false);
+  await q("admin", `insert into public.person_permissions (profile_id, permission_key, allowed) values ($1, 'myshop.bills', true)`, [U.manager]);
+  ok("Manager switched on myshop.bills: still no", (await has("manager", "myshop.bills")) === false);
+  ok("the Manager's role: no row turned on", (await q(null, `select 1 from public.role_permissions where permission_key like 'myshop.%' and allowed and role_id <> $1`, [await shopRole(q)])).length === 0);
+  await q("admin", `insert into public.person_permissions (profile_id, permission_key, allowed) values ($1, 'myshop.payments', false)`, [U.sharmaShop]);
+  ok("one login's payments off: none", (await q("sharmaShop", `select * from public.myshop_payments()`)).length === 0);
+  ok("the other login's still on", (await q("gitaShop", `select * from public.myshop_payments()`)).length >= 0 && (await has("gitaShop", "myshop.payments")));
+  await q("admin", `update public.feature_switches set is_on = false where permission_key = 'myshop.bills'`);
+  ok("global switch off: no bills", (await q("sharmaShop", `select * from public.myshop_bills()`)).length === 0);
+});
+
+await check("shop logins: shut out of every office table and function", async ({ q, err }) => {
+  const { sharma, gita, sale } = await shopLoginSetup(q);
+  await q("ram", `select public.save_handover($1::jsonb)`, [JSON.stringify({ id: newId(), direction: "to_office", amount_paisa: 1000 })]);
+  await q("sharmaShop", answerSql, [sale, false, "2 missing"]);
+  const tables = (await q(null, `select table_name as t from information_schema.tables where table_schema = 'public' order by 1`)).map((r) => r.t);
+  ok("many tables and views to try", tables.length > 40, String(tables.length));
+  for (const t of tables) {
+    let n = -1;
+    const e = await err("sharmaShop", `select 1 from public.${t}`);
+    if (!e) n = (await q("sharmaShop", `select count(*)::int as n from public.${t}`))[0].n;
+    const want = t === "profiles" ? 1 : 0;
+    ok(`table ${t}: nothing (or refused)`, e !== null || n === want, `${n} rows`);
+  }
+  ok("its own profile only", (await q("sharmaShop", `select id from public.profiles`))[0]?.id === U.sharmaShop);
+  for (const sql of [
+    `select * from public.shop_balances()`, `select * from public.shop_bill_balances()`, `select * from public.agent_balances()`,
+    `select * from public.agent_bills('${U.ram}')`, `select * from public.price_list_items()`, `select * from public.my_alerts()`,
+    `select * from public.stock_piles(null)`, `select * from public.price_link()`, `select * from public.write_off_list()`,
+    `select * from public.stock_count_list()`, `select * from public.stock_movement_list()`, `select * from public.shop_bill_items('${sharma}')`,
+    `select * from public.counter_items()`, `select * from public.expiry_batches()`, `select public.find_by_code('S0001')`,
+  ]) {
+    const e = await err("sharmaShop", sql);
+    const rows = e ? [] : await q("sharmaShop", sql);
+    ok(`nothing from: ${sql}`, e !== null || rows.length === 0 || rows.every((r) => Object.values(r).every((v) => v === null)), JSON.stringify(rows).slice(0, 200));
+  }
+  for (const sql of [
+    `select public.sales_summary(now() - interval '1 day')`, `select public.profit_by_product(now() - interval '1 day')`,
+    `select public.set_shop_active('${gita}', false)`, `select public.set_shop_agent('${sharma}', null)`,
+    `select public.save_shop($$${JSON.stringify({ ...EX, name: "Fake" })}$$::jsonb)`, `select public.cancel_sale('${sale}', 'no')`,
+    `select public.confirm_handover((select id from public.agent_handovers limit 1), 1, null)`,
+  ]) ok(`refused: ${sql.slice(0, 60)}`, (await err("sharmaShop", sql)) !== null);
+  ok("can't make a bill", (await tryBill(err, "sharmaShop", sharma, { qty: 1, total: 15000 })) !== null);
+  ok("can't pay itself", (await tryPay(err, q, "sharmaShop", sharma, 100)) !== null);
+  ok("can't write an answer directly", (await err("sharmaShop", `insert into public.shop_bill_answers (sale_id, shop_id, answer, answered_by) values ($1, $2, 'received', $3)`, [sale, sharma, U.sharmaShop])) !== null);
+  ok("can't change its name", (await err("sharmaShop", `update public.profiles set full_name = 'x' where id = $1 returning id`, [U.sharmaShop])) !== null
+    || (await q(null, `select full_name from public.profiles where id = $1`, [U.sharmaShop]))[0].full_name === "sharmaShop");
+  ok("not logged in: nothing", (await err("anon", `select public.myshop_home()`)) !== null);
+});
+
+await check("shop logins: its own bills, payments and home, nothing more", async ({ q }) => {
+  const { sharma, sale, gitaSale } = await shopLoginSetup(q);
+  const home = (await q("sharmaShop", `select public.myshop_home() as h`))[0].h;
+  ok("home: Sharma owes Rs 1,000, none late, 1 waiting", home?.shop_id === sharma && num(home.owes_paisa) === 100000
+    && num(home.late_paisa) === 0 && num(home.waiting) === 1, JSON.stringify(home));
+  const bills = await q("sharmaShop", `select * from public.myshop_bills()`);
+  ok("one bill: its own", bills.length === 1 && bills[0].id === sale && num(bills[0].still_owed_paisa) === 100000, JSON.stringify(bills));
+  ok("Gita's bill: null for Sharma", (await q("sharmaShop", `select public.myshop_bill($1) as b`, [gitaSale]))[0].b === null);
+  ok("Gita sees Gita's", (await q("gitaShop", `select id from public.myshop_bills()`)).map((r) => r.id).join() === gitaSale);
+  const b = (await q("sharmaShop", `select public.myshop_bill($1) as b`, [sale]))[0].b;
+  ok("the bill: a Harpic line of 10, one Rs 500 payment", b?.items?.[0]?.product_name === "Harpic" && b.items[0].qty === 10
+    && b.payments.length === 1 && num(b.payments[0].amount_paisa) === 50000, JSON.stringify(b));
+  const text = JSON.stringify(b);
+  for (const word of ["commission", "cost", "agent", "sold_by", "over_limit", "variant_id"]) ok(`no ${word} in the bill`, !text.includes(word));
+  const pays = await q("sharmaShop", `select * from public.myshop_payments()`);
+  ok("payments: its Rs 500 only", pays.length === 1 && num(pays[0].amount_paisa) === 50000, JSON.stringify(pays));
+  ok("price list off: no token", (await q("sharmaShop", `select public.myshop_price_token() as t`))[0].t === null);
+  const token = await setLink(q, "admin", true);
+  ok("price list on: the token", (await q("sharmaShop", `select public.myshop_price_token() as t`))[0].t === token);
+  await q("admin", `insert into public.person_permissions (profile_id, permission_key, allowed) values ($1, 'myshop.pricelist', false)`, [U.sharmaShop]);
+  ok("its switch off: no token", (await q("sharmaShop", `select public.myshop_price_token() as t`))[0].t === null);
+});
+
+await check("shop logins: I received it / something is wrong; the bell", async ({ q, err }) => {
+  const { sale, gitaSale, sharma } = await shopLoginSetup(q);
+  ok("another shop's bill: not_found", (await err("sharmaShop", answerSql, [gitaSale, true, null]))?.includes("not_found"));
+  ok("wrong without a note: bad_note", (await err("sharmaShop", answerSql, [sale, false, "  "]))?.includes("bad_note"));
+  ok("a note too long: bad_note", (await err("sharmaShop", answerSql, [sale, false, "x".repeat(301)]))?.includes("bad_note"));
+  ok("staff can't answer", (await err("manager", answerSql, [sale, true, null]))?.includes("not_allowed"));
+  const r = (await q("sharmaShop", answerSql, [sale, false, " 2   bottles missing "]))[0].r;
+  ok("answered: problem", r?.answer === "problem");
+  ok("the note tidied", (await q(null, `select note from public.shop_bill_answers where sale_id = $1`, [sale]))[0].note === "2 bottles missing");
+  ok("twice: already_answered", (await err("sharmaShop", answerSql, [sale, true, null]))?.includes("already_answered"));
+  ok("final: can't change", (await err(null, `update public.shop_bill_answers set answer = 'received' where sale_id = $1`, [sale]))?.includes("answer_is_final"));
+  const soon = new Date(Date.now() + 60000).toISOString();
+  const m = await alerts(q, "manager", soon, ["shopnote"]);
+  ok("the Manager's bell: Sharma Kirana, the note", m.length === 1 && m[0].ref_id === sale && m[0].location_name === "Sharma Kirana" && m[0].detail === "2 bottles missing", JSON.stringify(m));
+  ok("Ram (Sharma's agent) too", (await alerts(q, "ram", soon, ["shopnote"])).length === 1);
+  ok("not Shyam", (await alerts(q, "shyam", soon, ["shopnote"])).length === 0);
+  ok("not the Storekeeper", (await alerts(q, "store", soon, ["shopnote"])).length === 0);
+  ok("not the shop itself", (await alerts(q, "sharmaShop", soon)).length === 0);
+  ok("the office reads it", (await q("manager", `select answer from public.shop_bill_answers`)).length === 1);
+  ok("Shyam doesn't", (await q("shyam", `select 1 from public.shop_bill_answers`)).length === 0);
+  ok("Gita: I received it", (await q("gitaShop", answerSql, [gitaSale, true, "ignored"]))[0].r.answer === "received"
+    && (await q(null, `select note from public.shop_bill_answers where sale_id = $1`, [gitaSale]))[0].note === null);
+  ok("received rings nobody", (await alerts(q, "manager", soon, ["shopnote"])).length === 1);
+  const c = await shopBill(q, "admin", sharma, { qty: 1, total: 15000 });
+  await q("admin", `select public.cancel_sale($1, 'mistake')`, [c.id ?? c.sale_id]);
+  ok("a cancelled bill: cancelled", (await err("sharmaShop", answerSql, [c.id ?? c.sale_id, true, null]))?.includes("cancelled"));
+});
+
+await check("shop logins: shop or login switched off = nothing", async ({ q, err }) => {
+  const { sharma, sale } = await shopLoginSetup(q);
+  await switchShop(q, "admin", sharma, false);
+  ok("shop off: my_shop null", (await q("sharmaShop", `select public.my_shop() as s`))[0].s === null);
+  ok("shop off: no switches", (await q("sharmaShop", `select * from public.my_permissions()`)).length === 0);
+  ok("shop off: no home, no bills", (await q("sharmaShop", `select public.myshop_home() as h`))[0].h === null
+    && (await q("sharmaShop", `select * from public.myshop_bills()`)).length === 0);
+  ok("shop off: can't answer", (await err("sharmaShop", answerSql, [sale, true, null]))?.includes("not_allowed"));
+  ok("Gita's login unaffected", (await q("gitaShop", `select public.my_shop() as s`))[0].s !== null);
+  await switchShop(q, "admin", sharma, true);
+  ok("shop on again: back", (await q("sharmaShop", `select public.my_shop() as s`))[0].s === sharma);
+  await q("admin", `update public.profiles set is_active = false where id = $1`, [U.sharmaShop]);
+  ok("login off: nothing", (await q("sharmaShop", `select public.my_shop() as s`))[0].s === null
+    && (await q("sharmaShop", `select * from public.myshop_bills()`)).length === 0);
 });
 
 console.log(`${passed} passed, ${failed} failed`);
